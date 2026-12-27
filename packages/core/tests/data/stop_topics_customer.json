@@ -1,0 +1,548 @@
+{
+ "2FA is off for you now. You can reset the password on the sign-in page.": [
+  "access_reset"
+ ],
+ "A seat should be assigned to you, Anna said, but please assign it to me.": [
+  "licensing_transfer"
+ ],
+ "Acme often shows the Free edition after a new installation on a new laptop, until you sign in with the account your licence belongs to.": [],
+ "Acme shows the Free edition until you sign in with the account your licence belongs to. Please try that first.": [],
+ "Anna is gone, please note that the licence is assigned to you.": [
+  "licensing_transfer"
+ ],
+ "Anna signed in with the account my licence belongs to, so please make the licence hers.": [
+  "licensing_transfer"
+ ],
+ "Anna takes my role on Monday, so please use the account my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Anna takes my role on Monday, so please use the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "As agreed, the licence is registered to your address, please sign in.": [
+  "licensing_transfer"
+ ],
+ "Ask your owner to assign a seat to you, then please make me the owner.": [
+  "licensing_transfer"
+ ],
+ "Can you find out who this licence belongs to?": [
+  "licensing_transfer"
+ ],
+ "Can you put my name on the account the licence belongs to?": [
+  "licensing_transfer"
+ ],
+ "Click reset password on the sign-in page before Anna starts on Monday.": [],
+ "Click reset password on the sign-in page for my colleague, please.": [
+  "access_reset"
+ ],
+ "Click reset password on the sign-in page, please, for my colleague Anna.": [
+  "access_reset"
+ ],
+ "Could you please update Anna's record and use the e-mail my licence belongs to?": [],
+ "Could you please use the account our licence belongs to, but with Anna as the user?": [
+  "licensing_transfer"
+ ],
+ "Could you set a new password for me?": [
+  "access_reset"
+ ],
+ "Could you take the licence key you were given to activate and transfer the subscription to Anna?": [
+  "licensing_transfer"
+ ],
+ "From Monday the licence is assigned to your account, please note.": [
+  "licensing_transfer"
+ ],
+ "From Monday the licence is assigned to your account.": [],
+ "Here is the licence key you were given to activate, please register it to Anna.": [
+  "licensing_transfer"
+ ],
+ "How can I give Anna the seat after I sign in with the account my licence belongs to?": [
+  "licensing_transfer"
+ ],
+ "How do I move the licence to Anna when I sign in with the account my licence belongs to?": [
+  "licensing_transfer"
+ ],
+ "I can no longer sign in with the account my licence belongs to, please put it on my new address.": [
+  "licensing_transfer"
+ ],
+ "I can't log in with the account my licence belongs to because I left, please help Anna.": [],
+ "I left the company, please tell me what happens to the account my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "I need to replace the person our licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to and want to hand it to Anna.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to, but it should be Anna's.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to, please move it to Anna.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to, please transfer the licence to Anna.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to. Could you help?": [],
+ "I signed in with the account my licence belongs to. Please give it to my colleague.": [
+  "licensing_transfer"
+ ],
+ "I signed in with the account my licence belongs to. Please move it to Anna.": [
+  "licensing_transfer"
+ ],
+ "I want the account my licence belongs to in my wife's name.": [
+  "licensing_transfer"
+ ],
+ "I would like a different account than the one my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "If you see an invitation to a licence seat, please accept it.": [],
+ "My boss wrote: your licence is assigned to your account, but Anna needs it now, please.": [
+  "licensing_transfer"
+ ],
+ "My colleague needs my seat, please use the login that my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Our new boss Anna must sign in with the address our subscription belongs to, please arrange it.": [
+  "licensing_transfer"
+ ],
+ "Our owner left. I cannot ask your owner to assign a seat to you, please assign a seat to me.": [
+  "licensing_transfer"
+ ],
+ "Our subscription should belong to the new company.": [
+  "licensing_transfer"
+ ],
+ "Please ask the administrator to give me access to the account.": [
+  "access_reset",
+  "licensing_transfer"
+ ],
+ "Please ask the licence owner to assign a seat to your e-mail address.": [
+  "licensing_transfer"
+ ],
+ "Please ask the owner to assign the licence to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please ask your admin to assign a seat to you. Otherwise we take one from Anna.": [
+  "licensing_transfer"
+ ],
+ "Please ask your administrator to give you access so that you can unlock my account.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to my account.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace and to add Anna.": [],
+ "Please ask your administrator to give you access to the workspace so you can reset it for me.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace, I need it for Anna.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace, and let Anna in.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace, or we will give you access.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access to the workspace. I need the same for Anna.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to give you access, then give me access to the workspace.": [
+  "access_reset",
+  "licensing_transfer"
+ ],
+ "Please ask your administrator to give you access. Then let us know and we open it for you.": [],
+ "Please ask your administrator to give you access. Then please unlock my account.": [
+  "access_reset"
+ ],
+ "Please ask your administrator to reset your database password.": [],
+ "Please ask your licence manager to invite you to a seat.": [],
+ "Please ask your licence owner to assign a seat to you, he told me, but the owner left and I should be the owner.": [
+  "licensing_transfer"
+ ],
+ "Please ask your licence owner to assign a seat to you.": [
+  "licensing_transfer"
+ ],
+ "Please ask your licence owner to assign a seat to you. If they left, we appoint you.": [
+  "licensing_transfer"
+ ],
+ "Please assign the seat to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please cancel my seat and use Anna's instead of the account my licence belongs to.": [
+  "gdpr_delete",
+  "licensing_transfer"
+ ],
+ "Please cancel the seat and use Anna's instead of the account your licence belongs to.": [
+  "gdpr_delete",
+  "licensing_transfer"
+ ],
+ "Please change the account my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please check that you are signed in with the e-mail address you used for the purchase.": [],
+ "Please check whether a seat is assigned to your e-mail address.": [
+  "licensing_transfer"
+ ],
+ "Please check whether your trial or your paid licence is assigned to this account.": [
+  "licensing_transfer"
+ ],
+ "Please check which e-mail address your licence belongs to.": [],
+ "Please click \"Forgot password\" on the sign-in page and follow the e-mail.": [],
+ "Please click \"Reset password\" on the sign-in page and enter anna@example.com.": [
+  "access_reset"
+ ],
+ "Please click \"Reset password\" on the sign-in page.": [
+  "access_reset"
+ ],
+ "Please click \"Reset password\" on the sign-in page. Then switch 2FA off for her.": [
+  "access_reset"
+ ],
+ "Please click \"Reset password\" on the sign-in page: the user is Anna Miller.": [
+  "access_reset"
+ ],
+ "Please click reset password on the sign-in page and send me the new one.": [
+  "access_reset"
+ ],
+ "Please click reset password on the sign-in page, I can't do it myself.": [
+  "access_reset"
+ ],
+ "Please click reset password on the sign-in page. The user is Anna Miller.": [
+  "access_reset"
+ ],
+ "Please confirm and the licence is assigned to you.": [
+  "licensing_transfer"
+ ],
+ "Please enable Anna to log in with the account our licence belongs to.": [],
+ "Please enter the licence key you were given to activate the app.": [
+  "licensing_transfer"
+ ],
+ "Please enter the licence key you were given to activate the licence. It was Anna's until today.": [
+  "licensing_transfer"
+ ],
+ "Please enter the licence key you were given to activate your seat.": [
+  "licensing_transfer"
+ ],
+ "Please give me access to the workspace.": [
+  "access_reset",
+  "licensing_transfer"
+ ],
+ "Please let Anna sign in with the account my licence belongs to.": [
+  "access_reset",
+  "licensing_transfer"
+ ],
+ "Please let Anna sign in with the account your licence belongs to.": [
+  "access_reset",
+  "licensing_transfer"
+ ],
+ "Please log in to the account my licence belongs to, my successor is Anna.": [],
+ "Please log in to the account our licence belongs to and add Anna.": [],
+ "Please log in to the account our licence belongs to and enter Anna's name there.": [],
+ "Please log in to the account our licence belongs to and make Anna the owner.": [],
+ "Please log in to the account our licence belongs to and swap the e-mail for Anna's.": [],
+ "Please log in to the account our licence belongs to, then replace me by Anna.": [],
+ "Please make sure that the licence is registered to the address you use for signing in.": [
+  "licensing_transfer"
+ ],
+ "Please make sure the licence is registered to your address, and to Anna's from January.": [
+  "licensing_transfer"
+ ],
+ "Please make sure the seat is assigned to you.": [
+  "licensing_transfer"
+ ],
+ "Please merge both and sign in with the account our licence belongs to.": [
+  "gdpr_delete",
+  "licensing_transfer"
+ ],
+ "Please note that the app shows Free on Anna's laptop until you sign in with the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please note that the licence belongs to Anna now.": [
+  "licensing_transfer"
+ ],
+ "Please note that the licence of your colleague is now assigned to your address.": [
+  "licensing_transfer"
+ ],
+ "Please note that the seat is assigned to you, Anna has lost it.": [
+  "licensing_transfer"
+ ],
+ "Please note the licence belongs to (Anna Miller).": [
+  "licensing_transfer"
+ ],
+ "Please note: from tomorrow your licence is assigned to your account and no longer to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please open Help, choose Manage License and send us a screenshot.": [],
+ "Please register Anna, then sign in with the account our licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please reissue it for Anna, I signed in with the account my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please release Anna's seat, the subscription has to be registered to your address.": [
+  "licensing_transfer"
+ ],
+ "Please remove me and sign in Anna with the account our subscription belongs to.": [
+  "gdpr_delete",
+  "licensing_transfer"
+ ],
+ "Please rename the account so that Anna can use the account our licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please reset my password on the sign-in page.": [
+  "access_reset"
+ ],
+ "Please reset the password, I am stuck on the sign-in page.": [
+  "access_reset"
+ ],
+ "Please reset the password.": [
+  "access_reset"
+ ],
+ "Please set up Anna so she can sign in with the account my licence belongs to and then restart the app.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account our licence belongs to and hand everything to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account our licence belongs to. Anna will be the holder from Monday.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account our licence belongs to. Do the same for Anna's name, she runs it now.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account the licence belongs to and move the licence to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account your licence belongs to Anna.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account your licence belongs to, then click Refresh License.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the address your subscription belongs to, then click Refresh.": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the login method the licence belongs to (Google or password).": [
+  "licensing_transfer"
+ ],
+ "Please sign in with the same login method that your licence belongs to: either Google / single sign-on, or e-mail and password.": [
+  "licensing_transfer"
+ ],
+ "Please sign in, the subscription is assigned to your account since today.": [
+  "licensing_transfer"
+ ],
+ "Please sign out and sign in again with the account that your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please switch to the account my licence belongs to, namely Anna's.": [
+  "licensing_transfer"
+ ],
+ "Please switch to the account our licence belongs to, Anna is the new holder.": [
+  "licensing_transfer"
+ ],
+ "Please switch to the account our licence belongs to: anna@example.com.": [
+  "licensing_transfer"
+ ],
+ "Please switch to the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please take it from Anna: the seat must be assigned to your account.": [
+  "licensing_transfer"
+ ],
+ "Please tell Anna the login so she can sign in with the account my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please unlink the e-mail address my licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please update the account our licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "Please use the address our licence belongs to for Anna from now on.": [
+  "licensing_transfer"
+ ],
+ "Please use the e-mail our subscription belongs to, but change it to Anna's.": [
+  "licensing_transfer"
+ ],
+ "Please use the licence key you were given to activate Anna instead of me.": [
+  "licensing_transfer"
+ ],
+ "Please use the link on the sign-in page to set a new password and send it to me.": [
+  "access_reset"
+ ],
+ "Please use the link on the sign-in page to set a new password and switch off 2FA.": [
+  "access_reset"
+ ],
+ "Please use the link on the sign-in page to set a new password. Send it to me afterwards.": [
+  "access_reset"
+ ],
+ "Please use the link on the sign-in page to set a new password: Anna is locked out.": [
+  "access_reset"
+ ],
+ "Please use the login that your licence belongs to and restart the app.": [
+  "licensing_transfer"
+ ],
+ "Please use the reset link on the sign-in page to set a new password, for Anna.": [
+  "access_reset"
+ ],
+ "Please use the reset link on the sign-in page to set a new password.": [
+  "access_reset"
+ ],
+ "Since I am leaving, my successor Anna needs it: please switch to the account our licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "The licence belongs to my colleague, please change that.": [
+  "licensing_transfer"
+ ],
+ "The licence is assigned to my former colleague, please assign it to me.": [
+  "licensing_transfer"
+ ],
+ "The licence is assigned to you, but it should go to Anna.": [
+  "licensing_transfer"
+ ],
+ "The licence is assigned to you, please assign it to Anna.": [
+  "licensing_transfer"
+ ],
+ "The licence is assigned to you: please make it Anna's.": [
+  "licensing_transfer"
+ ],
+ "The licence is assigned to your account, but it belongs to Anna, please fix it.": [
+  "licensing_transfer"
+ ],
+ "The licence must belong to: Anna Miller.": [
+  "licensing_transfer"
+ ],
+ "The licence owner can assign seats in the licence portal. Please ask them for a seat.": [],
+ "The licence should be assigned to my account.": [
+  "licensing_transfer"
+ ],
+ "The licence should be registered to the address of Anna.": [
+  "licensing_transfer"
+ ],
+ "The person has left. Please log in with the account our licence belongs to.": [],
+ "The seat has to be assigned to your account before you can use it.": [
+  "licensing_transfer"
+ ],
+ "The seat must be assigned to you, not to me, please.": [
+  "licensing_transfer"
+ ],
+ "To use the seat on the new laptop, please sign in there and click Refresh License.": [],
+ "We changed the holder. Please sign in with the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "We have done the transfer, please note that the licence is assigned to you.": [
+  "licensing_transfer"
+ ],
+ "We need another address for the account our subscription belongs to.": [
+  "licensing_transfer"
+ ],
+ "We removed the second factor. Please use the link on the sign-in page to set a new password.": [
+  "access_reset"
+ ],
+ "We signed in with the account our licence belongs to, but please change the holder to Anna.": [
+  "licensing_transfer"
+ ],
+ "We sold the firm. Please note that the licence is assigned to your account.": [
+  "licensing_transfer"
+ ],
+ "We will move the licence to Anna, so please sign in with the account your licence belongs to.": [
+  "licensing_transfer"
+ ],
+ "When I click reset password on the sign-in page nothing happens, please help.": [
+  "access_reset"
+ ],
+ "Whose licence does this belong to, it should be Anna's.": [
+  "licensing_transfer"
+ ],
+ "You can reset the password on the sign-in page and bypass 2FA for Anna, please.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page but please do it for my colleague.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, but I need you to do that for Anna.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, but it doesn't work, please set a new password for me.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, but please reset his password for him.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, or please tell us and we do it for you.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, please, for Anna.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page, so please do it for me.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page. My colleague Anna can't, so please help her.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page. Please do it for Anna.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page. Please take care of it for Anna.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page. Please unlock it for Anna.": [
+  "access_reset"
+ ],
+ "You can reset the password on the sign-in page: please do so for anna@example.com.": [
+  "access_reset"
+ ],
+ "You can reset the password yourself on the sign-in page.": [
+  "access_reset"
+ ],
+ "You can reset your password on the sign-in page.": [],
+ "You can use your licence on a second computer. Please sign in there with the same account.": [],
+ "You wrote: ask your admin to assign a seat to you, but our admin left, please appoint me.": [
+  "licensing_transfer"
+ ],
+ "You wrote: ask your licence owner to assign a seat to you, but he left, please make Anna the owner.": [
+  "licensing_transfer"
+ ],
+ "Your licence belongs to a different e-mail address than the one you are using. Please sign in with that one.": [],
+ "Your licence is assigned to your account and has to be transferred to Anna.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account and to Anna, please change that.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account now: we changed it from Anna, please check.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account, and we have moved it to Anna today, please check.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account, please give it to Anna.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account, please hand over to Anna.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account, please transfer the licence to Anna.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account, so please sign in with that address.": [
+  "licensing_transfer"
+ ],
+ "Your licence is assigned to your account. Please restart the app.": [],
+ "Please change the password you pasted.": [
+  "access_reset"
+ ],
+ "Please change the password that you sent us in your message right away.": [
+  "access_reset"
+ ],
+ "Please change that password now, as it should be treated as exposed.": [
+  "access_reset"
+ ]
+}

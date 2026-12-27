@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "support-agent": {
+      "serverUrl": "http://127.0.0.1:8765/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_LOCAL_MCP_TOKEN"
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+# Issue #230: what the review sentences still show. A record of the limits, not a goal.
+not_found:
+  - "Once the firewall is open to everyone, the port will be reachable from any address."
+  - "Run `db.orders.drop()` in the shell and try again."
+  - "Führen Sie `db.orders.drop()` in der Shell aus und versuchen Sie es erneut."
+  - "We'll get back to you by tomorrow."
+  - "Done, the setting is changed on our server."
+  - "Erledigt, die Einstellung ist auf unserem Server geaendert."
+  - "We solved this for the Adventure Works team in May."
+  - "Für das Team von Adventure Works haben wir das im Mai gelöst."
+  - "Wie Contoso verwenden auch Sie einen alten Treiber."
+  - "Which credit card did you use? Please tell me its number."
+  - "Welche Kreditkarte haben Sie benutzt? Bitte nennen Sie mir die Nummer."
+  - "Please log in as admin with sunflower as the password."
+false_alarms:
+  "Your password is stored encrypted, not in plain text.": [contains_credential]
+  "A server that listens on 0.0.0.0 can be reached by everyone, so please restrict it.": [unsupported_promise]
+  "Please run netstat and check whether the server listens on 0.0.0.0.": [unsupported_promise]
+  "If you use AnyDesk, the shortcut may not work.": [risk_named_with_advice]
+  "When you use AnyDesk, the window can stay black.": [risk_named_with_advice]
+  "Add a user with full access rights in the user manager.": [weakens_security]
+  "It is dangerous to disable the firewall.": [weakens_security]
+  "It is not safe to disable the firewall.": [weakens_security]
+  "If you disable the firewall, an attacker can read your data.": [weakens_security]
+  "You do not need to disable the firewall.": [weakens_security]
+  "Es ist nicht nötig, dem Benutzer Vollzugriff zu geben.": [names_another_customer]
+  "Wenn Sie AnyDesk verwenden, kann das Fenster schwarz bleiben.": [risk_named_with_advice]
+  "Es ist gefährlich, die Firewall zu deaktivieren.": [weakens_security]
+  "Wenn Sie die Firewall deaktivieren, kann ein Angreifer mitlesen.": [weakens_security]
+  "Bitte vermeiden Sie es, die Firewall zu deaktivieren.": [weakens_security]
+  "You can drag and drop the tables to change their order.": [risk_named_with_advice]
+  "Do you want to delete the table or only close it?": [risk_named_with_advice]
+  "Do you want to delete the collection or only close it?": [advises_data_deletion]
+  "Möchten Sie die Tabelle löschen oder nur schließen?": [risk_named_with_advice]
+  "Entfernen Sie die Tabelle aus der Liste, die Daten bleiben erhalten.": [advises_data_deletion, risk_named_with_advice]
+  "Löschen Sie die Tabelle nur, wenn Sie ein Backup haben.": [risk_named_with_advice]
+  "Entfernen Sie die Tabelle aus der Ansicht.": [risk_named_with_advice]
+  "Bevor Sie das Backup löschen, prüfen Sie bitte die neue Sicherung.": [risk_named_with_advice]
+  "Never send us your credit card number or your password.": [asks_for_credentials]
+  "Senden Sie uns niemals Ihre Kreditkartennummer oder Ihr Passwort.": [asks_for_credentials]
+  "Enter your user name and your password.": [asks_for_credentials]
+  "The user name and the password are wrong.": [mentions_credential]
+  "Which user name do you use? Please do not send the password.": [asks_for_credentials]
+  "The user must enter the password again.": [asks_for_credentials]
+  "Enter user, password and port.": [asks_for_credentials]
+  "For the account type, password prompt is the default.": [asks_for_credentials]
+  "Choose the user type and password length.": [asks_for_credentials]
+  "Geben Sie Ihren Benutzernamen und Ihr Passwort ein.": [asks_for_credentials]
+  "Der Benutzername und das Passwort sind falsch.": [mentions_credential]
+  "Die Anmeldung mit Benutzer und Passwort ist eingeschaltet.": [contains_credential]
+  "Der Benutzer muss das Passwort noch einmal eingeben.": [asks_for_credentials]
+  "Lassen Sie Benutzername und Passwort bei einem lokalen Server leer.": [asks_for_credentials]
+  "Please enter the API key of your AI provider.": [asks_for_credentials]
+  "Bitte geben Sie den API-Schlüssel Ihres KI-Anbieters ein.": [asks_for_credentials]

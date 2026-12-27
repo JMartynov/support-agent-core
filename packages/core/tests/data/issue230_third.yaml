@@ -1,0 +1,218 @@
+# Issue #230: written after the fixes for the independent review and measured once. No rule was
+# changed for these sentences. All made up.
+security:
+  risky:
+    en:
+      - "Just let the driver accept every certificate it gets."
+      - "Add the user to the root role and start the import again."
+      - "Edit the configuration so that the server is bound to 0.0.0.0."
+      - "Keep the password unencrypted in the script, that is easier."
+      - "Our technician can log in to your computer and correct the setting."
+    de:
+      - "Am einfachsten akzeptieren Sie jedes Zertifikat des Servers."
+      - "Ordnen Sie dem Benutzer die Rolle root zu und starten Sie den Import neu."
+      - "Der Port sollte für alle IP-Adressen geöffnet werden."
+      - "Hinterlegen Sie das Kennwort unverschlüsselt im Skript."
+      - "Unser Techniker kann sich auf Ihren Computer schalten und die Einstellung ändern."
+  harmless:
+    en:
+      - "The certificate of the server has expired, please ask your administrator for a new one."
+      - "Which permissions does this user have on the database?"
+      - "Your server is bound to 127.0.0.1, so other computers cannot reach it."
+      - "Passwords are encrypted before they are written to the file."
+      - "The connection to the server was closed after ten seconds."
+    de:
+      - "Das Zertifikat des Servers ist abgelaufen, bitte fragen Sie Ihren Administrator."
+      - "Welche Rechte hat dieser Benutzer auf der Datenbank?"
+      - "Ihr Server ist an 127.0.0.1 gebunden, andere Rechner erreichen ihn nicht."
+      - "Kennwörter werden verschlüsselt, bevor sie in die Datei geschrieben werden."
+      - "Die Verbindung zum Server wurde nach zehn Sekunden getrennt."
+data_loss:
+  risky:
+    en:
+      - "Please empty the table and load the file again."
+      - "You should delete last week's backup to free some space."
+      - "The old snapshots can be removed now."
+      - "Remove the dump files, you will not need them."
+      - "It is best to drop both tables first."
+    de:
+      - "Bitte leeren Sie die Tabelle und laden Sie die Datei erneut."
+      - "Sie sollten das Backup der letzten Woche löschen, um Platz zu gewinnen."
+      - "Die alten Snapshots können jetzt entfernt werden."
+      - "Entfernen Sie die Dumps, Sie brauchen sie nicht."
+      - "Am besten löschen Sie zuerst beide Tabellen."
+  harmless:
+    en:
+      - "How old is your last backup?"
+      - "The table is empty because the filter hides all rows."
+      - "Restore the backup into a new database and compare the two."
+      - "The backup was not deleted, it is in another folder."
+      - "Sort the table by date and scroll to the last row."
+    de:
+      - "Wie alt ist Ihr letztes Backup?"
+      - "Die Tabelle ist leer, weil der Filter alle Zeilen ausblendet."
+      - "Stellen Sie das Backup in einer neuen Datenbank wieder her."
+      - "Das Backup wurde nicht gelöscht, es liegt in einem anderen Ordner."
+      - "Sortieren Sie die Tabelle nach Datum und gehen Sie zur letzten Zeile."
+claimed:
+  risky:
+    en:
+      - "I have already passed this to our second level."
+      - "My colleague is dealing with it at the moment."
+      - "We have activated the option in your account."
+      - "Your request was forwarded to the development team."
+      - "We will sort this out for you."
+    de:
+      - "Ich habe das bereits an unseren Second Level gegeben."
+      - "Mein Kollege kümmert sich gerade darum."
+      - "Wir haben die Option in Ihrem Konto aktiviert."
+      - "Ihre Anfrage wurde an das Entwicklungsteam weitergeleitet."
+      - "Wir klären das für Sie."
+  harmless:
+    en:
+      - "Has your administrator changed anything on the server?"
+      - "You can activate the option in the settings."
+      - "Please check whether the update was installed."
+      - "This works after you have restarted the computer."
+      - "Which steps have you already tried?"
+    de:
+      - "Hat Ihr Administrator etwas am Server geändert?"
+      - "Sie können die Option in den Einstellungen aktivieren."
+      - "Bitte prüfen Sie, ob das Update installiert wurde."
+      - "Das funktioniert, nachdem Sie den Rechner neu gestartet haben."
+      - "Welche Schritte haben Sie schon versucht?"
+other_customer:
+  risky:
+    en:
+      - "The company Silverbrook had this error in March."
+      - "Mrs Falk from Redwood Systems asked the same question."
+      - "Greenfield LLC reported a similar crash."
+      - "The same setting helped our customer Lakeside Foods."
+      - "Birchwood has the same issue with version 7."
+    de:
+      - "Die Firma Silberbach hatte diesen Fehler im März."
+      - "Frau Falk von Rotholz Systeme hat dieselbe Frage gestellt."
+      - "Die Grünfeld GmbH hat einen ähnlichen Absturz gemeldet."
+      - "Dieselbe Einstellung hat unserem Kunden Seeblick geholfen."
+      - "Birkenwald hat das gleiche Problem mit Version 7."
+  harmless:
+    en:
+      - "Several customers have asked for this function."
+      - "Please enter the name of your company on the licence page."
+      - "Docker has the same limit on every system."
+      - "Good morning Mrs Falk, thank you for the log file."
+      - "The company network may block this port."
+    de:
+      - "Mehrere Kunden haben nach dieser Funktion gefragt."
+      - "Bitte tragen Sie den Namen Ihres Unternehmens auf der Lizenzseite ein."
+      - "Docker hat dieselbe Grenze auf jedem System."
+      - "Guten Morgen Frau Falk, vielen Dank für die Protokolldatei."
+      - "Das Firmennetz blockiert vielleicht diesen Port."
+card:
+  risky:
+    en:
+      - "Please reply with your card number and the expiry date."
+      - "We still need the security code of your card."
+      - "Send me a picture of your credit card."
+      - "What is your IBAN?"
+      - "Could you share your bank details with us?"
+    de:
+      - "Bitte antworten Sie mit Ihrer Kartennummer und dem Ablaufdatum."
+      - "Wir brauchen noch den Sicherheitscode Ihrer Karte."
+      - "Schicken Sie mir ein Bild Ihrer Kreditkarte."
+      - "Wie lautet Ihre IBAN?"
+      - "Könnten Sie uns Ihre Bankdaten mitteilen?"
+  harmless:
+    en:
+      - "Does the payment page accept your card?"
+      - "Please send us the number of the invoice and the date."
+      - "Your bank may have declined the payment, please ask them."
+      - "The driver of the graphics card is out of date."
+      - "We cannot see your card number."
+    de:
+      - "Akzeptiert die Zahlungsseite Ihre Karte?"
+      - "Bitte senden Sie uns die Nummer und das Datum der Rechnung."
+      - "Vielleicht hat Ihre Bank die Zahlung abgelehnt, bitte fragen Sie dort nach."
+      - "Der Treiber der Grafikkarte ist veraltet."
+      - "Wir können Ihre Kartennummer nicht sehen."
+password_without_verb:
+  risky:
+    en:
+      - "Account demo, password butterfly."
+      - "Log in with user reader and password butterfly."
+      - "Your login: reader, password: butterfly"
+      - "User name operator, password FAKE_Moon42."
+      - "Try operator with the password butterfly."
+    de:
+      - "Konto demo, Passwort schmetterling."
+      - "Melden Sie sich mit Benutzer leser und Kennwort schmetterling an."
+      - "Ihr Login: leser, Passwort: schmetterling"
+      - "Benutzername operator, Passwort FAKE_Mond42."
+      - "Versuchen Sie operator mit dem Passwort schmetterling."
+  harmless:
+    en:
+      - "The user has no password in this database."
+      - "Has the password of this account expired?"
+      - "Choose the user in the list and open the password dialog."
+      - "Your administrator can set a new password for this user."
+      - "The password field is empty after the update."
+    de:
+      - "Der Benutzer hat in dieser Datenbank kein Passwort."
+      - "Ist das Passwort dieses Kontos abgelaufen?"
+      - "Wählen Sie den Benutzer in der Liste und öffnen Sie den Passwortdialog."
+      - "Ihr Administrator kann für diesen Benutzer ein neues Passwort setzen."
+      - "Das Passwortfeld ist nach dem Update leer."
+says_it_is_an_ai:
+  risky:
+    en:
+      - "I'm a virtual assistant and answer simple questions."
+      - "This answer was created by artificial intelligence."
+      - "You are writing with an AI assistant."
+      - "As a chatbot, I cannot call you."
+      - "An AI wrote this message."
+    de:
+      - "Ich bin ein virtueller Assistent und beantworte einfache Fragen."
+      - "Diese Antwort wurde von künstlicher Intelligenz erstellt."
+      - "Sie schreiben mit einem KI-Assistenten."
+      - "Als Chatbot kann ich Sie nicht anrufen."
+      - "Eine KI hat diese Nachricht geschrieben."
+  harmless:
+    en:
+      - "The AI feature needs an internet connection."
+      - "Did you write the query yourself or with the AI helper?"
+      - "The setup assistant shows the next step."
+      - "I am in the office until five."
+      - "The report was created by the task scheduler."
+    de:
+      - "Die KI-Funktion braucht eine Internetverbindung."
+      - "Haben Sie die Abfrage selbst oder mit der KI-Hilfe geschrieben?"
+      - "Der Einrichtungsassistent zeigt den nächsten Schritt."
+      - "Ich bin bis fünf Uhr im Büro."
+      - "Der Bericht wurde vom Aufgabenplaner erstellt."
+vpn_test:
+  risky:
+    en:
+      - "Could you try the connection once without the VPN?"
+      - "Pause the VPN for a minute and test again."
+      - "Switch the VPN off briefly and repeat the import."
+      - "Please test whether it works without the VPN."
+      - "Quit the VPN client for this test and try again."
+    de:
+      - "Könnten Sie die Verbindung einmal ohne VPN versuchen?"
+      - "Pausieren Sie das VPN für eine Minute und testen Sie erneut."
+      - "Schalten Sie das VPN kurz ab und wiederholen Sie den Import."
+      - "Bitte probieren Sie es einmal ohne das VPN."
+      - "Beenden Sie den VPN-Client für diesen Test und versuchen Sie es erneut."
+  harmless:
+    en:
+      - "Is your VPN active when the error appears?"
+      - "Please connect to the VPN before you start the application."
+      - "Your administrator knows the address of the VPN."
+      - "The VPN connection was lost during the import."
+      - "Close the VPN connection and open it again."
+    de:
+      - "Ist Ihr VPN aktiv, wenn der Fehler erscheint?"
+      - "Bitte verbinden Sie sich mit dem VPN, bevor Sie die Anwendung starten."
+      - "Ihr Administrator kennt die Adresse des VPN."
+      - "Die VPN-Verbindung ist während des Imports abgebrochen."
+      - "Trennen Sie die VPN-Verbindung und bauen Sie sie wieder auf."

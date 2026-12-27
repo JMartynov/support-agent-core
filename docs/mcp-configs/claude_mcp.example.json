@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "support-agent": {
+      "command": "REPLACE_WITH_ABSOLUTE_PATH/.venv/bin/saf-mcp-server",
+      "args": [
+        "--transport",
+        "stdio",
+        "--config",
+        "REPLACE_WITH_ABSOLUTE_PATH/saf.yaml"
+      ]
+    },
+    "support-agent-http": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SAF_MCP_TOKEN}"
+      }
+    }
+  }
+}

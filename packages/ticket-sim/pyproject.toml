@@ -1,0 +1,22 @@
+[project]
+name = "saf-ticket-sim"
+version = "0.1.0"
+description = "Generic ticket simulator harness over adapter plugins (T-05)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["saf-adapter-sdk", "saf-storage-sqlite"]
+
+[project.optional-dependencies]
+# `ticket-sim run --agent core` (T-06) drives the saf_core FSM; plugins that only use the harness
+# do not need it.
+agent = ["saf-core"]
+
+[project.scripts]
+ticket-sim = "saf_ticket_sim.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saf_ticket_sim"]

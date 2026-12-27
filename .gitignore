@@ -1,0 +1,35 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Runtime state
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.last-write
+saf_erasures.jsonl
+state/
+artifacts/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

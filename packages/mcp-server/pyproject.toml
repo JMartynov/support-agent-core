@@ -1,0 +1,25 @@
+[project]
+name = "saf-mcp-server"
+version = "0.1.0"
+description = "MCP server exposing 6 grouped tools, no LLM calls (T-10)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+# mcp: the official Model Context Protocol SDK (MIT), v2.3+ for MCPServer and Streamable HTTP.
+dependencies = [
+  "saf-adapter-sdk",
+  "saf-storage-sqlite",
+  "saf-core",
+  "mcp>=2.3,<3",
+  "pydantic>=2.7,<3",
+  "pyyaml>=6.0",
+]
+
+[project.scripts]
+saf-mcp-server = "saf_mcp_server.server:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saf_mcp_server"]

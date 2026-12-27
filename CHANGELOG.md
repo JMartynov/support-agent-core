@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (not released yet)
+
+The first public version.
+
+- **Works with** osTicket 1.16.6, 1.17.9, 1.18.1 and 1.18.5, and with HubSpot Service Hub, each through its own adapter.
+- **For engineers:** read a ticket with Claude, find and list tickets, search the knowledge base, save internal notes and
+  hand-overs, discuss a ticket in the support chat, read attached log files (off by default).
+- **With a person's approval, off by default:** customer replies (test recipients only) and changes of status, priority,
+  group or person.
+- **One screenshot for Claude,** off by default and for test tickets only: an engineer looks at it and releases it outside the
+  chat ([guide](docs/release-a-picture.md)).
+- **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
+  no second note after a repeated request, audit trail without ticket text, off switch.
+- **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

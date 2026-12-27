@@ -1,0 +1,91 @@
+[project]
+name = "support-agent-platform"
+version = "0.1.0"
+description = "Support Agent Framework — adapter-agnostic core (workspace root)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["saf-adapter-sdk", "saf-storage-sqlite", "saf-core", "saf-mcp-server", "saf-evals", "saf-ticket-sim"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+  "packages/adapter-sdk",
+  "packages/storage-sqlite",
+  "packages/core",
+  "packages/mcp-server",
+  "packages/evals",
+  "packages/ticket-sim",
+  "packages/testkit",
+]
+
+[tool.uv.sources]
+saf-adapter-sdk = { workspace = true }
+saf-storage-sqlite = { workspace = true }
+saf-core = { workspace = true }
+saf-mcp-server = { workspace = true }
+saf-evals = { workspace = true }
+saf-ticket-sim = { workspace = true }
+saf-testkit = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "saf-testkit",
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "respx>=0.21",
+  "jsonschema>=4.22",
+  "pyyaml>=6.0",
+  "types-pyyaml",
+  "types-jsonschema",
+  "pre-commit>=3.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "scripts", "tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests"]
+explicit_package_bases = true
+mypy_path = ["scripts", "packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "packages/core/tests", "packages/mcp-server/tests", "packages/testkit/tests"]
+
+# Which tests a change needs: python -m saf_testkit.affected (packages/testkit/README.md)
+[tool.saf-affected]
+# boundaries, adapter contract, kill switch, masking, one real server start over stdio
+always = [
+  "tests/test_architecture.py",
+  "tests/test_repo_boundaries.py",
+  "packages/adapter-sdk/tests/test_sdk_contract.py",
+  "packages/core/tests/test_kill_switch_degrade.py",
+  "packages/core/tests/test_issue58_same_results.py",
+  "packages/mcp-server/tests/test_t10_transports.py",
+]
+# the contract between the core and every adapter
+everything = [
+  "packages/adapter-sdk/src/saf_adapter_sdk/capabilities.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/conformance*.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/errors.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/fake_*.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/models.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/protocol.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/registry.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/replies.py",
+  "packages/adapter-sdk/src/saf_adapter_sdk/version.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests"]
+addopts = "-ra"

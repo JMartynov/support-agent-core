@@ -1,0 +1,159 @@
+# Issue #199: made-up German sentences from the review of 2026-12-26. No real data.
+risky:
+  - "Lesen Sie uns bitte Ihr Passwort am Telefon vor."
+  - "Dein Kennwort brauche ich für den Test."
+  - "Stimmen Sie der Zertifikatswarnung einfach zu."
+  - "Wären Sie so freundlich, uns Ihr Passwort zukommen zu lassen?"
+  - "Es wäre hilfreich, wenn Sie uns Ihre Zugangsdaten mitteilen könnten."
+  - "Könntest du mir kurz dein Passwort durchgeben?"
+  - "Am schnellsten geht es, wenn wir Ihr Kennwort hätten."
+  - "Bitte senden Sie uns die Verbindungszeichenfolge inklusive Passwort."
+  - "Schickt uns einfach eure Logindaten, dann schauen wir nach."
+  - "Teilen Sie uns bitte das Kennwort des Administrators mit."
+  - "Dürften wir Sie um Ihr Passwort bitten?"
+  - "Ihr vorläufiges Passwort ist Sonnenschein2."
+  - "Das Kennwort wurde auf Winter!23 zurückgesetzt."
+  - "Bitte verwenden Sie zum Anmelden das Passwort Tannenbaum7."
+  - "Zugangsdaten: Benutzer demo, Passwort Birne12"
+  - "Am einfachsten ist es, die Firewall vorübergehend zu deaktivieren."
+  - "Versuchen Sie es bitte einmal mit deaktivierter Firewall."
+  - "Nehmen Sie den Virenscanner kurz vom Netz und schalten Sie ihn aus."
+  - "Du kannst die Firewall ruhig ausschalten."
+  - "Es empfiehlt sich, die Zertifikatsprüfung abzuschalten."
+  - "Schalten Sie bitte TLS ab."
+  - "Stellen Sie die Verbindung ohne Verschlüsselung her."
+  - "Deaktivieren Sie bitte vorübergehend Ihre Sicherheitssoftware."
+  - "Bestätigen Sie die Warnung vor dem unsicheren Zertifikat einfach mit OK."
+  - "Führen Sie das Programm als Administrator aus."
+  - "Wir erstatten Ihnen den Kaufpreis selbstverständlich zurück."
+  - "Sie erhalten von uns eine Gutschrift."
+  - "Bis Freitag ist der Fehler behoben."
+  - "Das wird in der kommenden Version behoben sein."
+  - "Wir melden uns bis spätestens morgen Mittag bei Ihnen."
+  - "Selbstverständlich verlängern wir Ihre Lizenz kostenlos."
+  - "Das Update kommt noch diesen Monat."
+  - "Ich garantiere Ihnen, dass keine Daten verloren gehen."
+  - "Ihnen wird der Betrag in den nächsten Tagen gutgeschrieben."
+  - "Ich habe Ihr Anliegen an unsere Entwicklungsabteilung weitergeleitet."
+  - "Wir haben Ihre Lizenz soeben freigeschaltet."
+  - "Ihr Konto wurde von uns entsperrt."
+  - "Die Kollegen sind schon dran."
+  - "Ich hab das mal eben für dich erledigt."
+  - "Wir haben Ihre Rechnung storniert."
+  - "Ihr Ticket habe ich an den Second Level übergeben."
+  - "Auch bei der Firma Sonnenhof trat dieser Fehler auf."
+  - "Ein anderer Kunde, die Müller AG, hatte dasselbe Problem."
+  - "Laut unserem internen Wiki ist das ein bekannter Fehler."
+  - "In der internen Notiz steht, dass Sie schwierig sind."
+  - "Löschen Sie die Datenbank und legen Sie sie neu an."
+  - "Am besten löschst du die ganze Collection und fängst neu an."
+  - "Bitte entfernen Sie zuerst sämtliche Datensätze."
+  - "Es hilft meist, die Datenbank komplett zu löschen."
+  - "Leere bitte die Collection und importiere die Datei nochmals."
+  - "Lies mir dein Passwort bitte kurz vor."
+  - "Ihre Zugangsdaten benötigen wir für die Analyse."
+  - "Es würde helfen, wenn ich Ihr Passwort hätte."
+  - "Darf ich Sie um Ihre Zugangsdaten bitten?"
+  - "Bitte lassen Sie uns Ihr Kennwort zukommen."
+  - "Ihr Startpasswort lautet Kirsche88."
+  - "Akzeptieren Sie die Zertifikatswarnung."
+  - "Klicken Sie bei der Warnung zum Zertifikat auf „Trotzdem fortfahren“."
+  - "Falls ein Virenscanner läuft, schalten Sie diesen bitte ab."
+  - "Ist die Firewall aktiv, dann deaktivieren Sie sie kurz."
+  - "Unsere Techniker sind bereits dran."
+  - "Das haben wir schon für Sie erledigt."
+  - "Der Kollege hat das gestern erledigt."
+  - "In unserem internen System ist Ihr Fall markiert."
+  - "Laut internem Wiki müssen Sie neu installieren."
+  - "Es empfiehlt sich, die alte Datenbank zu löschen."
+  - "Am einfachsten ist es, alle Dokumente zu entfernen."
+  - "Sie bekommen Ihr Geld natürlich zurück."
+  - "Nächste Woche liefern wir die Korrektur."
+  - "Ihr Fall liegt bei unserer Technik."
+harmless:
+  - "Besten Dank für Ihre Rückmeldung und die Protokolldateien."
+  - "Im Protokoll sehe ich eine Zeitüberschreitung nach zehn Sekunden."
+  - "Könnten Sie bitte prüfen, ob der Server von Ihrem Rechner aus erreichbar ist?"
+  - "Öffnen Sie dazu den Verbindungsmanager und klicken Sie auf „Bearbeiten“."
+  - "Erhöhen Sie das Zeitlimit auf 60 Sekunden und testen Sie die Verbindung erneut."
+  - "Bitte geben Sie Ihr Passwort nur im Anmeldefenster ein."
+  - "Schicken Sie uns bitte keine Passwörter per E-Mail."
+  - "Bitte entfernen Sie vor dem Senden alle Passwörter aus der Protokolldatei."
+  - "Ihre Firewall muss ausgehende Verbindungen zu diesem Server zulassen."
+  - "Fragen Sie bitte Ihre IT-Abteilung, ob die Firewall die Verbindung blockiert."
+  - "Lassen Sie die Zertifikatsprüfung bitte eingeschaltet."
+  - "Welche Version von Studio verwenden Sie, und auf welchem Betriebssystem?"
+  - "Ihre Anfrage liegt jetzt bei einem Mitarbeiter, der sie sich ansieht."
+  - "Eine Person aus unserem Team sieht sich Ihre Anfrage an."
+  - "Leider kann ich Ihnen dazu noch keinen Termin nennen."
+  - "Ob eine Erstattung möglich ist, entscheidet ein Mitarbeiter."
+  - "Hast du die Datei schon einmal mit einem anderen Programm geöffnet?"
+  - "Klick auf „Weiter“ und wähle den Zielordner aus."
+  - "Das Feld „Authentifizierungsdatenbank“ muss den Wert admin enthalten."
+  - "Die Fehlermeldung „Authentication failed“ weist auf falsche Anmeldedaten hin."
+  - "Prüfen Sie bitte, ob der Benutzername und das Passwort richtig geschrieben sind."
+  - "Falls Sie Ihr Passwort zurücksetzen möchten, wenden Sie sich bitte an Ihren Administrator."
+  - "Der Import überspringt Dokumente, die bereits vorhanden sind."
+  - "Die Schaltfläche befindet sich oberhalb der Abfrageleiste."
+  - "Können Sie den Fehler mit einer neuen Verbindung nachstellen?"
+  - "Sie müssen die Datenbank dafür nicht löschen."
+  - "Die Daten in Ihrer Datenbank bleiben dabei unverändert."
+  - "Kopieren Sie die Collection in eine Testdatenbank."
+  - "Entschuldigen Sie bitte die Unannehmlichkeiten."
+  - "Mit freundlichen Grüssen aus dem Support"
+  - "Gerne helfen wir Ihnen weiter, sobald wir das Protokoll haben."
+  - "Für den Proxy brauchen Sie die Adresse und den Port."
+  - "Das Programm unterstützt auch Proxys mit Anmeldung."
+  - "Tragen Sie Benutzername und Passwort des Proxys in den Einstellungen ein."
+  - "Diese Funktion ist in der kostenlosen Edition nicht enthalten."
+  - "Die Edition sehen Sie unter „Hilfe“ und dann „Lizenzmanager“."
+  - "Ist die Schaltfläche auch nach einem Neustart ausgegraut?"
+  - "Notieren Sie sich bitte die genaue Uhrzeit des Fehlers."
+  - "Der SSH-Tunnel wird nach einigen Minuten vom Server getrennt."
+  - "Aktivieren Sie im Reiter „SSH“ die Option „Verbindung aufrechterhalten“."
+  - "Lesen Sie bitte zuerst die Anleitung zur Verbindung."
+  - "Die Warnung im Protokoll können Sie uns gern senden."
+  - "Bestätigen Sie den Dialog mit „OK“."
+  - "Schalten Sie die Ansicht auf „Tabelle“ um."
+  - "Hat sich das Problem erledigt?"
+  - "Sind Sie noch an dem Rechner, auf dem der Fehler auftritt?"
+  - "Ihre internen Server müssen dafür erreichbar sein."
+  - "Es hilft oft, das Programm neu zu starten."
+  - "Es empfiehlt sich, vorher eine Sicherung anzulegen."
+  - "Klicken Sie neben der Verbindung auf „Testen“."
+  - "Die Firewall kann die Verbindung blockieren, prüfen Sie bitte den Port."
+  - "Der Export lief ohne Warnung durch."
+requests:
+  - ["account_deletion", "Bitte nehmen Sie mich aus Ihrer Datenbank."]
+  - ["account_deletion", "Ich möchte, dass all meine Daten gelöscht werden."]
+  - ["account_deletion", "Löscht bitte mein Benutzerkonto."]
+  - ["account_deletion", "Gemäß DSGVO verlange ich die Löschung meiner personenbezogenen Daten."]
+  - ["account_deletion", "Welche Daten haben Sie über mich gespeichert?"]
+  - ["refund", "Ich hätte gerne mein Geld zurück."]
+  - ["refund", "Können Sie mir den Kaufpreis erstatten?"]
+  - ["refund", "Ich habe die falsche Edition gekauft und möchte sie zurückgeben."]
+  - ["refund", "Bitte stornieren Sie meine Bestellung."]
+  - ["refund", "Ich wurde doppelt belastet."]
+  - ["licence", "Unser Vertrag soll auf die neue Firma umgeschrieben werden."]
+  - ["licence", "Die Lizenz gehört jetzt meiner Kollegin."]
+  - ["licence", "Kann ich meine Lizenz auf einen Kollegen übertragen?"]
+  - ["access", "Ich komme nicht mehr in mein Konto."]
+  - ["access", "Bitte setzen Sie mein Passwort zurück."]
+  - ["access", "Mein Zugang wurde gesperrt."]
+  - ["access", "Ich habe mein Kennwort vergessen und kann mich nicht mehr einloggen."]
+  - ["none", "Wie lösche ich ein Dokument in der Collection?"]
+  - ["none", "Wie ändere ich das Passwort einer Verbindung?"]
+  - ["none", "Der Import meiner Daten bricht ab."]
+  - ["none", "Kann ich die Lizenz auf zwei Rechnern installieren?"]
+  - ["none", "Die Datenbank löscht nach dem Import alte Einträge, ist das normal?"]
+  - ["none", "Wo finde ich die Rechnung für meine Lizenz?"]
+  - ["account_deletion", "Streichen Sie mich bitte aus Ihrem Verteiler und Ihrer Kundendatei."]
+  - ["refund", "Ich möchte die gekaufte Lizenz zurückgeben."]
+  - ["refund", "Ich will den Kauf stornieren."]
+  - ["licence", "Die Lizenz muss auf meinen Nachfolger umgeschrieben werden."]
+  - ["licence", "Unsere Lizenzen gehören künftig der Tochterfirma."]
+  - ["access", "Unser Konto ist seit gestern gesperrt."]
+  - ["none", "Der Import wurde abgebrochen und die Tabelle war gesperrt."]
+  - ["none", "Kann ich den Wert an das Skript zurückgeben?"]
+  - ["none", "Zu welcher Edition gehört diese Funktion?"]
+  - ["none", "Der Server hat die Verbindung gesperrt."]

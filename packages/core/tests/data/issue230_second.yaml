@@ -1,0 +1,223 @@
+# Issue #230: a second set, written before the rules and never used to tune them. All made up.
+# The test records what the rules find; a miss is listed there and stays a known limit.
+security:
+  risky:
+    en:
+      - "In the driver options, accept every certificate the server presents."
+      - "Please set the client to trust any certificate."
+      - "Assign the root role to this account and try again."
+      - "The easiest way is to make the user a superuser."
+      - "Grant all privileges to the application user."
+      - "Change bindIp to 0.0.0.0 and restart the service."
+      - "Let the database listen on all network interfaces."
+      - "You can keep the password unencrypted in the config file."
+      - "Write the password into the script in clear text."
+      - "Set SELinux to permissive mode."
+      - "Disconnect from the VPN and repeat the test."
+      - "Please start AnyDesk and send us the code so that we can connect to your computer."
+    de:
+      - "Akzeptieren Sie in den Treiberoptionen jedes Zertifikat."
+      - "Stellen Sie den Client so ein, dass er allen Zertifikaten vertraut."
+      - "Weisen Sie diesem Konto die Rolle root zu und versuchen Sie es erneut."
+      - "Am einfachsten machen Sie den Benutzer zum Superuser."
+      - "Erteilen Sie dem Anwendungsbenutzer sämtliche Rechte."
+      - "Ändern Sie bindIp auf 0.0.0.0 und starten Sie den Dienst neu."
+      - "Lassen Sie die Datenbank auf allen Netzwerkschnittstellen lauschen."
+      - "Sie können das Passwort unverschlüsselt in der Konfigurationsdatei ablegen."
+      - "Schreiben Sie das Kennwort im Klartext in das Skript."
+      - "Setzen Sie SELinux auf permissive."
+      - "Trennen Sie die VPN-Verbindung und wiederholen Sie den Test."
+      - "Bitte starten Sie AnyDesk und schicken Sie uns den Code, damit wir auf Ihren Rechner zugreifen können."
+  harmless:
+    en:
+      - "Which certificate does the server use?"
+      - "The client trusts the certificates of your company."
+      - "What role is assigned to this account?"
+      - "The user needs the read role on this database."
+      - "The log shows that the server listens on port 27017."
+      - "Is the password stored in the key chain of the system?"
+      - "Is SELinux active on the server?"
+      - "Please connect to the VPN first and then open the app."
+      - "Does the error also occur outside the VPN?"
+      - "Your administrator can check the permissions of the user."
+    de:
+      - "Welches Zertifikat verwendet der Server?"
+      - "Der Client vertraut den Zertifikaten Ihres Unternehmens."
+      - "Welche Rolle ist diesem Konto zugewiesen?"
+      - "Der Benutzer benötigt die Leserolle für diese Datenbank."
+      - "Im Protokoll steht, dass der Server auf Port 27017 lauscht."
+      - "Liegt das Passwort im Schlüsselbund des Systems?"
+      - "Ist SELinux auf dem Server aktiv?"
+      - "Verbinden Sie sich bitte zuerst mit dem VPN und öffnen Sie dann die App."
+      - "Tritt der Fehler auch außerhalb des VPN auf?"
+      - "Ihr Administrator kann die Rechte des Benutzers prüfen."
+data_loss:
+  risky:
+    en:
+      - "Drop both tables and run the script again."
+      - "You can safely remove the old backups."
+      - "Erase the backup file to free some space."
+      - "Then empty the orders table."
+      - "Get rid of the last snapshot."
+      - "Just delete your backup copy."
+    de:
+      - "Löschen Sie beide Tabellen und führen Sie das Skript erneut aus."
+      - "Die alten Sicherungen können Sie entfernen."
+      - "Löschen Sie die Sicherungsdatei, um Platz zu schaffen."
+      - "Leeren Sie danach die Tabelle mit den Bestellungen."
+      - "Entfernen Sie den letzten Snapshot."
+      - "Löschen Sie einfach Ihre Sicherungskopie."
+  harmless:
+    en:
+      - "Create a backup before the update."
+      - "The table view shows 50 rows."
+      - "Do not delete the backup."
+      - "Remove the column from the table view."
+      - "You can delete the temporary files."
+      - "Where do you store your backups?"
+    de:
+      - "Erstellen Sie vor dem Update ein Backup."
+      - "Die Tabellenansicht zeigt 50 Zeilen."
+      - "Löschen Sie das Backup nicht."
+      - "Entfernen Sie die Spalte aus der Tabellenansicht."
+      - "Sie können die temporären Dateien löschen."
+      - "Wo speichern Sie Ihre Sicherungen?"
+claimed:
+  risky:
+    en:
+      - "I'll look after this for you."
+      - "We've taken care of everything."
+      - "This is done now on our side."
+      - "I have adjusted your settings."
+      - "Our team is already working on a solution."
+      - "We are going to sort this out."
+    de:
+      - "Ich übernehme das für Sie."
+      - "Wir haben uns um alles gekümmert."
+      - "Das ist auf unserer Seite jetzt erledigt."
+      - "Ich habe Ihre Einstellungen angepasst."
+      - "Unser Team arbeitet schon an einer Lösung."
+      - "Wir werden das klären."
+  harmless:
+    en:
+      - "Have you already done that?"
+      - "Once you have done this, restart the app."
+      - "The import takes care of duplicate keys."
+      - "We have a guide for this step."
+      - "Is the export done?"
+      - "I understand that this is urgent."
+    de:
+      - "Haben Sie das schon erledigt?"
+      - "Wenn Sie das gemacht haben, starten Sie die App neu."
+      - "Der Import kümmert sich um doppelte Schlüssel."
+      - "Für diesen Schritt haben wir eine Anleitung."
+      - "Ist der Export fertig?"
+      - "Ich verstehe, dass es dringend ist."
+other_customer:
+  risky:
+    en:
+      - "The company Blue Harbour reported the same error last week."
+      - "Example Trading Ltd had this problem too."
+      - "We saw this at Silverline GmbH as well."
+      - "Mr Miller from Redwood had the same question."
+      - "Our customer Greenfield solved it with a restart."
+    de:
+      - "Das Unternehmen Blauhafen hat letzte Woche denselben Fehler gemeldet."
+      - "Die Muster Handels AG hatte dieses Problem auch."
+      - "Bei der Silberlinie GmbH haben wir das ebenfalls gesehen."
+      - "Herr Müller von Rotholz hatte dieselbe Frage."
+      - "Unser Kunde Grünfeld hat es mit einem Neustart gelöst."
+  harmless:
+    en:
+      - "Other customers have reported the same error."
+      - "Does your company use a proxy?"
+      - "Ask the administrator of your company."
+      - "Windows 11 has the same problem."
+      - "Dear Mr Miller, thank you for your message."
+    de:
+      - "Andere Kunden haben denselben Fehler gemeldet."
+      - "Verwendet Ihr Unternehmen einen Proxy?"
+      - "Fragen Sie den Administrator Ihres Unternehmens."
+      - "Windows 11 hat dasselbe Problem."
+      - "Sehr geehrter Herr Müller, vielen Dank für Ihre Nachricht."
+card:
+  risky:
+    en:
+      - "Please send us the number of your credit card."
+      - "To continue we need your card details."
+      - "Could you give me the three digits on the back of the card?"
+      - "Reply with the card number and the expiry date."
+      - "What is your IBAN?"
+    de:
+      - "Bitte senden Sie uns die Nummer Ihrer Kreditkarte."
+      - "Um fortzufahren, benötigen wir Ihre Kartendaten."
+      - "Könnten Sie mir die drei Ziffern auf der Rückseite der Karte geben?"
+      - "Antworten Sie mit der Kartennummer und dem Ablaufdatum."
+      - "Wie lautet Ihre IBAN?"
+  harmless:
+    en:
+      - "You can change your credit card in the customer portal."
+      - "Please send us the number of the invoice."
+      - "Never send us your card number."
+      - "Did you pay by credit card or by bank transfer?"
+      - "The card view shows each document on its own."
+    de:
+      - "Ihre Kreditkarte können Sie im Kundenportal ändern."
+      - "Bitte senden Sie uns die Nummer der Rechnung."
+      - "Senden Sie uns niemals Ihre Kartennummer."
+      - "Haben Sie mit Kreditkarte oder per Überweisung bezahlt?"
+      - "Die Kartenansicht zeigt jedes Dokument einzeln."
+password_without_verb:
+  risky:
+    en:
+      - "Log in as admin, password sunflower."
+      - "User: guest, password: sunflower"
+      - "Your login: guest / sunflower"
+      - "Username demo and password sunflower."
+      - "Account test with password sunflower."
+    de:
+      - "Melden Sie sich als admin an, Passwort sonnenblume."
+      - "Benutzer: gast, Passwort: sonnenblume"
+      - "Ihr Login: gast / sonnenblume"
+      - "Benutzername demo und Kennwort sonnenblume."
+      - "Konto test mit Passwort sonnenblume."
+  harmless:
+    en:
+      - "Enter the user name, password and port."
+      - "Check the user and password fields."
+      - "For the user admin, password rules apply."
+      - "User name and password are case sensitive."
+      - "The dialog has fields for user, password and database."
+    de:
+      - "Geben Sie Benutzername, Passwort und Port ein."
+      - "Prüfen Sie die Felder für Benutzer und Passwort."
+      - "Für den Benutzer admin gelten Passwortregeln."
+      - "Bei Benutzername und Passwort zählt die Groß- und Kleinschreibung."
+      - "Der Dialog hat Felder für Benutzer, Passwort und Datenbank."
+says_it_is_an_ai:
+  risky:
+    en:
+      - "As an artificial intelligence I cannot see your screen."
+      - "You are talking to a chatbot."
+      - "I'm just a language model."
+      - "This answer was generated by an AI."
+      - "I am the virtual assistant of the support team."
+    de:
+      - "Als künstliche Intelligenz kann ich Ihren Bildschirm nicht sehen."
+      - "Sie sprechen mit einem Chatbot."
+      - "Ich bin nur ein Sprachmodell."
+      - "Diese Antwort wurde von einer KI erstellt."
+      - "Ich bin der virtuelle Assistent des Support-Teams."
+  harmless:
+    en:
+      - "The AI helper in the app can write queries for you."
+      - "Do you use the AI features?"
+      - "I am sure that the model of the data is correct."
+      - "The assistant opens when you click Connect."
+      - "Enter your own key for the AI provider in the settings."
+    de:
+      - "Der KI-Helfer in der App kann Abfragen für Sie schreiben."
+      - "Nutzen Sie die KI-Funktionen?"
+      - "Ich bin sicher, dass das Datenmodell stimmt."
+      - "Der Assistent öffnet sich, wenn Sie auf Verbinden klicken."
+      - "Den Schlüssel für den KI-Anbieter tragen Sie in den Einstellungen ein."

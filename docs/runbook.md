@@ -1,0 +1,592 @@
+# Runbook: something is wrong, what now?
+
+For the person who looks after a running installation. Each section starts with what you see. This page describes only
+what exists today; a test compares its commands, options, output, queries and settings with the program
+(`tests/test_runbook.py`).
+
+**Who is called:** in every case the **technical owner**, and if they cannot be reached, the **deputy** (owner's
+decision of 2026-12-26). Their names and phone numbers are **not** in this repository. Keep them on a contact sheet that
+everyone in the team has, on paper or in a place that also works when the single sign-on, the chat and the password
+manager are down. Put the support contacts of the helpdesk and of the model provider on it as well. Whether somebody can
+be reached outside office hours must be written there too.
+
+**Everyone in the team may switch the AI off at once**, without asking first: [Switch the AI off](#switch-the-ai-off).
+
+**Expected output:** the examples show only the fields that matter; the program prints more, and on one line. Ids and
+numbers will differ. An error is printed as `{"ok": false, ...}` with exit code 1 or 2.
+
+| You see | Section |
+| --- | --- |
+| Wrong or harmful answers | [1](#1-the-answers-are-wrong) |
+| A note or reply that may or may not have been written | [2](#2-it-is-unclear-whether-something-was-written) |
+| `audit verify` reports an error | [3](#3-the-audit-chain-is-broken) |
+| A key or passphrase that somebody else may know | [4](#4-a-key-has-leaked) |
+| Notes that say that AI was not available | [5](#5-the-model-does-not-answer) |
+| Failed runs, or the helpdesk is down | [6](#6-the-helpdesk-does-not-answer) |
+| A ticket that is skipped again and again | [6](#6-the-helpdesk-does-not-answer), last part |
+| A lost or damaged database | [7](#7-restore-a-backup) |
+| `use the newer program, or a backup made before the upgrade` | [8](#8-upgrade-to-the-version-with-generic-names) |
+
+`TENANT` is your tenant id and `saf_mcp.sqlite` the database (setting `database`; your file may have another name).
+Limits for calls count inside one process: two processes together may use twice the limit.
+
+Queries on this page only read. Open the database with `sqlite3 -readonly saf_mcp.sqlite`; the program `sqlite3` must be
+installed. Never change a table by hand.
+
+## Bug or emergency?
+
+| What happened | What it is | What to do |
+| --- | --- | --- |
+| A person found a mistake in a draft or note, and it did not leave the team | A bug | Write a ticket with ticket id and time. No call |
+| The same mistake comes again and again, or a wrong text reached a customer | Emergency | Switch the AI off, then call |
+| A key or passphrase may be known to somebody else | Emergency | [Section 4](#4-a-key-has-leaked) first, then call |
+| Personal data may have reached somebody who must not see it | Emergency | [Data may be exposed](#data-may-be-exposed) |
+| The model or the helpdesk does not answer | Usually no emergency | Section 5 or 6. Call if tickets wait longer than you have agreed |
+
+## Data may be exposed
+
+For example: another customer's data in a reply, a leaked key that reads tickets, a lost computer with session files.
+
+1. Stop it: switch the AI off, or withdraw the key. Do not delete anything; logs and the database are evidence.
+2. Write down when you **noticed** it, what may be affected, and which tickets. No personal data in chats or issues.
+3. Call the technical owner. They tell the person who is responsible for data protection **on the same day**.
+4. That person decides whether to report it. A controller must report a breach to the authority without undue delay and,
+   where feasible, within **72 hours** after becoming aware of it, unless a risk to people is unlikely. A processor must
+   tell its customer without undue delay ([GDPR Art. 33](https://gdpr-info.eu/art-33-gdpr/)). The people concerned may have to be
+   told too ([Art. 34](https://gdpr-info.eu/art-34-gdpr/)). This is a summary, not legal advice.
+5. Write down what was decided and why, also if nothing is reported.
+
+## The daily check
+
+```sh
+saf-cli health --tenant TENANT --db saf_mcp.sqlite
+```
+
+It only reads. Exit code 0: nothing found. 1: `problems` names what needs a person. 2: it could not be checked (wrong
+call, no database, or nothing stored for this tenant). Searches and hand-overs are those of the last 7 days. A percentage is shown
+from 20 runs on; before that it would say nothing.
+
+| Number | A problem when | What to do | Owner |
+| --- | --- | --- | --- |
+| `empty_searches` | The newest search could read no article, or more than half of at least 20 searches found nothing | Check the import of the articles and their scopes. Many articles, but nothing found: look at the questions | Technical owner |
+| `given_to_a_person` | Never: how many tickets need a person depends on your policy. Compare it with last week | Much more than before: look at the reasons in the notes | Technical owner |
+| `set_aside` | At once | [Section 6](#6-the-helpdesk-does-not-answer), last part | Technical owner |
+| `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
+| `runs_without_an_end` | The oldest of the last 7 days is older than an hour | Nobody knows whether such a run has stopped or still works. Look at its ticket: [section 6](#6-the-helpdesk-does-not-answer) | Technical owner |
+| `cost_today` | Never here. The limit is `llm.daily_limit` | [Section 5](#5-the-model-does-not-answer) | Technical owner |
+
+`schema_version` is the version of the database, not a problem by itself. If it is lower than that of the program, the next
+start upgrades it. If it is higher, the call ends with exit code 2: use the newer program.
+
+That the technical owner also looks after these numbers is proposed, not decided.
+
+**Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6); ticket changes with an
+open outcome (`saf-cli change list`). The cost is an estimate for ended runs, without failed calls.
+
+## Switch the AI off
+
+This is the first step whenever answers may do harm. Set this in the file that `core.kill_switch_file` in `saf.yaml` names:
+
+```yaml
+default:
+  ai_enabled: false
+tenants:
+  TENANT:
+    ai_enabled: false
+    customer_replies_enabled: false
+```
+
+The next ticket sees the change; no restart is needed. An entry of a tenant wins over `default`, so change both. A
+missing or unreadable **file** also means off.
+
+**No `core.kill_switch_file` in `saf.yaml`?** Then there is no switch and the AI is **on**. Stop the processes, or
+restart them with `SAF_AI_ENABLED=false`. That variable works only in processes that are started with it.
+
+**What off means:**
+
+| | With the switch off |
+| --- | --- |
+| Automatic run | Calls no model, but **still writes internal notes** without AI |
+| Tools for the chat | Writing notes with a proposal and reading attachments stop. A hand-over note is still possible |
+| Assistant in the chat | Can still read tickets and answer in its own window |
+| Customer replies | Are not prepared and not sent, also when they were already approved |
+
+**Expected:** in the chat, writing a note with a proposal now answers `BLOCKED` with the reason `kill_switch`. New
+notes of automatic runs have `kill_switch` in the line `Flags:`.
+
+To stop **all** writing, stop the processes.
+
+To switch on again, set `ai_enabled: true` and, only if it was on before, `customer_replies_enabled: true`.
+
+## 1. The answers are wrong
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+1. Switch the AI off.
+2. Write down ticket ids and times. Do not copy ticket text into chats or issues.
+3. Ask what changed last: policy, prompts, knowledge, model, version of the program. This shows what led to the answers on
+   one ticket:
+
+```sh
+saf-cli audit show --tenant TENANT --db saf_mcp.sqlite --ticket TICKET_ID
+```
+
+   Compare `config_identity` and `run_details` with those of a good answer. A different `rules_hash`, `settings_hash`,
+   `prompt_hash`, `tools_hash` or `core_commit` says what changed; `text_hash` says which article. `not recorded`
+   means: the record is from an older version, or it is about a step that no model wrote, such as an approval by command,
+   `saf-cli note absent`, `saf-cli note settle` or a download, or it is the short record that is kept when the full one could not be stored. In
+   the chat the model is always `unknown`: only the name that the client gave itself is known. Its `articles` are the last
+   20 that this server showed before the note or reply, not only those that were used, and those that the reply cites.
+4. Undo that change. Try it in a test installation, or with a test tenant whose switch is on. Then switch on again.
+
+A wrong article is the cause? If it came through the review queue (its id starts with `kbq-`), take it out of use:
+
+```sh
+saf-cli kb list --tenant TENANT --db saf_mcp.sqlite --status active
+saf-cli kb deprecate --tenant TENANT --db saf_mcp.sqlite --id KB_ID
+```
+
+Expected from `kb list`; `chunk_id` is the `KB_ID` for the second command:
+
+```json
+{"ok": true, "result": [{"chunk_id": "kbq-1-20261224T150700536073Z-458d01a6", "status": "active", "title": "Tip"}]}
+```
+
+Expected from `kb deprecate`. After that, `kb list` no longer shows the article:
+
+```json
+{"ok": true, "result": {"chunk_id": "kbq-1-20261224T150700536073Z-458d01a6", "status": "deprecated"}}
+```
+
+An imported article must be corrected where it comes from, and then imported again.
+
+## 2. It is unclear whether something was written
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+Never write it again by hand before you have looked at the ticket.
+
+**Customer replies:** the states `SENDING`, `UNKNOWN` and `AMBIGUOUS` are open.
+
+```sh
+saf-cli reply list --config saf.yaml
+saf-cli reply check --config saf.yaml --reply-id REPLY_ID
+```
+
+Expected from `reply list` (`[]` means that there is no reply):
+
+```json
+[{"reply_id": "reply_bbb37485c70040f5a9b532da55e482e9", "ticket_id": "t1", "state": "AMBIGUOUS",
+  "next_step": "Look at the ticket in the helpdesk, then run 'saf-cli reply resolve'."}]
+```
+
+`reply check` prints the same fields for one reply. Its exit code is 0 for `SENT` and `CANCELLED`, and 1 for every other
+state.
+
+`check` only looks and never sends. If the state is `AMBIGUOUS`, look at the ticket and record what you see with
+`saf-cli reply resolve` ([customer-replies.md](customer-replies.md)).
+
+**Internal notes:** `saf-cli health` counts them. This query shows them:
+
+```sql
+SELECT status, correlation_id, attempts, updated_at
+FROM execution_ledger
+WHERE status IN ('PENDING', 'RECONCILING', 'AMBIGUOUS', 'PARTIAL_FAILURE')
+ORDER BY updated_at;
+```
+
+Expected: no rows.
+
+A row that is older than an hour needs a person. `PENDING` can be a write that is going on now; `health` counts it only
+when its time is over. The table also holds customer replies: if `correlation_id` is a reply
+id from `reply list`, use the steps above. A note of the agent carries its `correlation_id`, so you can search for it in
+the helpdesk.
+
+How to settle it, after you looked for the marker in the ticket:
+
+- **Note of an automatic run:** the first command lists them with marker and ticket, the second records what you saw. Use
+  `--missing` instead of `--found` if the note is not there; then the agent may write it at the next event. If the list
+  names only `possible_tickets`, add `--ticket` with the right one.
+
+```sh
+saf-cli note open --tenant TENANT --db saf_mcp.sqlite
+saf-cli note settle --tenant TENANT --db saf_mcp.sqlite --marker MARKER --found --by STAFF_ID
+```
+
+- **Engineer note from the chat** that is missing: `saf-cli note absent`.
+- **Another note from the chat** (a proposal of the agent, a hand-over): no command settles it. Tell the technical owner.
+
+## 3. The audit chain is broken
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+```sh
+saf-cli audit verify --tenant TENANT --db saf_mcp.sqlite
+```
+
+Expected when everything is right:
+
+```json
+{"ok": true, "chain_ok": true, "anchor_ok": true, "entries": 3, "first_broken_decision_id": null,
+ "pii_violation_decision_ids": []}
+```
+
+Exit code 0: everything is right. 2: wrong call, no database, or no entries. 1: a problem, and the report says which:
+
+| In the report | Meaning |
+| --- | --- |
+| `"chain_ok": false` | An entry was changed or removed; `first_broken_decision_id` is the first wrong one |
+| `"anchor_ok": false` | The entry that you saved is no longer in the chain, or the chain is shorter than before. New entries after it are normal |
+| `pii_violation_decision_ids` is not empty | These entries contain personal data |
+
+1. Switch the AI off **and stop the processes**. Do not repair or delete anything.
+2. Copy the database with the backup steps of section 7. The copy is evidence. If the copy fails because the file is
+   damaged, copy the database file together with its `-wal` and `-shm` files, if they exist, while the
+   processes are stopped.
+3. Find out who or what can write the file. Then decide with the owner.
+
+**Save the end of the chain.** Without it, nobody notices when the newest entries are deleted. The report does not
+show it; this query does:
+
+```sql
+SELECT entry_hash,
+       (SELECT COUNT(*) FROM audit_trail_decisions WHERE tenant_id = 'TENANT') AS entries
+FROM audit_trail_decisions
+WHERE tenant_id = 'TENANT'
+ORDER BY seq DESC
+LIMIT 1;
+```
+
+Expected: one row with a hash of 64 characters and the number of entries.
+
+Save both values outside the computer. Later, check against them; replace `ENTRY_HASH` and `1` with your two values:
+
+```sh
+saf-cli audit verify --tenant TENANT --db saf_mcp.sqlite --expected-head ENTRY_HASH --expected-count 1
+```
+
+## 4. A key has leaked
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+The program has no command for this: it cannot withdraw a key or show who used it.
+
+**Leaked:** follow the steps in this order. Until step 3 is done, the program cannot work with that service.
+**Planned change, nothing leaked:** do steps 2, 3 and 5 first, withdraw the old key last (step 1), then do step 4. If the helpdesk
+lets both keys work for a while, nothing stops.
+
+1. Withdraw the key **at the service that issued it**. Deleting it in our files is not enough.
+   For osTicket this is the settings page of the bridge. It has two fields for each key, the normal one and the
+   "successor", and a key in either of them works. After saving, the page shows only a hash (`sha256:…`), which cannot be
+   copied into the other field.
+   - **After a leak:** empty the field with the leaked key and save: the key is withdrawn at once. Or make the new key first
+     and enter it over the old one. Look at **both** fields: a leaked key in the successor field keeps working until that
+     field is empty, too. Emptied it? Then enter the new key in the normal field in step 2.
+   - **Planned change:** enter the new key as the successor and save. At the end, enter **the new key itself** again in the
+     normal field and empty the successor field, both in the same save. In two saves it is refused ("All keys must be
+     different"), or the new key stops working in between. So keep the new key at hand until then, in the password manager.
+2. Create a new key with the same or fewer rights and put it where the old one was (environment, never `saf.yaml`).
+   [How to enter it](question-to-reply.md#enter-the-keys) without leaving it in the history of the shell.
+3. Restart **every** process that uses the key; they read keys at the start. A program gets its variables from the window
+   that started it: if Claude Code starts the MCP server, close Claude Code, set the variable in a new window and start
+   Claude Code there. Close open approval windows too.
+4. Check that the **old** key no longer works: ask the service that issued it, or look at its page there. `ADAPTER_ERROR: AuthError`
+   in the chat means that the helpdesk refused a request. The log of that process says why:
+   - `status=401`: an old or wrong key. Often it is a process that you forgot in step 3.
+   - `status=403`: a right is missing. In osTicket also: the caller's address is not allowed or the call came without
+     HTTPS; the key was then not checked at all.
+   - Neither: the key may be of another kind (reading and sending key exchanged) or belong to another helpdesk.
+5. Check that the new key works: read one ticket in the chat, or let the next ticket run. For the key of the model, look at
+   the `Flags:` of the next note: `ai_unavailable` must not be there. A sending key is used only for an approved reply or
+   change, so reading a ticket does not test it: use an approved reply to a test recipient.
+6. Look in the helpdesk for notes and changes since the day of the leak that the agent did not make.
+
+Notes are safe during the change: the program knows its own notes by their mark, not by the key, so a repeated request
+does not write a second one. The audit chain does not depend on any key.
+
+A passphrase of an approver: see "Stop everything" in [customer-replies.md](customer-replies.md). Customer data may be
+affected? Tell the person who is responsible for data protection **at once**: legal deadlines can start now.
+
+### All keys
+
+Copy this table to your contact sheet, and add for each key the exact place and the person who can withdraw it.
+**Never write a value into it.** The names of the variables are in `saf.yaml` and in the guide of the connector.
+
+| Key | Where it is kept | Who withdraws it | What stops until the new one is there |
+| --- | --- | --- | --- |
+| Helpdesk key (reading and notes) | Environment of the MCP server, of the agent and of each approval window | Administrator of the helpdesk | Everything: tickets cannot be read, no notes |
+| Sending key (approved replies and changes); it can be one key or one for each | Only in the approval window, typed in each time. The MCP server refuses to start if it finds it | Administrator of the helpdesk | Approved replies and changes. Reading and notes go on |
+| Sign-in of Claude or another client | In that client, not in our program | Owner of the subscription, at the provider | The chat |
+| Key of a model that the agent calls itself, if configured (`api_key_env`) | Environment of the agent | Owner of the account, at the provider | Drafts of the agent: notes are written without AI, or the process does not start ([section 5](#5-the-model-does-not-answer)) |
+| Token of the local HTTP server, only with `--transport http` (`SAF_MCP_TOKEN`, or the name in `token_env`) | Environment of the server, and each client: some keep it in a file | Technical owner: make a new one, restart the server | Every client, until it has the new token |
+| Passphrase of an approver | In the approver's head. The approver file holds only a check value | Technical owner: remove the entry; the person registers again. **Replace the sending key as well** ([why](customer-replies.md#4-stop-everything)) | Approvals by this person; with the sending key, all approved replies and changes |
+| Keys of internal sources, if connected (`mcp.sources`) | See the guide of the source | Administrator of the source | Questions to this source |
+
+Only for tests, never on an installation with real customers: the key of the HubSpot test portal in the private file for
+the smoke tests, the key of the osTicket test endpoints (`OSTICKET_TEST_KEY`, set on the test server and
+where the tests run), and the sign-in for tests with the real Claude (`CLAUDE_CODE_OAUTH_TOKEN`).
+
+Two more keys are made by the program and are **not changed**: `saf_replies.sqlite.key`, which hides who the customer of a
+stored reply was (without it the store of replies cannot be opened, see [Data kept](customer-replies.md#6-data-kept)),
+and one inside the database, which only compares versions of a ticket. Backups have no key of their own: the program
+does not encrypt them, so protect the place where they are.
+
+## 5. The model does not answer
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+The line `Flags:` in the note says why:
+
+| Flag | Meaning |
+| --- | --- |
+| `kill_switch` | The switch or `SAF_AI_ENABLED` is off, the file cannot be read, or no model is configured |
+| `ai_unavailable` | The model did not answer |
+| `paid_calls_refused` | The model was not called, because it may cost money and paid calls are blocked (setting `llm.paid_calls`). Nothing is broken. Only the owner decides to allow them |
+| `daily_limit_reached` | The money of the day for paid models (`llm.daily_limit`) is used up or reserved. Nothing is broken. It starts again at midnight UTC. Look first why so much was used: `saf-cli spend today --tenant TENANT --config saf.yaml` |
+| `daily_limit_not_checked` | The limit could not be checked, so no paid model was called. Look at the output of the process: its database (`llm.daily_limit.database`) is locked, damaged or gone, or the request was too large. **Do not delete the database: that starts a second budget** |
+| `prompt_prefix_leak` | The program stopped its own request, because the fixed part of the prompt was not clean. Report it |
+
+There is no command that tests the model. The query in section 6 shows the runs concerned, with `AI_UNAVAILABLE` in
+`error_code`.
+
+Notes are still written, without AI. Without a key, a process may not even start: then look at its output.
+
+1. Check the status page of the provider, the key and its limit.
+2. When the model is back, new tickets use it again. Notes that were written without AI stay as they are.
+
+## 6. The helpdesk does not answer
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+**The program does not repeat failed runs**, and it shows them in no list. This query finds runs that failed or did not
+end:
+
+```sql
+SELECT ticket_id, error_code, fsm_state, started_at, finished_at
+FROM workflow_runs
+WHERE tenant_id = 'TENANT' AND (error_code IS NOT NULL OR finished_at IS NULL)
+ORDER BY started_at;
+```
+
+Expected: no rows.
+
+An empty `finished_at` means that the run is still going on, or that its process stopped. Not every row is a failure:
+with `AI_UNAVAILABLE` the note was usually written, and `BLOCKED` or `REJECTED` are refusals of the tools for the chat.
+
+1. Check the status page of the helpdesk, the key and the daily limit of calls.
+2. Wait until it works again. Do not start runs again and again; that uses up the limit.
+3. Look at each ticket from the query. A new event of the ticket starts a new run.
+
+**A ticket that is skipped again and again:** if the data of a ticket could not be read three times for the same event,
+the program no longer processes this event. `saf-cli health` counts these cases, and this list shows them. Only such
+cases are in it; an empty list does **not** mean that nothing was missed:
+
+```sh
+saf-cli dlq list --tenant TENANT --db saf_mcp.sqlite
+```
+
+Expected (`[]` means that there is no such case):
+
+```json
+[{"run_id": "run_cd2a187ff2604842b73f1ef7e60c1a98", "external_ticket_id": "t_q2",
+  "error_code": "TICKET_PARSE_ERROR", "attempts": 3}]
+```
+
+Find and repair the cause first. Then release the event. This starts no run: it only allows the same event to be
+processed when it is delivered again. A new event of the ticket does not need it.
+
+```sh
+saf-cli dlq replay --tenant TENANT --db saf_mcp.sqlite --run-id RUN_ID
+```
+
+Expected; after that, `dlq list` no longer shows the run:
+
+```json
+{"ok": true, "replayed": "run_cd2a187ff2604842b73f1ef7e60c1a98"}
+```
+
+## 7. Restore a backup
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+### Make a backup
+
+Never copy the database file while a program uses it: the newest data is in a second file (`-wal`), and the copy can be
+damaged. This copies a database in use and checks the copy:
+
+```python
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+
+target = Path(f"backup-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.sqlite")
+target.touch(exist_ok=False)  # never write over an earlier backup
+with closing(sqlite3.connect("file:saf_mcp.sqlite?mode=ro", uri=True)) as source:
+    with closing(sqlite3.connect(target)) as copy:
+        source.backup(copy)
+        if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+            raise SystemExit(f"{target} is damaged: do not use it")
+print(target)
+```
+
+Expected: one line with the name of the new file, for example `backup-20261224T150727Z.sqlite`.
+
+If this ends with an error, delete the `backup-…` file that it has just made: it is not a backup.
+
+The name contains the **start** time. Run the last query of section 3 **on the copy**
+(`sqlite3 -readonly BACKUP_FILE`) and save both values with the name of the backup. Then check the chain of the copy:
+
+```sh
+saf-cli audit verify --tenant TENANT --db BACKUP_FILE
+```
+
+Expected: the output of section 3 with `"ok": true`, and in `entries` the number that you have just saved.
+
+A backup contains personal data. Protect it like the database, and delete it after the time that you have agreed.
+Do not back up the store of customer replies (`saf_replies.sqlite`): its texts live only for hours.
+
+### Before you restore: two files stay
+
+A backup knows neither the people whose data was erased after it was made, nor the notes that were written after it.
+Two small files next to the database do. **Leave both where they are. Never put an older copy in their place.**
+
+| File | What it is for |
+| --- | --- |
+| `saf_erasures.jsonl` | The list of erasures: tenant, reference of the person, time. References that look like an e-mail address or a phone number are left out, but a name in one word is not recognised: use references that say nothing about the person. A second copy is in the folder that you give with `--erasure-copy` at each erasure; choose another disk and protect it like a backup |
+| `saf_mcp.sqlite.last-write` (name of the database + `.last-write`) | A mark that changes with every write. After a restore it no longer fits to the database, so the program notices the restore |
+
+**Did you restore the whole folder or computer, or move to another one?** Then the mark came back too, and the program
+cannot notice anything. Delete `saf_mcp.sqlite.last-write`: a missing file counts as a restore.
+
+After a restore, the program looks for its own notes on a ticket before it writes the first one about a message from
+before that time. It also finds a note of an older version of the program. If the helpdesk does not answer, or the ticket
+cannot be read completely (`OWN_NOTE_NOT_CHECKED`), it writes nothing. The first start of the program and the first
+start after an upgrade to this version count as a restore, too. This search covers internal notes only, **not**
+customer replies and ticket changes: that is step 6.
+
+In these cases nothing was sent, and a person must look:
+
+| Error code | What it means | What to do |
+| --- | --- | --- |
+| `OWN_NOTE_UNCLEAR` | After the customer's message there is a note of the agent's account that has no mark and that this database does not know. It can be the lost note, or another integration uses the same account | Read the ticket. Is the note missing? Then add it by hand. The next message of the customer starts a normal run |
+| `OWN_NOTE_NOT_CHECKED` | The ticket could not be read completely | As above |
+| `LAST_WRITE_NOT_RECORDED` | The file `….last-write` could not be read or written for about a second, for example because a virus scanner held it, or the program has no right to write it | Check the rights and the free space of the folder, and exclude the file from the scanner. The run is not repeated by itself: the next change of the ticket starts a new one, or add the note by hand |
+
+A warning for a person is written even if such an unclear note is there [proposed]: two warnings do less harm than none.
+A note that an engineer saves in the chat is compared by its mark, which stays in the text of the note, or by its text.
+A mark counts only in a note of the agent's account. The connector must therefore know this account
+(`bot_actor_ref`), and the helpdesk must show it on the note. Without that, a note whose mark is no longer at its end can be
+written a second time after a restore. The guide of the connector says what to set.
+
+Two tenants can use one database and the same tickets. After a restore, the program tells their notes apart only if the
+backup already knows both tenants [proposed].
+
+### Restore
+
+1. Switch the AI off and stop all processes that use the database.
+2. Move the damaged database **with** its `-wal` and `-shm` files into a protected folder. An old `-wal` file next to a
+   restored database can damage it. The two files from the table above stay.
+3. Put the backup in its place and check it. With `--expected-head` and `--expected-count`, use only the values that were
+   saved for **this** backup; newer values do not match:
+
+```sh
+saf-cli audit verify --tenant TENANT --db saf_mcp.sqlite
+```
+
+   Expected: `"ok": true`, and in `entries` the number that was saved for this backup.
+4. Repeat the erasures since the backup. For `--since`, take the start time in the name of the backup **minus one hour**,
+   here for `backup-20261224T150727Z.sqlite`. The first call only counts:
+
+```sh
+saf-cli gdpr repeat-erasures --tenant TENANT --db saf_mcp.sqlite --since 2026-12-24T14:07:27Z --erasure-copy /other/disk/saf_erasures.jsonl
+saf-cli gdpr repeat-erasures --tenant TENANT --db saf_mcp.sqlite --since 2026-12-24T14:07:27Z --erasure-copy /other/disk/saf_erasures.jsonl --confirm
+```
+
+   Expected from the first call. `found_again` is the number of people who came back with the backup:
+
+```json
+{"ok": true, "dry_run": true, "erasures": 1, "found_again": 1, "done": 0, "not_done": 0, "problems": [], "errors": []}
+```
+
+   The second call prints the same with `"dry_run": false`, and in `done` the number from `erasures`. Then repeat the first
+   call: `found_again` must be 0. Is `not_done` more than 0? These people were **not** completely erased, the others were.
+   `errors` says why, for example `failed:OperationalError` for a locked database. Remove the cause and repeat the call.
+
+   Do not use `--all` instead of `--since` without a reason. It also erases people who came back after an earlier erasure
+   and whose data was stored lawfully since. Use it only if you do not know how old the backup is, and look first at who
+   came back.
+
+   Do you use attachments, customer replies or a folder for stored texts? Then add `--attachments-dir`,
+   `--replies-db` and `--blob-dir`. Do this for every tenant. Exit code 1 means that something is left to do:
+
+   | In `problems` | What to do |
+   | --- | --- |
+   | `one_list_missing` | One of the two files is gone. The other one was used. Copy it to the missing place |
+   | `damaged_lines` | Part of a list cannot be read. Compare it with your own records of erasure requests |
+   | `repeat_by_hand` | A reference was not listed, because it looked like an e-mail address or a phone number, or had spaces. Take it from your own records and use `delete-subject` |
+
+   Exit code 2 with the message that there is no list: nobody was erased with this version, or both files are lost. The
+   list starts with the version that has `--erasure-copy`. Take erasures from before that from your own records:
+
+```sh
+saf-cli gdpr delete-subject --tenant TENANT --db saf_mcp.sqlite --subject SUBJECT_REF
+saf-cli gdpr delete-subject --tenant TENANT --db saf_mcp.sqlite --subject SUBJECT_REF --erasure-copy /other/disk/saf_erasures.jsonl --confirm
+```
+
+   Expected from the first call:
+
+```json
+{"ok": true, "dry_run": true, "errors": [], "counts": {"case_summaries": 1, "customer_facts": 1, "message_dag": 0}}
+```
+
+5. Is `saf_mcp.sqlite.last-write` still the file from before the loss? If you are not sure, delete it.
+6. In the helpdesk, list all tickets that changed since the start of the backup, minus an hour. Look at each one that got
+   a **customer reply or a change of its fields**: the program does not know about it. Look at each open customer reply
+   yourself, too. After a restore, `reply check` may say "not sent" for a reply that was sent.
+7. Start the processes only now, and switch the AI on last. The log says once for each restore: `the database is new or
+   was restored`.
+8. Delete the damaged copy when nobody needs it as evidence, with its `-wal` and `-shm` files. It contains personal data.
+
+## 8. Upgrade to the version with generic names
+
+This version (adapter API 2.0) changes the database when it starts for the first time. There is no way back except a
+backup.
+
+1. Stop **all** processes that use the database. An older program does not notice that the database has changed.
+2. Make a backup (section 7).
+3. Upgrade the core and the connector together. An older connector is refused with a message about the API version.
+4. Search your own policy files, fixtures and customer data provider for the old names, and replace them **before** you
+   start. The list is at the top of [adapter-interface.md](adapter-interface.md). Do not wait for an error message:
+   - A connector that fills a field with an old name gets a message that names the new one.
+   - The old customer fact `discovery_call_candidate` is refused only when a ticket of such a customer is read. The tools
+     then answer `INTERNAL_ERROR`, and the log says only `ValidationError`.
+   - The emulators ignore old names in fixtures without a message, for example `company_ref` and `department_transfer`.
+     The company or the transfer is then missing.
+5. Start the processes, and check the audit chain with `audit verify` as in section 7. Earlier decisions keep their old
+   words in it.
+
+**Later versions** change the database in the same way, at the first start and in one step: after an interruption the old
+state is there, and the next start does it again. Schema 5 (H-02) gives the trust label of a stored summary its own column.
+Steps 1, 2, 3 and 5 apply. An older backup can be restored as in section 7: repeat the erasures first, then start.
+
+If the start says that the database has a newer schema version, an older program has been started. Use the newer one.
+A chat that was open during the upgrade answers once that it cannot tell what changed; read the ticket again.
+
+## Exercises
+
+`tests/test_runbook.py` does this each time it runs: switch off and on, back up a database in use, put the copy in the
+place of the lost one, check the chain, notice the restore and repeat an erasure, all on synthetic data.
+
+An exercise by a person has **not** been done yet. Use the
+[practice sheet](runbook-practice.md), before the first real customer and then every three months, and enter the result here:
+
+| Date | Who (role) | What | Result |
+| --- | --- | --- | --- |
+| 2026-12-24 | Automated agent, no person; temporary database, synthetic data, simulated helpdesk | Switch off and on | Off: a note was refused (`BLOCKED`, `kill_switch`). On: the note was written. No restart |
+| 2026-12-24 | As above, before the program had the list of erasures | Backup of a database in use, erasure and a new note after it, loss, restore | Chain and saved end were right. The erased person was back, and the record of the note was gone. The erasure was repeated and all numbers were 0. The simulated helpdesk still had the note, so it was not written twice |
+| 2026-12-26 | Automated agent, no person; made-up database, simulated helpdesk | Backup of a database in use, then a new note and an erasure, loss, restore, start with a newer note version | Chain right. `repeat-erasures` found the erased person again and erased them; the next call found nobody. The note from after the backup was found in the helpdesk and not written twice |
+| 2026-12-27 | Automated agent, no person; real osTicket 1.18.5 in Docker, real MCP server, made-up data | Parts A and C of the practice sheet | Off: `BLOCKED`, `kill_switch`; on again without a restart. Backup, a later note and an erasure, loss, restore: chain and saved end right, the erased person found again and erased, the later note found in osTicket and there once. 13 seconds for the restore by script; a person needs longer |
+| 2026-12-27 | Automated agent, no person; emulators of HubSpot and osTicket, real MCP server, made-up keys and tickets | Part B of the practice sheet | New key read the ticket; the withdrawn one was refused and was in no output or log. The note from before was there once, also after a repeat; chain right. Finding: with osTicket the refusal was shown as `INTERNAL_ERROR`; corrected. Not tried: the pages of a real helpdesk, the sending key |
+
+Not tried in these exercises: attachments, customer replies and stored texts (`--blob-dir`).
