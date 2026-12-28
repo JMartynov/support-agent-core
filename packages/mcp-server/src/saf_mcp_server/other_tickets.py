@@ -40,6 +40,8 @@ MAX_ENTRIES = 500_000
 RUN = 6
 #: Staff messages share greetings, closings and usual steps with every reply.
 STAFF_RUN = 12
+#: See ``_joined``.
+MIN_PIECE = 2
 #: A whole subject counts from this many words on, a part of it from ``RUN`` words on. A shorter one
 #: ("Login fails") is a common phrase and is not recognised; the person who approves sees it.
 MIN_SUBJECT = 4
@@ -77,6 +79,8 @@ OWN_FIELDS = frozenset(
 FILE_FIELDS = frozenset({"extract", "name"})
 _DATE = re.compile(r"\d{4}-\d\d-\d\d(?!\d)")
 _WORD = re.compile(r"\w+")
+#: Between two words. The dots inside "2026.11.0" are none.
+_BREAK = re.compile(r"[.,;:!?()]\s|\s\(|\n")
 #: After ``fold``: "Kündigung", "Kuendigung" and "Kundigung" are one spelling. Also "blue" loses its
 #: "e", but on both sides of the comparison.
 _UMLAUT = re.compile(r"(?<=[aou])e+")
@@ -136,6 +140,40 @@ def _runs(texts: Iterable[str], *sizes: int) -> frozenset[int]:
         for size in sizes
         for i in range(len(words) - size + 1)
     )
+
+
+def _joined(texts: Iterable[str], own: str) -> frozenset[int]:
+    """Runs that are two pieces of the ticket itself, set apart by a sign or a line break: "Example
+    App. Version 2.1 on Windows 11" is no copy because another ticket has that in one sentence.
+    Without a sign the check stays strict. A copied sentence still passes if it has a sign exactly
+    between two pieces that this customer wrote as well; the person who approves sees it.
+    Subjects and internal sources keep the strict check."""
+    own_runs = _runs(_around_dates([own]), *range(MIN_PIECE, STAFF_RUN))
+    found: set[int] = set()
+    for text in map(_one_spelling, _around_dates(texts)):
+        matches = list(_WORD.finditer(text))
+        words = [m.group() for m in matches]
+        for join in range(MIN_PIECE, len(words) - MIN_PIECE + 1):
+            if not _BREAK.search(text[matches[join - 1].end() : matches[join].start()]):
+                continue
+            around = words[join - MIN_PIECE : join], words[join : join + MIN_PIECE]
+            if all(_is_own(piece, own_runs) for piece in around):
+                found |= _runs_across(words, join, own_runs)
+    return frozenset(found)
+
+
+def _runs_across(words: list[str], join: int, own_runs: Collection[int]) -> set[int]:
+    return {
+        hash(tuple(words[start : start + size]))
+        for size in (RUN, STAFF_RUN)
+        for start in range(max(0, join - size + 1), min(join, len(words) - size + 1))
+        if _is_own(words[start:join], own_runs) and _is_own(words[join : start + size], own_runs)
+    }
+
+
+def _is_own(piece: list[str], own_runs: Collection[int]) -> bool:
+    """One word is the edge of a longer piece, which the caller has checked."""
+    return len(piece) == 1 or hash(tuple(piece)) in own_runs
 
 
 @dataclass(frozen=True)
@@ -253,18 +291,19 @@ class OtherTickets:
         self._tickets[ticket_id] = both
         return len(both) > len(old)
 
-    def problem(self, reply: str, ticket_id: str, allowed: str) -> str | None:
+    def problem(self, reply: str, ticket_id: str, allowed: str, own: str = "") -> str | None:
         """Why ``reply`` for ``ticket_id`` is refused, as a label. ``allowed`` is what may be
-        repeated: the ticket itself and the knowledge. What the ticket's files showed is added."""
-        if self._copied(reply, ticket_id, allowed):
+        repeated: the ticket itself and the knowledge. What the ticket's files showed is added.
+        ``own``: only the customer's messages of this ticket (``_joined``)."""
+        if self._copied(reply, ticket_id, allowed, own):
             return LABEL
         if self._copied(reply, ticket_id, allowed, internal=True):
             return LABEL_INTERNAL
         return LABEL_FULL if self.full else None
 
-    def is_copied(self, note: str, ticket_id: str, allowed: str) -> bool:
+    def is_copied(self, note: str, ticket_id: str, allowed: str, own: str = "") -> bool:
         """For an internal note: does it repeat another ticket? Internal sources may be there."""
-        return self._copied(note, ticket_id, allowed)
+        return self._copied(note, ticket_id, allowed, own)
 
     def _known(self, ticket_id: str, allowed: str) -> tuple[str, str]:
         """What the ticket itself says, without and with the line numbers of its files. The numbers
@@ -279,12 +318,16 @@ class OtherTickets:
         own = (ticket_id, _INTERNAL)
         return [shown for other, shown in self._tickets.items() if other not in own]
 
-    def _copied(self, reply: str, ticket_id: str, allowed: str, *, internal: bool = False) -> bool:
+    def _copied(
+        self, reply: str, ticket_id: str, allowed: str, own: str = "", *, internal: bool = False
+    ) -> bool:
         # As written, because nothing in it may be skipped, and decoded.
         texts = _plain(reply), _plain(rule_text(reply))
         known = self._known(ticket_id, allowed)
         runs = _runs(_around_dates(texts), RUN, STAFF_RUN)
         runs -= _runs(_around_dates(known), RUN, STAFF_RUN)
+        if own:
+            runs -= _joined(texts, _plain(own))
         values = _values("\n".join(texts)) - _values(known[0]) - _own_dates(known[0])
         others = self._others(ticket_id, internal)
         if any(runs & shown.runs or values & shown.values for shown in others):

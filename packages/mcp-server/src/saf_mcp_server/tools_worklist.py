@@ -104,6 +104,14 @@ async def _read(
     return read, len(failures)
 
 
+#: Read and compared, and failed to read.
+_Counts = tuple[int, int]
+#: Seen in the live demo: "no ticket has a priority set".
+PRIORITY_NOT_KNOWN = (
+    "Where the priority is null, say that it is not known; do not say that no priority is set."
+)
+
+
 def _row(session: _Session, place: int, facts: Facts, bundle: CanonicalTicketBundle) -> WorkItem:
     item = TicketListItem.of(bundle)
     return WorkItem(
@@ -123,7 +131,8 @@ def _row(session: _Session, place: int, facts: Facts, bundle: CanonicalTicketBun
     )
 
 
-def _note(session: _Session, page: TicketPage, examined: int, failed: int) -> str:
+def _note(session: _Session, page: TicketPage, rows: list[WorkItem], counts: _Counts) -> str:
+    examined, failed = counts
     total = "an unknown number of" if page.total is None else str(page.total)
     parts = [f"{examined} of {total} open tickets were examined."]
     if failed:
@@ -132,6 +141,8 @@ def _note(session: _Session, page: TicketPage, examined: int, failed: int) -> st
         parts.append("Others were not, and one of them can be more urgent.")
     if session.desk.waiting_limit_min is None:
         parts.append("No own waiting limit is configured.")
+    if any(row.priority is None for row in rows):
+        parts.append(PRIORITY_NOT_KNOWN)
     return " ".join([*parts, LAG] if page.may_lag else parts)
 
 
@@ -167,6 +178,6 @@ async def _work_list(backend: McpBackend, asked: Asked, limit: int) -> WorkList:
             examined=len(ordered),
             total_open=page.total,
             waiting_limit_min=session.desk.waiting_limit_min,
-            note=_note(session, page, len(ordered), failed),
+            note=_note(session, page, rows, (len(ordered), failed)),
         )
     )
