@@ -49,4 +49,4 @@ def other_ticket_problem(backend: McpBackend, view: TicketView, text: str) -> st
     """H-16: only what this ticket or the knowledge says may be repeated."""
     ticket_id = view.bundle.ticket_id
     known = [view.evidence_text, backend.evidence.for_ticket(ticket_id)]
-    return backend.other_tickets.problem(text, ticket_id, "\n".join(known))
+    return backend.other_tickets.problem(text, ticket_id, "\n".join(known), view.client_text)

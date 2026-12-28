@@ -172,7 +172,8 @@ async def _refused_content(
     if run.ungrounded:
         reasons = ["ungrounded_entities"]
         return run.finish("REJECTED", reasons=reasons, next_step=UNGROUNDED_STEP)
-    if run.backend.other_tickets.is_copied(note.text, run.ticket_id, evidence):
+    own = run.view.client_text
+    if run.backend.other_tickets.is_copied(note.text, run.ticket_id, evidence, own):
         return run.finish("REJECTED", reasons=[other_tickets.LABEL], next_step=OTHER_TICKET_STEP)
     return None
 

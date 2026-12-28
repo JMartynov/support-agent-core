@@ -54,8 +54,9 @@ def _is_of_another(run: WriteRun, text: str) -> bool:
     nobody can tell any more."""
     others, ticket_id = run.backend.other_tickets, run.ticket_id
     try:
+        own = run.view.client_text
         allowed = f"{run.view.evidence_text}\n{run.backend.evidence.for_ticket(ticket_id)}"
-        return others.full or others.is_copied(text, ticket_id, allowed)
+        return others.full or others.is_copied(text, ticket_id, allowed, own)
     except Exception as exc:  # noqa: BLE001 - the note is written: the memory may not fail the call
         log.warning("memory not written: %s", type(exc).__name__)
         return True

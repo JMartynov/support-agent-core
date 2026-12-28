@@ -20,7 +20,7 @@ from saf_adapter_sdk import (
     estimate_tokens,
 )
 from saf_adapter_sdk.fake_search import FakeSearchAdapter
-from saf_mcp_server.tools_worklist import MAX_READ
+from saf_mcp_server.tools_worklist import MAX_READ, PRIORITY_NOT_KNOWN
 from saf_mcp_server.work_order import Facts, Group, group, in_order, reason
 from test_h16_ticket_search import SearchHarness
 
@@ -147,6 +147,13 @@ def test_a_priority_number_gets_its_name(tmp_path: Path) -> None:
         ("t_top", "Emergency"),
         ("t_low", "Low"),
     ]
+
+
+def test_an_unknown_priority_is_not_called_unset(tmp_path_factory: Any) -> None:
+    """Live demo: from "not known" the answer became "no ticket has a priority set"."""
+    known, unknown = waiting("t_known", priority_ref="high"), waiting("t_unknown")
+    assert PRIORITY_NOT_KNOWN in work(tmp_path_factory.mktemp("a"), known, unknown)["note"]
+    assert PRIORITY_NOT_KNOWN not in work(tmp_path_factory.mktemp("b"), known)["note"]
 
 
 def test_not_everything_was_examined_and_the_answer_says_so(tmp_path: Path) -> None:
