@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 from mcp_testkit import ticket
 from saf_mcp_server.other_tickets import LABEL, OtherTickets
-from test_h16_other_tickets import SearchHarness, _with_everything
+from test_h16_other_tickets import _with_everything
+from test_h16_ticket_search import SearchHarness
 
 OWN = (
     "After each restart of Table Studio they are reset. Version 2026.11.0 on Windows 11.\n"

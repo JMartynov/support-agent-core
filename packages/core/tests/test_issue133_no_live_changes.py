@@ -54,7 +54,7 @@ def unchecked(tmp_path: Path) -> Bench:
 
 
 def test_a_change_in_a_real_helpdesk_is_not_approved(unchecked: Bench) -> None:
-    unchecked.adapter.changes_are_test = False  # type: ignore[misc]
+    unchecked.adapter.changes_are_test = False
     review = run(unchecked.applier.review(unchecked.propose()))
     with pytest.raises(ReplyRefused, match="not_a_test_target"):
         unchecked.applier.approve(review, ALICE)
@@ -62,7 +62,7 @@ def test_a_change_in_a_real_helpdesk_is_not_approved(unchecked: Bench) -> None:
 
 def test_a_helpdesk_that_became_real_after_the_approval_is_refused(unchecked: Bench) -> None:
     approval = unchecked.approved()
-    unchecked.adapter.changes_are_test = False  # type: ignore[misc]
+    unchecked.adapter.changes_are_test = False
     with pytest.raises(ReplyRefused, match="not_a_test_target"):
         unchecked.apply(approval)
     assert unchecked.adapter.post_calls == 0 and unchecked.value() == "open"

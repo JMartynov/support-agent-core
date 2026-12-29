@@ -274,7 +274,7 @@ SECRET = ticket("t901", "Secret", "Hidden.", acl_scope="board", number="5501")
 
 @pytest.mark.parametrize("tickets", [[FOREIGN], [FOREIGN, SECRET]])
 def test_an_id_is_found_if_no_visible_ticket_has_this_number(
-    tmp_path: Path, tickets: list[CanonicalTicketBundle]
+    tmp_path: Path, tickets: list[dict[str, Any]]
 ) -> None:
     h = SearchHarness(tmp_path, tickets)
     assert h.find(text="5501")["ticket_with_this_id"]["ticket_id"] == "5501"

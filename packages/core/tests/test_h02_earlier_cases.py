@@ -80,6 +80,7 @@ def test_it_is_small_and_the_newest_come_first(db: Database) -> None:
     assert all(len(case.text) <= MAX_CHARS for case in found)
     assert found[0].as_of == clock.at
     longest = rows(db, "SELECT MAX(length(summary)) FROM case_summaries")[0][0]
+    assert isinstance(longest, int)
     assert MAX_CHARS - 5 <= longest <= MAX_CHARS  # nothing is kept that is not shown
 
 

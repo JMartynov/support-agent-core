@@ -13,7 +13,7 @@ from saf_core.attachments.picture_file import read_picture
 from saf_core.picture_release import ReleaseStore
 from saf_core.picture_release import cli as picture_cli
 from saf_testkit import steps, trace
-from saf_testkit.guided import menu, picture_scene, pictures, store, unattended
+from saf_testkit.guided import picture_scene, pictures, store, unattended
 from saf_testkit.guided.desk import Release, Ticket
 from saf_testkit.models import taken_apart
 from test_guided_demo import FakeDesk, Person, _menu
@@ -89,7 +89,7 @@ def test_the_person_releases_in_the_window_and_can_try_again(
         asked.append(ticket.id)
         return answers.pop(0)
 
-    monkeypatch.setattr(menu.pictures, "release_as_person", person)
+    monkeypatch.setattr(pictures, "release_as_person", person)
     window, shown = _menu(desk, Person(""), tmp_path)
     window.tickets["p"] = TICKET
     assert window._step(STEP)
@@ -101,7 +101,12 @@ def test_the_persons_command_names_ticket_and_file(
 ) -> None:
     commands: list[list[str]] = []
     monkeypatch.setattr(pictures, "registered", lambda _: "")
-    monkeypatch.setattr(pictures, "asked", lambda command, _: commands.append(command) or "")
+
+    def asked(command: list[str], _: Any) -> str:
+        commands.append(command)
+        return ""
+
+    monkeypatch.setattr(pictures, "asked", asked)
     assert pictures.release_as_person(desk, TICKET) == ""
     [command] = commands
     assert command[:2] == ["picture", "release"]

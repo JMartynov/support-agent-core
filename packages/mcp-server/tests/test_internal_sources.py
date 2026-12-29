@@ -100,7 +100,8 @@ def test_configuration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     h = SearchHarness(tmp_path)
     tools_sources.enable(h.backend, sections)
     assert h.backend.sources is not None and given == [{"plugin": "book", "folder": "x"}]
-    for wrong in ({"Hand Book": {"plugin": "book"}}, {"handbook": {}}):
+    refused: list[dict[str, Any]] = [{"Hand Book": {"plugin": "book"}}, {"handbook": {}}]
+    for wrong in refused:
         with pytest.raises(McpConfigError):
             configured(tmp_path, wrong)
 
