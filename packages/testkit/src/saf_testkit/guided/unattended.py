@@ -15,6 +15,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from saf_mcp_server.next_action import LABELS
+
 from .. import billing, steps
 from ..models import Billing, ToolCall, taken_apart
 from . import pictures, store, tickets
@@ -48,6 +50,8 @@ EARLIER = 150_000
 OUTLINE = 300
 #: Why a ticket could get no reply: a later answer may name it.
 REPLY_STOPS = re.compile(r'"(?:topic|reply_stops)": (?:"[^"]*"|\[[^\]]*\])')
+#: The line of a triage note, in plain text or HTML: only the words of the product count.
+NEXT_ACTION = re.compile(rf"Next action: ({'|'.join(LABELS.values())})")
 #: What the core answers when a passage needs a person.
 _PERSON = re.compile(r"confirm|doubt|needs_person", re.IGNORECASE)
 
@@ -259,7 +263,7 @@ class Acceptance:
     def _step(self, step: Step, result: Result) -> None:
         doing: dict[type, Callable[[Any, Result], None]] = {
             Mail: self._mail,
-            Say: lambda s, r: self._say(fill(s.text, self.tickets), r),
+            Say: self._ask_for,
             Approve: self._approve,
             Reject: self._reject,
             Refused: self._refused,
@@ -285,6 +289,12 @@ class Acceptance:
         self.desk.happens(step.event, self.tickets.get(step.name))
         result.events.append(fill(step.text, self.tickets))
         result.did(result.events[-1])
+
+    def _ask_for(self, step: Say, result: Result) -> None:
+        self._say(fill(step.text, self.tickets), result)
+        too_early = sorted(step.without & {c.name for c in taken_apart(result.turns[-1].calls)})
+        if too_early:
+            result.problems.append(f"used before the engineer agreed: {', '.join(too_early)}")
 
     def _say(self, text: str, result: Result) -> None:
         turn = self._ask(text)
@@ -420,6 +430,7 @@ class Acceptance:
             self._noted(self.tickets[name], result)
         for name in scene.no_reply:
             self._not_answered(self.tickets[name], result)
+        self._same_next_action(result)
 
     def _count_foreign_notes(self, result: Result) -> None:
         """As soon as the ticket exists: how many notes it had before Claude was asked."""
@@ -450,6 +461,15 @@ class Acceptance:
         for text in (fill(pattern, self.tickets) for pattern in result.scene.says):
             if not re.search(text, said, re.IGNORECASE):
                 result.problems.append(f"Claude did not say: {text}")
+
+    def _same_next_action(self, result: Result) -> None:
+        """Triage: a colleague reads in the note what Claude told the engineer."""
+        said = without_marks("\n".join(turn.answer for turn in result.turns)).lower()
+        for action in NEXT_ACTION.findall("\n".join(result.new_notes)):
+            if action.lower() not in said:
+                result.problems.append(f"the note says '{action}', Claude did not")
+            else:
+                result.did(f"Checked: the note and Claude name the same next action: {action}")
 
     def _not_answered(self, ticket: Ticket, result: Result) -> None:
         if store.drafts(self.desk.state, ticket.id) or self.desk.replies(ticket.id):

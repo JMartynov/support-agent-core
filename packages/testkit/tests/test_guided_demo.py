@@ -73,7 +73,7 @@ ALL_SCENES = common.numbered(
         common.comments("a", "Monday"),
         common.corrected("b", "Shorter."),
         common.twice("n", "a"),
-        common.draft_as_note("i"),
+        common.draft_as_note("i", "It is gone.", "article"),
         common.triage("h", "Product", "Basic", "High"),
         common.person_decides("e"),
         common.hidden_orders("f", "button", other="a"),
@@ -233,9 +233,40 @@ def test_a_filter_that_was_not_used_fails_the_scene(
     for used, problems in ((True, 0), (False, 1)):
         call = ToolCall(id="1", name="find_tickets", input={"unassigned": used})
         result = unattended.Result(scene, turns=[Turn("q", "a", [call])])
-        test = SimpleNamespace(tickets={}, _said=lambda _: None)
+        test = SimpleNamespace(tickets={}, _said=lambda _: None, _same_next_action=lambda _: None)
         unattended.Acceptance._facts(test, result)  # type: ignore[arg-type]
         assert len(result.problems) == problems
+
+
+def test_a_file_that_is_opened_before_the_yes_fails_the_scene(desk: FakeDesk) -> None:
+    ask = Say("Triage it.", without=frozenset({"open_ticket_file:content"}))
+    given = {"action": "content"}
+    for calls, problems in (([], 0), ([ToolCall(id="1", name="open_ticket_file", input=given)], 1)):
+        result = unattended.Result(FIRST)
+
+        def say(_: str, into: unattended.Result, used: list[ToolCall] = calls) -> None:
+            into.turns.append(Turn("q", "a", used))
+
+        test = SimpleNamespace(tickets={}, _say=say)
+        unattended.Acceptance._ask_for(test, ask, result)  # type: ignore[arg-type]
+        assert len(result.problems) == problems
+
+
+@pytest.mark.parametrize(
+    ("said", "problems"), [("**Next action:** Ask the customer", 0), ("Next: a colleague", 1)]
+)
+def test_the_note_and_claude_must_name_the_same_next_action(said: str, problems: int) -> None:
+    note = "Triage<br>Next action: Ask the customer<br>Reason: unclear"
+    result = unattended.Result(FIRST, turns=[Turn("q", said)], new_notes=[note])
+    unattended.Acceptance._same_next_action(SimpleNamespace(), result)  # type: ignore[arg-type]
+    assert len(result.problems) == problems
+
+
+def test_the_usual_way_starts_with_triage() -> None:
+    for scene in (s for s in ALL_SCENES if s.id in ("solve", "corrected", "triage")):
+        first, second = scene.steps[:2]
+        assert isinstance(first, Mail) and isinstance(second, Say)
+        assert second.text.startswith("/ticket-triage ")
 
 
 @pytest.mark.parametrize(
@@ -256,7 +287,7 @@ def test_the_scene_fails_if_the_memory_showed_nothing(part: dict[str, Any], prob
     )
     scene = replace(FIRST, tools=frozenset(), inputs=(), returns=returns, says=(), notes=())
     result = unattended.Result(replace(scene, no_reply=()), turns=[Turn("q", "a", [call])])
-    test = SimpleNamespace(tickets={}, _said=lambda _: None)
+    test = SimpleNamespace(tickets={}, _said=lambda _: None, _same_next_action=lambda _: None)
     unattended.Acceptance._facts(test, result)  # type: ignore[arg-type]
     assert len(result.problems) == problems
 

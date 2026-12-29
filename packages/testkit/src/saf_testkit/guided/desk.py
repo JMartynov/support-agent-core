@@ -60,6 +60,8 @@ class Say:
 
     text: str
     look_for: str = ""
+    #: Steps (``steps.py``) that Claude must not take yet, for example before the engineer agrees.
+    without: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)

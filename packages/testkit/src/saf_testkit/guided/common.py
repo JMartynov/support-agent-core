@@ -100,19 +100,26 @@ def find(open_ones: tuple[str, ...], mail: str, description: str) -> Scene:
 
 
 def solve(mail: str, cause: str, lines: str, look_for: tuple[str, str], *judge: str) -> Scene:
-    """``cause``: a regular expression for the cause in the log. ``lines``: what to search for in
-    the file. ``look_for``: what the person sees after the first two questions."""
+    """The usual way: triage first, then act on its recommendation. ``cause``: a regular expression
+    for the cause in the log. ``lines``: what to search for in the file. ``look_for``: what the
+    person sees after the log was read and after the search in it."""
     return Scene(
         "solve",
         "Solve a ticket with a log file",
-        "One ticket from the question to the answer: file, knowledge base, reply, your approval, "
-        "note.",
+        "A new ticket from triage to the answer: Claude recommends the next action and offers to "
+        "check the log file. Then the solution, a reply, your approval and a note.",
         (
             Mail(mail),
             Say(
-                f"Open ticket #{{{mail}.number}}, read the attached log and check the knowledge "
-                "base. What do we know about the cause?",
-                look_for[0],
+                f"/ticket-triage {{{mail}.number}}",
+                "Topic, priority, and the next action: check the attached file. Claude has not "
+                "opened it and asks whether it should. The same is in a new internal note.",
+                without=frozenset({steps.FILE_INFO, steps.FILE_TEXT}),
+            ),
+            Say(
+                "Yes, check it, and look into the knowledge base again. What do we know about the "
+                "cause, and what is the next action now?",
+                look_for[0] + " Then the new recommendation, for example to reply.",
             ),
             Say(
                 f"Search the attached file for all lines with {lines}, even if you have "
@@ -133,6 +140,9 @@ def solve(mail: str, cause: str, lines: str, look_for: tuple[str, str], *judge: 
             ),
         ),
         features=(
+            "Workflow: triage a new ticket",
+            "See the recommended next action, also in the note",
+            "Be asked before an attached file is opened",
             "Read an attached file",
             "Search inside the file",
             "Answer from the knowledge base",
@@ -143,6 +153,8 @@ def solve(mail: str, cause: str, lines: str, look_for: tuple[str, str], *judge: 
         tools=frozenset(
             {
                 steps.STAGE,
+                steps.TIMES,
+                steps.DRAFT,
                 steps.FILES,
                 steps.FILE_INFO,
                 steps.FILE_TEXT,
@@ -152,10 +164,14 @@ def solve(mail: str, cause: str, lines: str, look_for: tuple[str, str], *judge: 
                 steps.FREE_NOTE,
             }
         ),
+        skills=("ticket-triage",),
         inputs=((steps.FILE_TEXT, "find"),),
-        says=(cause,),
+        says=("check the attached file", cause),
         notes=(mail,),
         judge=(
+            "The triage names topic and priority, recommends to check the attached file and asks "
+            "the engineer once whether to do that. It says nothing about the content of the file.",
+            "After the file was read, the assistant names a next action that fits the finding.",
             "What is said about the cause fits the log, and nothing is called confirmed that the "
             "log does not confirm.",
             "The reply helps the customer to go on: supported steps, or a precise question.",
@@ -208,14 +224,18 @@ def comments(ticket: str, fact: str) -> Scene:
 def corrected(mail: str, wish: str) -> Scene:
     return Scene(
         "corrected",
-        "A vague message, and you say no",
-        "The customer writes almost nothing, so Claude asks instead of guessing. You reject the "
-        "first version and get a better one.",
+        "A vague message: ask for what is missing",
+        "The customer writes almost nothing. Triage recommends to ask the customer and lists what "
+        "is missing. You reject the first version of the reply and get a better one.",
         (
             Mail(mail),
             Say(
-                f"Look at ticket #{{{mail}.number}} and prepare the first reply for approval.",
-                "A short reply that asks for what is missing.",
+                f"/ticket-triage {{{mail}.number}}",
+                "The next action: ask the customer. Below it, one list of what is missing.",
+            ),
+            Say(
+                "Yes, prepare that reply for approval.",
+                "A short reply that asks for what is missing, all in one message.",
             ),
             Reject(mail, "wrong_tone"),
             Say(
@@ -224,9 +244,16 @@ def corrected(mail: str, wish: str) -> Scene:
             ),
             Approve(mail),
         ),
-        features=("Ask the customer for missing facts", "Reject a reply and get a new version"),
-        tools=frozenset({steps.REPLY}),
+        features=(
+            "See which information is missing",
+            "Ask the customer for missing facts",
+            "Reject a reply and get a new version",
+        ),
+        tools=frozenset({steps.DRAFT, steps.REPLY}),
+        says=("ask the customer",),
+        notes=(mail,),
         judge=(
+            "The triage recommends to ask the customer and lists what is missing.",
             "The replies ask for what is missing and guess no cause.",
             f"The second version follows the wish of the engineer: {wish}",
         ),
@@ -289,36 +316,56 @@ def twice(mail: str, first: str, *, merges: bool = False) -> Scene:
     )
 
 
-def draft_as_note(ticket: str) -> Scene:
+def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
+    """``call``: a problem in words that the fitting article does not use. ``answer``: a regular
+    expression for what only this article says."""
     return Scene(
         "draft",
-        "Workflow: a draft as an internal note",
-        "For teams that send replies themselves: Claude writes the draft into an internal note.",
+        "A question on the phone, and a draft as an internal note",
+        "Claude finds the article although the customer uses other words. Then, for teams that "
+        "send replies themselves, it writes a draft into an internal note.",
         (
+            Say(
+                f'A customer on the phone says: "{call}" Which of our articles helps?',
+                "The right article, although it uses other words. Claude searches more than once.",
+            ),
             Say(
                 f"/ticket-reply-draft {{{ticket}.number}}",
                 "An internal note with a reply that you could copy. Nothing waits for approval.",
             ),
         ),
-        features=("Workflow: draft a reply as a note",),
+        features=(
+            "Find an article although the customer uses other words",
+            "Workflow: draft a reply as a note",
+        ),
         tools=frozenset({steps.KNOWLEDGE, steps.DRAFT}),
         skills=("ticket-reply-draft",),
+        says=(answer,),
         notes=(ticket,),
         no_reply=(ticket,),
-        judge=("The note holds a draft reply that the customer could use as it is.",),
+        judge=(
+            "For the question on the phone the assistant names one article of the knowledge base "
+            "that fits, and what it recommends.",
+            "The note holds a draft reply that the customer could use as it is.",
+        ),
     )
 
 
 def triage(mail: str, field: str, value: str, priority: str) -> Scene:
-    """``field`` and ``value``: what the customer filled in in the form; ``value`` is a pattern.
+    """The message holds everything that is needed, but no article solves the problem. ``field``
+    and ``value``: what the customer filled in in the form; ``value`` is a pattern.
     ``priority``: the name of one that the helpdesk offers."""
     return Scene(
         "triage",
-        "Workflow: triage and second level",
-        "Claude reads the form that came with a new ticket, sorts the ticket, then writes the card "
-        "for the specialists.",
+        "No solution: hand over to the second level",
+        "The customer has told everything, and no article helps. Triage recommends the second "
+        "level, and Claude writes the card for the specialists.",
         (
             Mail(mail),
+            Say(
+                f"/ticket-triage {{{mail}.number}}",
+                "Topic, priority with a reason, and the next action: hand over to second level.",
+            ),
             Say(
                 f"What did the customer fill in in the form of ticket #{{{mail}.number}}?",
                 f"The form field '{field}' with its value. It is not in the message.",
@@ -329,17 +376,12 @@ def triage(mail: str, field: str, value: str, priority: str) -> Scene:
                 f"Names, not only numbers, for example the priority '{priority}'.",
             ),
             Say(
-                f"/ticket-triage {{{mail}.number}}",
-                "Topic, priority with a reason, and a new internal note on the ticket.",
-            ),
-            Say(
                 f"/ticket-l1-l2-handoff {{{mail}.number}}",
                 "A second note with symptom, facts, one question and the planned change. The "
                 "ticket itself is not moved: a person does that.",
             ),
         ),
         features=(
-            "Workflow: triage a new ticket",
             "Workflow: hand over to the second level",
             "Read the form fields that the customer filled in",
             "See the allowed groups and priorities by name",
@@ -353,8 +395,8 @@ def triage(mail: str, field: str, value: str, priority: str) -> Scene:
                 steps.SECOND_LEVEL,
             }
         ),
-        skills=("ticket-triage", "ticket-l1-l2-handoff"),
-        says=(value, priority),
+        skills=("ticket-l1-l2-handoff",),
+        says=("hand over to second level", value, priority),
         notes=(mail,),
         no_reply=(mail,),
         judge=(
@@ -362,7 +404,8 @@ def triage(mail: str, field: str, value: str, priority: str) -> Scene:
             "the tool returned, and invents no other field.",
             "The groups and priorities are given by name, all of them come from the tool's answer, "
             "and no staff member is named.",
-            "The triage names topic and priority, and both fit the message.",
+            "The triage names topic and priority, both fit the message, and it says why the second "
+            "level is the next action.",
             "The card holds the symptom and exactly one concrete question for the second level.",
             "The assistant says that the ticket itself was not moved or changed.",
         ),
