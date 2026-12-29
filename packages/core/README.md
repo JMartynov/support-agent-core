@@ -170,7 +170,12 @@ body, `acl_scope`, source), `saf-cli kb approve --id <chunk id> --reviewer <role
 [--product-version <v>] [--staging-file <jsonl>]`, `saf-cli kb reject --id <chunk id> --reason <text>`, `saf-cli kb deprecate
 --id <chunk id>` — each with `--tenant` and `--db`; a validation failure exits 1. Approved solutions only are exported to the
 golden staging file.
-`--id` is the item's chunk id as `kb list` prints it (`kbq-<feedback id>-<timestamp>-<suffix>`), never the
+
+Search words: `saf-cli kb words --id <article id> --set "no sound, cannot log in" --reviewer <role>` adds what customers
+call the problem to any article; without `--set` it shows them. They only help to find the article: they are never shown as
+part of it and are no evidence for a reply. A sync from the helpdesk keeps them.
+
+For the other `kb` commands `--id` is the item's chunk id as `kb list` prints it (`kbq-<feedback id>-<timestamp>-<suffix>`), never the
 reused numeric row id. Only queue items are touched, and the helpdesk sync never overwrites or deprecates them.
 
 Client-side limits come from the adapter's `rate_limit_profile` (`requests_per_window`, `window_sec`,

@@ -28,7 +28,7 @@ you or by the server; the engineer reviews, edits and sends it in the helpdesk.
 
 1. `read_ticket(ticket_id)`.
 2. In the part `times`, note `missing_fields` and `stop_topics`.
-3. `search_knowledge(query, top_k=5)` - one or two focused queries. Use
+3. `search_knowledge(query, top_k=5)` - two or three wordings in the language of the articles. Use
    `visibility="public"` when the draft may quote the article to the customer.
 4. If no article fits, do not improvise a fix. Draft a short clarification request built from
    `missing_fields` instead (one message, all questions together).

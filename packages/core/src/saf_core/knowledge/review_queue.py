@@ -110,7 +110,7 @@ def check_chunk_id(value: str) -> str:
     return value
 
 
-def _label(value: str | None, name: str) -> str:
+def check_label(value: str | None, name: str) -> str:
     if value is None or not _LABEL.match(value):
         raise ReviewValidationError(f"{name} must be a snake_case role label")
     return value
@@ -213,7 +213,7 @@ def _aware(value: datetime, name: str) -> str:
 
 
 def _check_approval(approval: Approval) -> tuple[str, str | None]:
-    _label(approval.reviewer, "reviewer")
+    check_label(approval.reviewer, "reviewer")
     start = _aware(approval.effective_from, "effective_from")
     end = _aware(approval.effective_to, "effective_to") if approval.effective_to else None
     if approval.effective_to is not None and approval.effective_to <= approval.effective_from:
@@ -286,9 +286,9 @@ class ReviewQueue:
     # ------------------------------------------------------------------ feedback
 
     def _insert_feedback(self, conn: sqlite3.Connection, tenant_id: str, feedback: Feedback) -> int:
-        _label(feedback.action, "action")
+        check_label(feedback.action, "action")
         if feedback.reviewer_role is not None:
-            _label(feedback.reviewer_role, "reviewer_role")
+            check_label(feedback.reviewer_role, "reviewer_role")
         corrected = json.dumps(strip_pii_json(feedback.corrected), sort_keys=True)
         cursor = conn.execute(
             "INSERT INTO feedback_events (tenant_id, run_id, action, corrected_json, "

@@ -12,7 +12,7 @@
   "- Attachments: only when the engineer asks. The part files lists them; repeat its note, then open one with open_ticket_file. Name file and line, say how much was read, and call a cause possible until confirmed. Never repeat or raise passwords in files.",
   "",
   "Start",
-  "Call read_ticket without parts, then search_knowledge with key words. If older_entries_omitted > 0, read the part history. Follow stage_task. In about 200 words: summary, known, missing, findings (source and certainty), next step for this stage.",
+  "Call read_ticket without parts, then search_knowledge in 2-3 wordings. If older_entries_omitted > 0, read the part history. Follow stage_task. In about 200 words: summary, known, missing, findings (source and certainty), next step for this stage.",
   "",
   "Replies",
   "- First reply: if the cause is clear and an article supports the fix, give it in short steps. Otherwise ask in ONE message for everything missing: missing_fields and what your findings need, nothing already given.",
@@ -2896,8 +2896,10 @@
     "readOnlyHint": true
    },
    "description": [
-    "Search the approved, currently valid help articles you may see. visibility can only",
-    "narrow what the configuration allows. Cite public articles in customer replies."
+    "Search the approved, currently valid help articles you may see. It compares words, not",
+    "meanings: search with 2-3 wordings in the language of the articles, also with what an",
+    "article would call the problem. visibility can only narrow what the configuration allows.",
+    "Cite public articles in customer replies."
    ],
    "inputSchema": {
     "properties": {
@@ -3019,7 +3021,7 @@
     "properties": {
      "content": {
       "additionalProperties": true,
-      "description": "note: {\"text\": at most 2000 characters, only facts the tools returned; \"engineer_facts\": list of what only the engineer told you, no links, no amounts of money} draft: An object with one or more of these parts; no other fields. \"triage\": {\"topic\": required, a configured topic label; \"priority\": \"LOW\", \"MEDIUM\" or \"HIGH\"; \"needs_handoff\": true or false; \"summary\": text, at most 500 characters}. \"draft\": {\"text\": text, at most 2000 characters, required; \"cited_kb_ids\": list of ids, at most 10; \"cited_template_ids\": list of ids, at most 10}. \"handoff\": {\"symptom\": text, at most 600 characters, required; \"ruled_out\": list of texts (at most 200 characters each), at most 10; \"facts\": list of texts (at most 200 characters each), at most 12; \"question_for_l2\": text, at most 400 characters, required}. Topic labels: app_memory, connectivity_dns, data_export, general. Stop topics (always go to a human; use one only if the ticket really is about it): access_reset, billing_refund, gdpr_delete, licensing_transfer. Omit triage if none fits. handover: {\"reason\": HITL_PAUSE | AMBIGUOUS | PARTIAL_FAILURE | sales_follow_up_candidate; \"summary\": at most 500 characters, your findings, no word about the draft; \"draft_reply\": at most 2000 characters; \"cited_kb_ids\": list} second_level: {\"handoff\": as in draft; \"status_ref\", \"priority_ref\", \"group_ref\", \"assigned_staff_ref\": ids from the part values; \"tags\": list} Person \"me\": the engineer.",
+      "description": "note: {\"text\": at most 2000 characters, only facts the tools returned; \"engineer_facts\": list of what only the engineer told you, no links, no amounts of money} draft: An object with one or more of these parts; no other fields. \"triage\": {\"topic\": required, a configured topic label; \"priority\": \"LOW\", \"MEDIUM\" or \"HIGH\"; \"needs_handoff\": true or false; \"summary\": text, at most 500 characters; \"next_action\": the first that fits: person_decides, wait, check_ticket, check_file, ask_customer, reply_solution, hand_over; \"reason\": text, at most 300 characters (*); \"information\": \"complete\", \"missing\" or \"not_known\" (*); \"missing\": list of short texts, with the missing_fields, at most 12; \"after_that\": the step after it. (*) required with next_action}. \"draft\": {\"text\": text, at most 2000 characters, required; \"cited_kb_ids\": list of ids, at most 10; \"cited_template_ids\": list of ids, at most 10}. \"handoff\": {\"symptom\": text, at most 600 characters, required; \"ruled_out\": list of texts (at most 200 characters each), at most 10; \"facts\": list of texts (at most 200 characters each), at most 12; \"question_for_l2\": text, at most 400 characters, required}. Topic labels: app_memory, connectivity_dns, data_export, general. Stop topics (always go to a human; use one only if the ticket really is about it): access_reset, billing_refund, gdpr_delete, licensing_transfer. Omit triage if none fits. handover: {\"reason\": HITL_PAUSE | AMBIGUOUS | PARTIAL_FAILURE | sales_follow_up_candidate; \"summary\": at most 500 characters, your findings, no word about the draft; \"draft_reply\": at most 2000 characters; \"cited_kb_ids\": list} second_level: {\"handoff\": as in draft; \"status_ref\", \"priority_ref\", \"group_ref\", \"assigned_staff_ref\": ids from the part values; \"tags\": list} Person \"me\": the engineer.",
       "type": "object"
      },
      "correlation_id": {

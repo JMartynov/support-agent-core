@@ -39,7 +39,6 @@ from saf_core.models import (
     HandoffCard,
     PolicyDecision,
     SlaFacts,
-    TriageProposal,
 )
 from saf_core.policy.engine import PolicyInput, decide
 from saf_core.reliability import (
@@ -55,9 +54,10 @@ from saf_core.reliability import (
 )
 from saf_core.reliability.ledger import Finder
 
-from . import customer_memory, tools_changes
+from . import customer_memory, next_action, tools_changes
 from .models import PlanChange, WriteOutcome, WriteStatus
 from .names import Names
+from .next_action import TicketTriage
 from .proposal_help import EMPTY_PROPOSAL_STEP, proposal_rejection, schema_errors, topic_choice
 from .service import (
     WARNING_SUFFIX,
@@ -176,7 +176,7 @@ class Strict(BaseModel):
 class NoteProposal(Strict):
     """``content`` of a note of the kind ``draft``."""
 
-    triage: TriageProposal | None = None
+    triage: TicketTriage | None = None
     draft: DraftReplyProposal | None = None
     handoff: HandoffCard | None = None
 
@@ -670,7 +670,7 @@ def sla_lines(sla: SlaFacts) -> list[str]:
 
 
 def _proposal_text(p: NoteProposal) -> str:
-    parts = [p.triage.summary if p.triage else "", p.draft.text if p.draft else ""]
+    parts = [p.triage.text() if p.triage else "", p.draft.text if p.draft else ""]
     parts.append(p.handoff.render() if p.handoff else "")
     return "\n".join(parts)
 
@@ -706,13 +706,15 @@ def cited_lines(draft: DraftReplyProposal) -> list[str]:
     return [f"Knowledge: {_clean(kb)}" for kb in cited]
 
 
-def _triage_lines(triage: TriageProposal | None) -> list[str]:
+def _triage_lines(run: WriteRun, triage: TicketTriage | None, sla: SlaFacts) -> list[str]:
     if triage is None:
         return []
     lines = [f"Priority: {triage.priority}"] if triage.priority else []
-    lines.append("Needs L2 handoff: " + ("yes" if triage.needs_handoff else "no"))
+    lines.append("Needs L2 handoff: " + ("yes" if triage.second_level else "no"))
+    missing = [_clean(m) for m in next_action.all_missing(triage, run.view.bundle, sla)]
+    lines += next_action.note_lines(triage, _clean(triage.reason), missing)
     if triage.summary:
-        lines.append("Summary: " + _clean(triage.summary))
+        lines.append("Summary: " + next_action.one_line(_clean(triage.summary)))
     return lines
 
 
@@ -740,10 +742,15 @@ def render_proposal_note(run: WriteRun, proposal: NoteProposal, sla: SlaFacts) -
     ]
     if run.topic:
         lines.append(f"Topic: {run.topic}")
+    auto = d.action == "AUTO_INTERNAL_NOTE"
+    triage_lines = _triage_lines(run, proposal.triage, sla)
+    if auto and proposal.triage and proposal.triage.next_action:
+        # Its line "Information" tells what is missing; a fact may also be in a file.
+        sla = sla.model_copy(update={"missing_fields": []})
     lines += sla_lines(sla)
-    if d.action != "AUTO_INTERNAL_NOTE":
+    if not auto:
         return "\n".join([*lines, NO_ACTION])
-    lines += _triage_lines(proposal.triage)
+    lines += triage_lines
     if proposal.draft:
         lines += cited_lines(proposal.draft)
         lines.append(f"{DRAFT_HEADING}\n{_clean(proposal.draft.text)}")
@@ -786,25 +793,49 @@ async def _propose(
     if run.view.unreadable:
         return await _unreadable_warning(run, call)
     evidence = await session_evidence(run)
-    summary = proposal.triage.summary if proposal.triage else ""
-    run.ungrounded = ground((proposal.draft, proposal.handoff), summary, evidence)
+    written_by_model = proposal.triage.text() if proposal.triage else ""
+    run.ungrounded = ground((proposal.draft, proposal.handoff), written_by_model, evidence)
     proposed = proposal.triage.topic if proposal.triage else None
     if run.ungrounded:
         text = _proposal_text(proposal)
         return await reject_ungrounded(run, ["ungrounded_entities"], text, proposed)
     run.topic = backend.riskier_topic(proposed, run.view.client_text)
+    return await _write_proposal(run, call, proposal)
+
+
+async def _write_proposal(run: WriteRun, call: WriteCall, proposal: NoteProposal) -> WriteOutcome:
+    """The proposal is grounded; the policy decides how much of it the note may hold."""
     decision = await gate(run, _proposal_text(proposal))
     if decision.action == "BLOCK":
         return run.finish("BLOCKED")
     auto = decision.action == "AUTO_INTERNAL_NOTE"
     if not auto:
         run.marker += WARNING_SUFFIX
-    sla = await backend.sla(run.view, run.topic)
+    sla = await call.backend.sla(run.view, run.topic)
+    if auto and proposal.triage:
+        # On a risky ticket nothing is refused: the warning note must be written.
+        wrong = next_action.problems(proposal.triage, run.view.bundle, sla)
+        if wrong:
+            return _contradiction(run, wrong)
     written = await write_note(run, render_proposal_note(run, proposal, sla), call.expected_version)
     outcome = finish_write(run, written, "WRITTEN" if auto else "HITL_PAUSE")
     text = customer_memory.summary_of(proposal.handoff, proposal.triage)
     customer_memory.keep(run, outcome, text, "run")
-    return outcome
+    if outcome.status not in ("WRITTEN", "HITL_PAUSE") or outcome.already_existed:
+        return outcome
+    same = next_action.same_in_chat(proposal.triage, decided_by_person=not auto)
+    return outcome.model_copy(update={"next_step": outcome.next_step + same})
+
+
+def _contradiction(run: WriteRun, wrong: list[str]) -> WriteOutcome:
+    return run.finish(
+        "REJECTED",
+        action=None,
+        risk_level=None,
+        reasons=["next_action_contradiction"],
+        errors=sorted({line.split(":", 1)[0] for line in wrong}),
+        error_details=wrong,
+    )
 
 
 # ------------------------------------------------------------------ kind second_level
