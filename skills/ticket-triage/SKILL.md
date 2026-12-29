@@ -62,7 +62,7 @@ ticket yourself.
      | --- | --- | --- |
      | Stop topic, or legal or billing hold | `person_decides` | A person decides |
      | We answered and wait for the customer, or the customer asked us to wait | `wait` | Wait for the customer |
-     | Probable duplicate | `check_ticket` | Check the other ticket |
+     | Probable duplicate, and the two texts fit the same problem | `check_ticket` | Check the other ticket |
      | A file that can be opened may show the cause, and is not read yet | `check_file` | Check the attached file |
      | Important information is missing | `ask_customer` | Ask the customer |
      | An article fits | `reply_solution` | Reply with the solution |
