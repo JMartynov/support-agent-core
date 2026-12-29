@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 
 import pytest
 from saf_adapter_sdk import CanonicalKnowledgeItem
+from saf_core.knowledge import engine
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.models import AuthContext
 from saf_storage_sqlite import Database, init_db
@@ -39,21 +41,21 @@ def crowd(**more: Any) -> list[CanonicalKnowledgeItem]:
     return [article(f"crowd-{n}", "The printer prints.", **more) for n in range(60)]
 
 
-def _another_organisation(engine: KnowledgeEngine) -> None:
-    engine.sync(OTHER, crowd())
+def _another_organisation(kb: KnowledgeEngine) -> None:
+    kb.sync(OTHER, crowd())
 
 
-def _another_team(engine: KnowledgeEngine) -> None:
-    engine.sync(OWN, [*ARTICLES, *crowd(visibility="internal", acl_scope="leads")])
+def _another_team(kb: KnowledgeEngine) -> None:
+    kb.sync(OWN, [*ARTICLES, *crowd(visibility="internal", acl_scope="leads")])
 
 
-def _expired(engine: KnowledgeEngine) -> None:
-    engine.sync(OWN, [*ARTICLES, *crowd(effective_to=date(2026, 1, 1))])
+def _expired(kb: KnowledgeEngine) -> None:
+    kb.sync(OWN, [*ARTICLES, *crowd(effective_to=date(2026, 1, 1))])
 
 
-def _withdrawn(engine: KnowledgeEngine) -> None:
-    engine.sync(OWN, [*ARTICLES, *crowd()])
-    engine.sync(OWN, ARTICLES)
+def _withdrawn(kb: KnowledgeEngine) -> None:
+    kb.sync(OWN, [*ARTICLES, *crowd()])
+    kb.sync(OWN, ARTICLES)
 
 
 @pytest.fixture
@@ -76,3 +78,22 @@ def test_articles_that_are_not_shown_do_not_change_the_order(
     assert alone[0] == "rare"
     add(KnowledgeEngine(db))
     assert found(db) == alone
+
+
+def test_a_search_that_fails_is_logged_without_the_question(
+    db: Database, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(engine, "_OWN_INDEX_SQL", f"CREATE BROKEN '{QUERY}'")
+    assert found(db) == []
+    assert "knowledge search failed: SQLITE_ERROR" in caplog.text and QUERY not in caplog.text
+
+
+def test_a_failure_without_an_error_name_is_no_crash(
+    db: Database, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise sqlite3.OperationalError(f"Could not decode {QUERY}")
+
+    monkeypatch.setattr(engine, "_rank", broken)
+    assert found(db) == []
+    assert "knowledge search failed: unknown" in caplog.text and QUERY not in caplog.text

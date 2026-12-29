@@ -302,8 +302,10 @@ class KnowledgeEngine:
         conn = self._db.connect("default")
         try:
             rows = _rank(conn, params)
-        except sqlite3.OperationalError:
-            return []  # e.g. an FTS5 syntax corner case: no knowledge, never a crash
+        except sqlite3.OperationalError as exc:  # no knowledge, never a crash
+            # Without the message: it can quote the question.
+            log.warning("knowledge search failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
+            return []
         finally:
             conn.close()
         return [KnowledgeHit(kb_id=r[0], title=r[1], source_type=r[2], body=r[3]) for r in rows]
@@ -355,7 +357,7 @@ def _rank(conn: sqlite3.Connection, params: Mapping[str, object]) -> list[sqlite
     """The best allowed rows. BM25 weighs a word by how many articles have it, and FTS5 counts all
     articles of its index. In ``knowledge_fts`` these are also articles of other organisations and
     teams, and withdrawn ones, so the allowed rows get an index of their own (about 0.1 s for
-    1,000 articles). It is in memory and ends with the connection."""
+    1,000 articles of 300 words). It is in memory and ends with the connection."""
     conn.execute("PRAGMA temp_store=MEMORY")
     conn.execute("BEGIN")  # both statements see the same articles; closing the connection ends it
     conn.execute(_OWN_INDEX_SQL)
