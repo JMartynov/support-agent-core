@@ -12,7 +12,7 @@
   "- Attachments: only when the engineer asks. The part files lists them; repeat its note, then open one with open_ticket_file. Name file and line, say how much was read, and call a cause possible until confirmed. Never repeat or raise passwords in files.",
   "",
   "Start",
-  "Call read_ticket without parts, then search_knowledge with 2-3 wordings. If older_entries_omitted > 0, read the part history. Follow stage_task. In about 200 words: summary, known, missing, findings (source and certainty), next step for this stage.",
+  "Call read_ticket without parts, then search_knowledge in 2-3 wordings. If older_entries_omitted > 0, read the part history. Follow stage_task. In about 200 words: summary, known, missing, findings (source and certainty), next step for this stage.",
   "",
   "Replies",
   "- First reply: if the cause is clear and an article supports the fix, give it in short steps. Otherwise ask in ONE message for everything missing: missing_fields and what your findings need, nothing already given.",

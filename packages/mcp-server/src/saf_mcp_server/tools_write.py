@@ -742,10 +742,15 @@ def render_proposal_note(run: WriteRun, proposal: NoteProposal, sla: SlaFacts) -
     ]
     if run.topic:
         lines.append(f"Topic: {run.topic}")
+    auto = d.action == "AUTO_INTERNAL_NOTE"
+    triage_lines = _triage_lines(run, proposal.triage, sla)
+    if auto and proposal.triage and proposal.triage.next_action:
+        # Its line "Information" tells what is missing; a fact may also be in a file.
+        sla = sla.model_copy(update={"missing_fields": []})
     lines += sla_lines(sla)
-    if d.action != "AUTO_INTERNAL_NOTE":
+    if not auto:
         return "\n".join([*lines, NO_ACTION])
-    lines += _triage_lines(run, proposal.triage, sla)
+    lines += triage_lines
     if proposal.draft:
         lines += cited_lines(proposal.draft)
         lines.append(f"{DRAFT_HEADING}\n{_clean(proposal.draft.text)}")

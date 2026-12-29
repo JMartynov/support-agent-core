@@ -137,13 +137,21 @@ def test_a_mandatory_fact_may_be_in_the_file_or_in_an_answer_of_staff(tmp_path: 
     known = {"next_action": "hand_over", "information": "complete"}
     for number, fields in (("t_log", unread), ("t_answered", known)):
         assert triage(h, number, **fields)["status"] == "WRITTEN"
+        assert "log_files" not in h.notes(number)[-1]
 
 
 def test_the_note_adds_a_mandatory_fact_that_the_assistant_left_out(tmp_path: Path) -> None:
     core = settings(policy={"mandatory_fields": {"general": ["os", "error_text"]}})
     h = Harness(tmp_path, TICKETS, core=core)
     triage(h, **{**ASK, "missing": ["exact error text"]})
-    assert "Information: missing: exact error text; os\n" in h.notes("t_clean")[-1]
+    note = h.notes("t_clean")[-1]
+    assert "Information: missing: exact error text; os\n" in note
+    assert "Please ask in one message" not in note
+    # Without a next action the line of the server stays.
+    (tmp_path / "old").mkdir()
+    old = Harness(tmp_path / "old", TICKETS, core=core)
+    triage(old, reason="")
+    assert "Please ask in one message for: os, error_text" in old.notes("t_clean")[-1]
 
 
 def test_a_long_answer_does_not_hide_that_staff_already_asked(tmp_path: Path) -> None:
