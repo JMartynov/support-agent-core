@@ -52,7 +52,8 @@ def test_the_tools_and_their_texts_stay_small(h: SearchHarness) -> None:
     size = sum(len(t.description or "") + len(json.dumps(t.input_schema)) for t in tools)
     # 200: ticket changes, off by default. 80: the part other_tickets.
     # 140: open_for_writing. 370: the next action of a triage.
-    assert size < 10_000 + 200 + 80 + 140 + 370
+    # 140: several wordings in the knowledge search.
+    assert size < 10_000 + 200 + 80 + 140 + 370 + 140
     assert len(str(h.server.instructions)) < 4096
 
 

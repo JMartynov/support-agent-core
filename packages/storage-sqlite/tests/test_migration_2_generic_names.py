@@ -147,7 +147,7 @@ def test_a_filled_database_loses_nothing(old: Path) -> None:
     assert all(before.values()), "every table has rows"
     kind = 4  # rowid, id, tenant_id, chunk_id, source_type
     before["knowledge_chunks"] = [
-        (*row[:kind], NEW_KIND.get(row[kind], row[kind]), *row[kind + 1 :])
+        (*row[:kind], NEW_KIND.get(row[kind], row[kind]), *row[kind + 1 :], "")  # version 6
         for row in before["knowledge_chunks"]
     ]
     label = "UNTRUSTED_EXTERNAL"  # the new last column (version 5)

@@ -42,7 +42,10 @@ ticket yourself.
 2. From its part `times` take `topic`, `stop_topics`, `missing_fields`, `is_vip`,
    `is_legal_or_billing_hold` and the waiting minutes.
 3. `search_knowledge(query)` with 3-8 key words from the problem (error codes, product
-   area). Do not paste the whole e-mail.
+   area). Do not paste the whole e-mail. The search compares words, not meanings: use 2-3 wordings
+   in the language of the articles, the customer's and those an article would use ("cannot log in",
+   "authentication failed"). If only another wording than the customer's finds the article, you may
+   suggest the customer's words as search words; a person adds them with `saf-cli kb words`.
 4. The part `customer` shows VIP status and probable duplicates. If the ticket has `attachments` and
    the tool `open_ticket_file` exists, read the part `files`: a file with the state `not_supported`
    cannot be opened, the others can. This part lists the files, it opens none.

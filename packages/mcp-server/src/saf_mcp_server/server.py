@@ -291,8 +291,10 @@ def _read_tools(
         visibility: Literal["public", "internal"] = "internal",
         top_k: Annotated[int, Field(ge=1, le=10)] = 5,
     ) -> KnowledgeSearch:
-        """Search the approved, currently valid help articles you may see. visibility can only
-        narrow what the configuration allows. Cite public articles in customer replies."""
+        """Search the approved, currently valid help articles you may see. It compares words, not
+        meanings: search with 2-3 wordings in the language of the articles, also with what an
+        article would call the problem. visibility can only narrow what the configuration allows.
+        Cite public articles in customer replies."""
         return await tools_read.search_knowledge(backend, query, visibility, top_k)
 
     return [read_ticket, search_knowledge]

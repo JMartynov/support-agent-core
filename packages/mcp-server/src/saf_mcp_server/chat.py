@@ -119,7 +119,7 @@ Never guess.
 - Not available: {missing}. Say so if it matters.{attachment_step}
 
 Start
-Call read_ticket without parts, then search_knowledge with key words. If \
+Call read_ticket without parts, then search_knowledge in 2-3 wordings. If \
 older_entries_omitted > 0, read the part history. Follow stage_task. In about 200 words: \
 summary, known, missing, findings (source and certainty), next step for this stage.
 

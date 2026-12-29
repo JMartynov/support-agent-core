@@ -25,7 +25,11 @@ AUTO_REPLY = ticket(
     entries=[{**entry("t_auto_e1", "staff", "We got your mail.", -1), "is_auto_reply": True}],
 )
 TICKETS = [CLEAN, REFUND, WITH_LOG, ANSWERED, AUTO_REPLY]
-ASK = {"next_action": "ask_customer", "information": "missing", "missing": ["exact error text"]}
+ASK: dict[str, Any] = {
+    "next_action": "ask_customer",
+    "information": "missing",
+    "missing": ["exact error text"],
+}
 
 
 @pytest.fixture
@@ -33,7 +37,7 @@ def h(tmp_path: Path) -> Harness:
     return Harness(tmp_path, TICKETS)
 
 
-def triage(h: Harness, ticket_id: str = "t_clean", **fields: Any) -> dict[str, Any]:
+def triage(h: Harness, ticket_id: str = "t_clean", /, **fields: Any) -> dict[str, Any]:
     bundle = h.ok("read_ticket:messages", {"ticket_id": ticket_id})
     given = {"topic": "general", "summary": "It fails.", "reason": "The cause is unclear."}
     return h.ok(
@@ -46,7 +50,7 @@ def triage(h: Harness, ticket_id: str = "t_clean", **fields: Any) -> dict[str, A
     )
 
 
-def refused(h: Harness, ticket_id: str = "t_clean", **fields: Any) -> str:
+def refused(h: Harness, ticket_id: str = "t_clean", /, **fields: Any) -> str:
     before = h.notes(ticket_id)
     out = triage(h, ticket_id, **fields)
     assert out["status"] == "REJECTED" and out["reasons"] == ["next_action_contradiction"]

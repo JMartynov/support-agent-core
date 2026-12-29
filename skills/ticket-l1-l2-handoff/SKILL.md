@@ -28,7 +28,7 @@ Goal: L2 understands the ticket in 30 seconds without reading the whole thread.
    `read_ticket(ticket_id, parts=["history"], page=1)`.
 2. From the part `times`, include `waiting_staff_min`, `handoff_delay_min`,
    `missing_fields` and, if it is set, `unanswered_since` ("no answer at least since") in the card facts. Null waiting minutes are "unknown", not 0.
-3. `search_knowledge(query)` - list what was already tried from the knowledge base.
+3. `search_knowledge(query)`, with 2-3 wordings in the language of the articles - list what was already tried from the knowledge base.
    To propose a group or priority, read its id with `read_ticket(ticket_id, parts=["values"])`. Call
    it by its name in your answer.
 4. Build the card (each list item ≤ 200 characters, the whole card ~350 tokens):

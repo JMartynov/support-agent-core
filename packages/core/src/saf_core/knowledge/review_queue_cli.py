@@ -8,7 +8,11 @@
         --tenant t1 --db agent.db
     saf-cli kb reject --id <chunk id> --reason "<reason>" --tenant t1 --db agent.db
     saf-cli kb deprecate --id <chunk id> --tenant t1 --db agent.db
+    saf-cli kb words [--id <article id> [--set "<words>" --reviewer lead_support]] \\
+        --tenant t1 --db agent.db
 
+``kb words`` shows or replaces the search words of any article, also of one from the helpdesk:
+terms between commas that customers use and the article does not. ``--set ""`` removes them.
 ``--id`` is the queue item's ``chunk_id`` as ``kb list`` and ``kb show`` print it, never the
 numeric row id: row ids are reused after a reject or an erasure, so a decision could otherwise
 reach a draft the reviewer never saw.
@@ -36,7 +40,14 @@ from saf_storage_sqlite import Database
 
 from ..guardrails.pii_strip import mask
 from ..memory.clock import parse_iso
-from .review_queue import Approval, KbCandidate, ReviewQueue, ReviewQueueError
+from .review_queue import (
+    Approval,
+    KbCandidate,
+    ReviewQueue,
+    ReviewQueueError,
+    ReviewValidationError,
+)
+from .search_words import SearchWords
 
 
 class _UsageError(Exception):
@@ -75,7 +86,11 @@ def _parser() -> argparse.ArgumentParser:
     deprecate = commands.add_parser("deprecate", help="active -> deprecated")
     for command in (show, approve, reject, deprecate):
         command.add_argument("--id", required=True, help="queue item chunk id (kbq-...)")
-    for command in (listing, show, approve, reject, deprecate):
+    words = commands.add_parser("words", help="search words of an article")
+    words.add_argument("--id", help="article id; without it: every article with search words")
+    words.add_argument("--set", help='the new words, for example "no sound, cannot log in"')
+    words.add_argument("--reviewer", help="role label of the person who sets them")
+    for command in (listing, show, approve, reject, deprecate, words):
         command.add_argument("--tenant", required=True, help="tenant id")
         command.add_argument("--db", required=True, type=Path, help="SQLite database path")
     return parser
@@ -104,6 +119,14 @@ def _run(queue: ReviewQueue, args: argparse.Namespace) -> object:
     return item.as_dict()
 
 
+def _words(words: SearchWords, args: argparse.Namespace) -> object:
+    if args.set is None:
+        return [article.as_dict() for article in words.show(str(args.tenant), args.id)]
+    if not args.id or not args.reviewer:
+        raise ReviewValidationError("--set needs --id and --reviewer")
+    return words.set(str(args.tenant), args.id, args.set, args.reviewer).as_dict()
+
+
 def _fail(message: str, code: int) -> int:
     print(json.dumps({"ok": False, "error": message}), file=sys.stderr)
     return code
@@ -123,8 +146,12 @@ def main(argv: Sequence[str]) -> int:
 
 def _execute(args: argparse.Namespace) -> int:
     try:
-        staging = getattr(args, "staging_file", None)
-        result = _run(ReviewQueue(Database(Path(args.db)), staging_path=staging), args)
+        db = Database(Path(args.db))
+        if args.command == "words":
+            result = _words(SearchWords(db), args)
+        else:
+            staging = getattr(args, "staging_file", None)
+            result = _run(ReviewQueue(db, staging_path=staging), args)
     except ReviewQueueError as exc:
         return _fail(str(exc), 1)
     except OSError as exc:  # never a traceback; the message names the error type only
