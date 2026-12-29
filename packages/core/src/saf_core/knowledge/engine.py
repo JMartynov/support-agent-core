@@ -2,7 +2,9 @@
 
 The SQL pre-filter (tenant, ACL scope, visibility, ``status='active'``, validity dates, approved
 source types) selects the allowed rows *before* the FTS5 MATCH ranks them, so a foreign or stale
-article can never be returned. ``tenant_id`` and ``acl_scopes`` come only from ``AuthContext``.
+article can never be returned. It does not change the order of the others either: the ranking counts
+words only in the allowed rows (``_rank``). ``tenant_id`` and ``acl_scopes`` come only from
+``AuthContext``.
 """
 
 from __future__ import annotations
@@ -123,16 +125,26 @@ WITH allowed AS (
       AND (acl_scope IS NULL OR acl_scope IN (SELECT value FROM json_each(:scopes)))
 )
 """
-_SEARCH_SQL = (  # constant SQL; every value is a bound parameter
-    _ALLOWED_CTE  # noqa: S608
+#: An index of the allowed rows only, for one search. Columns and word forms as ``knowledge_fts``.
+_OWN_INDEX_SQL = """
+CREATE VIRTUAL TABLE temp.own_fts USING fts5(
+    title, body, search_words, content='', tokenize='porter unicode61'
+)
+"""
+_FILL_OWN_SQL = (  # constant SQL; every value is a bound parameter
+    "INSERT INTO own_fts (rowid, title, body, search_words) "  # noqa: S608
+    + _ALLOWED_CTE
     + """
-SELECT k.chunk_id, k.title, k.source_type, k.body
-FROM knowledge_fts f JOIN knowledge_chunks k ON k.id = f.rowid
-WHERE f.rowid IN (SELECT id FROM allowed) AND knowledge_fts MATCH :query
-ORDER BY bm25(knowledge_fts), k.chunk_id
-LIMIT :limit
+SELECT id, title, body, search_words FROM knowledge_chunks WHERE id IN (SELECT id FROM allowed)
 """
 )
+_SEARCH_SQL = """
+SELECT k.chunk_id, k.title, k.source_type, k.body
+FROM own_fts f JOIN knowledge_chunks k ON k.id = f.rowid
+WHERE own_fts MATCH :query
+ORDER BY bm25(own_fts), k.chunk_id
+LIMIT :limit
+"""
 #: The same pre-filter without a question: how much is there to find at all?
 #: Templates come another way than articles, so they would hide a broken import of the articles.
 _COUNT_SQL = (  # constant SQL; every value is a bound parameter
@@ -289,9 +301,11 @@ class KnowledgeEngine:
         }
         conn = self._db.connect("default")
         try:
-            rows = conn.execute(_SEARCH_SQL, params).fetchall()
-        except sqlite3.OperationalError:
-            return []  # e.g. an FTS5 syntax corner case: no knowledge, never a crash
+            rows = _rank(conn, params)
+        except sqlite3.OperationalError as exc:  # no knowledge, never a crash
+            # Without the message: it can quote the question.
+            log.warning("knowledge search failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
+            return []
         finally:
             conn.close()
         return [KnowledgeHit(kb_id=r[0], title=r[1], source_type=r[2], body=r[3]) for r in rows]
@@ -337,6 +351,18 @@ class KnowledgeEngine:
             return list(conn.execute(sql, params))
         finally:
             conn.close()
+
+
+def _rank(conn: sqlite3.Connection, params: Mapping[str, object]) -> list[sqlite3.Row]:
+    """The best allowed rows. BM25 weighs a word by how many articles have it, and FTS5 counts all
+    articles of its index. In ``knowledge_fts`` these are also articles of other organisations and
+    teams, and withdrawn ones, so the allowed rows get an index of their own (about 0.1 s for
+    1,000 articles of 300 words). It is in memory and ends with the connection."""
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("BEGIN")  # both statements see the same articles; closing the connection ends it
+    conn.execute(_OWN_INDEX_SQL)
+    conn.execute(_FILL_OWN_SQL, params)
+    return conn.execute(_SEARCH_SQL, params).fetchall()
 
 
 def _by_id(

@@ -87,7 +87,8 @@ only place that reads a message or a subject for the model, a note or a tool res
 | Cut, only the marker is there | The masked text without its last 500 characters; the marker says "at least" |
 
 The rules still read all the text there is. When only the marker is there, the search in the knowledge base uses this text
-too, so its query can hold half a value. It is not shown.
+too, so its query can hold half a value. The query stays in the program: it goes only to the local database, and it is
+not shown, stored or logged.
 
 A subject is cleaned as one line (`one_line`): markup and repeated spaces go, but a beginning such as "From:" stays.
 

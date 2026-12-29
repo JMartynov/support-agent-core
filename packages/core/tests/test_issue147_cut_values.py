@@ -202,8 +202,10 @@ def test_a_whole_text_that_ends_in_a_marker_is_not_trusted() -> None:
 
 @pytest.mark.parametrize("known", [True, False], ids=["whole", "marker only"])
 def test_the_model_and_the_note_get_no_part_of_a_cut_value(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, known: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, known: bool
 ) -> None:
+    """The search in the knowledge base may use such a part, but it is not stored or logged."""
+    caplog.set_level("DEBUG")
     value = VALUES["card"]
     body = FILL * 30 + value + " " + FILL * 30
     start = body.index(value)
@@ -224,7 +226,9 @@ def test_the_model_and_the_note_get_no_part_of_a_cut_value(
         assert harness.llm is not None
         sent = str(harness.llm.requests)
         notes = str([e.body for e in run_sync(load("t1")).entries if e.kind != "client"])
-        assert "4111" not in sent + notes, cut
+        assert "4111" not in sent + notes + caplog.text, cut
+        stored = b"".join(f.read_bytes() for f in (tmp_path / f"{cut}").iterdir())
+        assert b"SUCCEEDED" in stored and b"4111" not in stored, cut
         assert "[TRUNCATED: " in sent
 
 
