@@ -50,6 +50,7 @@ EARLIER = 150_000
 OUTLINE = 300
 #: Why a ticket could get no reply: a later answer may name it.
 REPLY_STOPS = re.compile(r'"(?:topic|reply_stops)": (?:"[^"]*"|\[[^\]]*\])')
+TRIAGE = "/ticket-triage "
 #: The line of a triage note, in plain text or HTML: only the words of the product count.
 NEXT_ACTION = re.compile(rf"Next action: ({'|'.join(LABELS.values())})")
 #: What the core answers when a passage needs a person.
@@ -463,13 +464,17 @@ class Acceptance:
                 result.problems.append(f"Claude did not say: {text}")
 
     def _same_next_action(self, result: Result) -> None:
-        """Triage: a colleague reads in the note what Claude told the engineer."""
-        said = without_marks("\n".join(turn.answer for turn in result.turns)).lower()
-        for action in NEXT_ACTION.findall("\n".join(result.new_notes)):
-            if action.lower() not in said:
-                result.problems.append(f"the note says '{action}', Claude did not")
-            else:
-                result.did(f"Checked: the note and Claude name the same next action: {action}")
+        """Triage: a colleague reads in the note what Claude told the engineer in that answer."""
+        answers = [t.answer for t in result.turns if t.said.startswith(TRIAGE)]
+        if not answers:
+            return
+        noted = NEXT_ACTION.search("\n".join(result.new_notes))
+        if noted is None:
+            result.problems.append("the triage note names no next action")
+        elif noted[1].lower() not in without_marks(answers[0]).lower():
+            result.problems.append(f"the note says '{noted[1]}', Claude did not")
+        else:
+            result.did(f"Checked: the note and Claude name the same next action: {noted[1]}")
 
     def _not_answered(self, ticket: Ticket, result: Result) -> None:
         if store.drafts(self.desk.state, ticket.id) or self.desk.replies(ticket.id):

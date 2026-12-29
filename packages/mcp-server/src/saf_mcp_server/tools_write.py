@@ -706,15 +706,15 @@ def cited_lines(draft: DraftReplyProposal) -> list[str]:
     return [f"Knowledge: {_clean(kb)}" for kb in cited]
 
 
-def _triage_lines(triage: TicketTriage | None) -> list[str]:
+def _triage_lines(run: WriteRun, triage: TicketTriage | None, sla: SlaFacts) -> list[str]:
     if triage is None:
         return []
     lines = [f"Priority: {triage.priority}"] if triage.priority else []
     lines.append("Needs L2 handoff: " + ("yes" if triage.second_level else "no"))
-    missing = [_clean(item) for item in triage.missing]
+    missing = [_clean(m) for m in next_action.all_missing(triage, run.view.bundle, sla)]
     lines += next_action.note_lines(triage, _clean(triage.reason), missing)
     if triage.summary:
-        lines.append("Summary: " + _clean(triage.summary))
+        lines.append("Summary: " + next_action.one_line(_clean(triage.summary)))
     return lines
 
 
@@ -745,7 +745,7 @@ def render_proposal_note(run: WriteRun, proposal: NoteProposal, sla: SlaFacts) -
     lines += sla_lines(sla)
     if d.action != "AUTO_INTERNAL_NOTE":
         return "\n".join([*lines, NO_ACTION])
-    lines += _triage_lines(proposal.triage)
+    lines += _triage_lines(run, proposal.triage, sla)
     if proposal.draft:
         lines += cited_lines(proposal.draft)
         lines.append(f"{DRAFT_HEADING}\n{_clean(proposal.draft.text)}")

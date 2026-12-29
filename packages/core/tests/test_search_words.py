@@ -136,3 +136,20 @@ def test_the_command_sets_and_shows_them(db: Database, capsys: pytest.CaptureFix
     rows = conn.execute("SELECT * FROM audit_trail_decisions").fetchall()
     conn.close()
     assert len(rows) == 1 and "sign in" not in str([tuple(row) for row in rows])
+
+
+def test_words_that_the_search_skips_are_refused(db: Database) -> None:
+    with pytest.raises(ReviewValidationError, match="says more"):
+        SearchWords(db).set(T, "signin", "not working", "lead")
+
+
+def test_an_older_database_is_named_as_the_reason(
+    db: Database, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = db.connect("default")
+    for name in ("ai", "ad", "au"):
+        conn.execute(f"DROP TRIGGER IF EXISTS knowledge_chunks_{name}")
+    conn.execute("ALTER TABLE knowledge_chunks RENAME COLUMN search_words TO later")
+    conn.close()
+    assert saf_cli(["kb", "words", "--tenant", T, "--db", str(db.path)]) == 2
+    assert "older version" in capsys.readouterr().err

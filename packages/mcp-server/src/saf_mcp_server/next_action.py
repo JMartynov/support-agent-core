@@ -6,6 +6,7 @@ ticket, so a colleague who reads only the note is not sent the wrong way.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Literal
 
@@ -93,10 +94,10 @@ def _against_ticket(
     triage: TicketTriage, bundle: CanonicalTicketBundle, sla: SlaFacts
 ) -> list[str]:
     found = []
-    if sla.missing_fields and triage.information != "missing":
-        names = ", ".join(sla.missing_fields)
-        found.append(f'triage.information: "missing" expected, the ticket does not say: {names}')
-    if triage.next_action == "wait" and sla.last_customer_message == "unanswered":
+    if triage.information == "complete" and (names := _never_said(bundle, sla)):
+        said = ", ".join(names)
+        found.append(f"triage.information: not complete, the ticket does not say: {said}")
+    if triage.next_action == "wait" and _waits_for_us(bundle, sla):
         found.append("triage.next_action: the last customer message is unanswered, so not wait")
     if triage.next_action == "check_file" and not bundle.attachments:
         found.append("triage.next_action: the ticket has no attached file to check")
@@ -108,11 +109,32 @@ def _against_ticket(
     return found
 
 
+def _staff_wrote(bundle: CanonicalTicketBundle) -> bool:
+    """Also true when it cannot be told: a long ticket reaches the assistant shortened."""
+    whole = bundle.untrimmed or bundle
+    if whole.older_entries_omitted or whole.is_source_incomplete:
+        return True
+    return any(e.kind == "staff" and not e.is_auto_reply for e in whole.entries)
+
+
+def _never_said(bundle: CanonicalTicketBundle, sla: SlaFacts) -> list[str]:
+    """Mandatory facts that are nowhere. They are looked for in the customer's messages only, so
+    with a file or an answer of staff the assistant may have found them there."""
+    if bundle.attachments or _staff_wrote(bundle):
+        return []
+    return list(sla.missing_fields)
+
+
+def _waits_for_us(bundle: CanonicalTicketBundle, sla: SlaFacts) -> bool:
+    """After an answer of staff the last message may be only "thanks, I will try it"."""
+    unanswered = sla.last_customer_message == "unanswered"
+    return unanswered and not sla.client_requested_wait and not _staff_wrote(bundle)
+
+
 def _too_early(triage: TicketTriage, bundle: CanonicalTicketBundle) -> bool:
     if triage.next_action != "hand_over" or triage.information != "missing":
         return False
-    asked = any(e.kind == "staff" and not e.is_auto_reply for e in bundle.entries)
-    return triage.priority != "HIGH" and not asked
+    return triage.priority != "HIGH" and not _staff_wrote(bundle)
 
 
 def problems(triage: TicketTriage, bundle: CanonicalTicketBundle, sla: SlaFacts) -> list[str]:
@@ -123,16 +145,25 @@ def problems(triage: TicketTriage, bundle: CanonicalTicketBundle, sla: SlaFacts)
     return [*found, *_contradictory(triage), *_against_ticket(triage, bundle, sla)]
 
 
+def all_missing(triage: TicketTriage, bundle: CanonicalTicketBundle, sla: SlaFacts) -> list[str]:
+    """What the assistant misses, and the mandatory facts that it left out."""
+    if triage.information != "missing":
+        return []
+    listed = " ".join(triage.missing).lower().replace("_", " ")
+    names = [name.replace("_", " ") for name in _never_said(bundle, sla)]
+    return triage.missing + [n for n in names if not re.search(rf"\b{re.escape(n)}\b", listed)]
+
+
 def note_lines(triage: TicketTriage, reason: str, missing: Sequence[str]) -> list[str]:
     """``reason`` and ``missing`` as they may stand in a note."""
     if triage.next_action is None:
         return []
     information = (triage.information or "not_known").replace("_", " ")
     if missing:
-        information += ": " + "; ".join(_one_line(item) for item in missing)
+        information += ": " + "; ".join(one_line(item) for item in missing)
     lines = [
         f"Next action: {LABELS[triage.next_action]}",
-        f"Reason: {_one_line(reason)}",
+        f"Reason: {one_line(reason)}",
         f"Information: {information}",
     ]
     if triage.after_that:
@@ -140,7 +171,7 @@ def note_lines(triage: TicketTriage, reason: str, missing: Sequence[str]) -> lis
     return lines
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     """So that no text can look like another line of the note."""
     return " ".join(text.split())
 

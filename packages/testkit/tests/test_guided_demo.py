@@ -253,11 +253,18 @@ def test_a_file_that_is_opened_before_the_yes_fails_the_scene(desk: FakeDesk) ->
 
 
 @pytest.mark.parametrize(
-    ("said", "problems"), [("**Next action:** Ask the customer", 0), ("Next: a colleague", 1)]
+    ("said", "note", "problems"),
+    [
+        ("**Next action:** Ask the customer", "Next action: Ask the customer<br>Reason: x", 0),
+        ("Next: a colleague", "Next action: Ask the customer<br>Reason: x", 1),
+        ("**Next action:** Ask the customer", "Needs L2 handoff: no", 1),
+    ],
 )
-def test_the_note_and_claude_must_name_the_same_next_action(said: str, problems: int) -> None:
-    note = "Triage<br>Next action: Ask the customer<br>Reason: unclear"
-    result = unattended.Result(FIRST, turns=[Turn("q", said)], new_notes=[note])
+def test_the_note_and_claude_must_name_the_same_next_action(
+    said: str, note: str, problems: int
+) -> None:
+    turns = [Turn("/ticket-triage 7", said), Turn("Go on.", "Ask the customer")]
+    result = unattended.Result(FIRST, turns=turns, new_notes=[note])
     unattended.Acceptance._same_next_action(SimpleNamespace(), result)  # type: ignore[arg-type]
     assert len(result.problems) == problems
 

@@ -61,7 +61,7 @@ ticket yourself.
      | Situation | `next_action` | Say to the engineer |
      | --- | --- | --- |
      | Stop topic, or legal or billing hold | `person_decides` | A person decides |
-     | We answered and wait for the customer | `wait` | Wait for the customer |
+     | We answered and wait for the customer, or the customer asked us to wait | `wait` | Wait for the customer |
      | Probable duplicate | `check_ticket` | Check the other ticket |
      | A file that can be opened may show the cause, and is not read yet | `check_file` | Check the attached file |
      | Important information is missing | `ask_customer` | Ask the customer |
@@ -72,7 +72,8 @@ ticket yourself.
      An urgent outage (priority HIGH) can go to `hand_over` at once, with the missing facts listed. `needs_handoff` is true only with
      `hand_over`;
    - `information`: `complete`, `missing` or `not_known`. With `missing`, list in `missing` what is
-     missing: the `missing_fields` and what your findings need. Nothing that the ticket already says;
+     missing: the `missing_fields` and what your findings need. Nothing that the ticket already says. `missing_fields` looks only
+     at the customer's messages: a fact in a file you have read or in an answer of staff is not missing;
    - `after_that`: optional, the likely step after the next one, from the same list.
 6. Record it:
 
@@ -113,7 +114,9 @@ content = {
 
 Short: topic, priority, relevant knowledge ids and the note status. Then:
 
-- **Next action**: the same one as in the note, in the words of the table, with the reason;
+- **Next action**: the same one as in the note, in the words of the table, with the reason. After
+  `HITL_PAUSE` it is always "A person decides". A note with only a handoff card names none: then say
+  it here;
 - **Information**: complete, not known, or missing with one list of questions;
 - **Attached files**: name each one. A file that cannot be opened (or no tool to open files): say
   that it is there and that a person should look at it.

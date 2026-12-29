@@ -159,6 +159,8 @@ def _execute(args: argparse.Namespace) -> int:
     except sqlite3.OperationalError as exc:  # raised before a commit: nothing was changed
         if "no such table" in str(exc):
             return _fail("database is not initialised", 2)
+        if "no such column" in str(exc):
+            return _fail("database of an older version: start the server once, then repeat", 2)
         return _fail("database unavailable (e.g. locked); nothing was changed", 1)
     print(json.dumps({"ok": True, "result": result}, sort_keys=True))
     return 0

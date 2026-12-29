@@ -15,7 +15,7 @@ from saf_storage_sqlite import Database
 
 from ..guardrails.pii_strip import mask
 from ..reliability.audit_trail import AuditTrailWriter
-from .engine import one_form
+from .engine import fts_query, one_form
 from .review_queue import (
     CandidateNotFoundError,
     DecisionAuditError,
@@ -49,6 +49,10 @@ def _checked(words: Sequence[str]) -> list[str]:
         )
     if any(mask(word) != word for word in words):
         raise ReviewValidationError("search words must not contain personal data or secrets")
+    if idle := [word for word in words if not fts_query(word)]:
+        raise ReviewValidationError(
+            f"the search skips every word of: {', '.join(idle)}. Add a word that says more"
+        )
     return list(words)
 
 

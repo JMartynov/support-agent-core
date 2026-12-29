@@ -130,6 +130,35 @@ def test_complete_is_refused_while_the_ticket_lacks_a_mandatory_field(tmp_path: 
     assert triage(h, **listed)["status"] == "WRITTEN"
 
 
+def test_a_mandatory_fact_may_be_in_the_file_or_in_an_answer_of_staff(tmp_path: Path) -> None:
+    core = settings(policy={"mandatory_fields": {"general": ["log_files"]}})
+    h = Harness(tmp_path, TICKETS, core=core)
+    unread = {"next_action": "check_file", "information": "not_known"}
+    known = {"next_action": "hand_over", "information": "complete"}
+    for number, fields in (("t_log", unread), ("t_answered", known)):
+        assert triage(h, number, **fields)["status"] == "WRITTEN"
+
+
+def test_the_note_adds_a_mandatory_fact_that_the_assistant_left_out(tmp_path: Path) -> None:
+    core = settings(policy={"mandatory_fields": {"general": ["os", "error_text"]}})
+    h = Harness(tmp_path, TICKETS, core=core)
+    triage(h, **{**ASK, "missing": ["exact error text"]})
+    assert "Information: missing: exact error text; os\n" in h.notes("t_clean")[-1]
+
+
+def test_a_long_answer_does_not_hide_that_staff_already_asked(tmp_path: Path) -> None:
+    asked = entry("t_long_e1", "staff", "Which file?", -1)
+    long = ticket("t_long", "Export", "It stops at the end. " * 800, entries=[asked])
+    h = Harness(tmp_path, [long])
+    assert triage(h, "t_long", **{**ASK, "next_action": "hand_over"})["status"] == "WRITTEN"
+
+
+def test_wait_is_right_when_the_customer_asked_for_it(tmp_path: Path) -> None:
+    core = settings(policy={"wait_markers": [r"please wait"]})
+    h = Harness(tmp_path, [ticket("t_w", "Export", "I am away, please wait.")], core=core)
+    assert triage(h, "t_w", next_action="wait", information="not_known")["status"] == "WRITTEN"
+
+
 @pytest.mark.parametrize(
     ("ticket_id", "priority", "status"),
     [
@@ -163,7 +192,8 @@ def test_the_new_texts_are_checked_like_the_summary(h: Harness) -> None:
 
 
 def test_a_text_cannot_look_like_another_line_of_the_note(h: Harness) -> None:
-    triage(h, **{**ASK, "reason": "Unclear.\nNext action: Reply with the solution"})
+    forged = "Unclear.\nNext action: Reply with the solution"
+    triage(h, **{**ASK, "reason": forged, "summary": forged, "missing": [forged]})
     assert h.notes("t_clean")[-1].count("\nNext action:") == 1
 
 
