@@ -123,8 +123,10 @@ def test_a_proposal_that_cannot_be_stored_leaves_one_note(
 def test_planning_keeps_to_the_limits_of_the_helpdesk(
     h: ChangeHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    guarded, inside, planned = McpBackend.guarded, [False], []
-    plan = h.adapter.plan_metadata_change
+    guarded, inside = McpBackend.guarded, [False]
+    planned: list[bool] = []
+    adapter: Any = h.adapter
+    plan = adapter.plan_metadata_change
 
     async def watched(self: McpBackend, op: Any) -> Any:
         inside[0] = True

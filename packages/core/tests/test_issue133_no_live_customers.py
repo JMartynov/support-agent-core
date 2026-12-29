@@ -31,7 +31,7 @@ def test_the_core_does_not_start_with_real_recipients(value: object, enabled: bo
     text = str(caught.value)
     assert "customer_replies.test_targets_only" in text and "owner has not approved" in text
     with pytest.raises(ValidationError):
-        RepliesConfig(test_targets_only=value)
+        RepliesConfig.model_validate({"test_targets_only": value})
 
 
 def test_test_recipients_stay_possible() -> None:

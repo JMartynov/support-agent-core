@@ -8,6 +8,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import replace
@@ -999,7 +1000,7 @@ def test_claude_is_opened_without_keys_and_a_paid_way(
 ) -> None:
     started: list[Any] = []
     monkeypatch.setattr(computer, "find_program", lambda name, *_: f"/bin/{name}")
-    monkeypatch.setattr(computer.subprocess, "Popen", lambda *a, **k: started.append((a, k)))
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append((a, k)))
     for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "HELPDESK_ACCESS_TOKEN"):
         monkeypatch.setenv(name, "FAKE_value")
     assert computer.open_claude(tmp_path)
@@ -1079,9 +1080,9 @@ def test_the_text_is_handed_over_without_an_invisible_mark(monkeypatch: pytest.M
         return SimpleNamespace(returncode=0)
 
     monkeypatch.setattr(computer, "find_program", lambda name, *_: name)
-    monkeypatch.setattr(computer.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     for system in ("win32", "darwin", "linux"):
-        monkeypatch.setattr(computer.sys, "platform", system)
+        monkeypatch.setattr(sys, "platform", system)
         assert computer.copy("/ticket-triage ä")
     assert set(given) == {"/ticket-triage ä".encode()}
 

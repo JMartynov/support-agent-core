@@ -16,6 +16,7 @@ from saf_core.memory.manager import MemoryManager
 from saf_mcp_server import tools_handover
 from saf_mcp_server.other_tickets import LABEL
 from saf_mcp_server.server import build_server
+from saf_mcp_server.tools_write import write_note
 from saf_testkit.steps import DRAFT, FREE_NOTE, HANDOVER, OTHER_TICKETS, SECOND_LEVEL
 from test_h16_ticket_search import SearchHarness
 
@@ -175,7 +176,7 @@ def test_a_person_erased_during_the_call_is_not_written_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     h = _harness(tmp_path, _first())
-    write = tools_handover.write_note
+    write = write_note
 
     async def erased_first(*args: Any) -> Any:
         MemoryManager(h.backend.db).delete_subject(AUTH.tenant_id, "contact_a", confirm=True)

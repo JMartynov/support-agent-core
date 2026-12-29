@@ -62,7 +62,7 @@ def test_the_server_start_reads_the_new_place(
 ) -> None:
     adapter = Harness(tmp_path, [CLEAN]).adapter
     monkeypatch.setattr(server, "load_configured_adapter", lambda _c: adapter)
-    mcp = {"tenant_id": "t", "company_rules": [SPAM]}
+    mcp: dict[str, Any] = {"tenant_id": "t", "company_rules": [SPAM]}
     mcp |= {} if chat is None else {"support_chat": chat}
     config = SafConfig.model_validate({"adapter": {"plugin": "x"}, "mcp": mcp, "core": {}})
     config = config.model_copy(update={"base_dir": tmp_path})

@@ -190,7 +190,7 @@ def test_the_signature_covers_the_change_and_the_person(b: Bench) -> None:
 def test_only_test_systems_unless_switched_off(tmp_path: Path) -> None:
     b = Bench(tmp_path)
     approval = b.approved()
-    b.adapter.changes_are_test = False  # type: ignore[misc]
+    b.adapter.changes_are_test = False
     assert refused(lambda: b.apply(approval)) == ("not_a_test_target",)
     review = run(b.applier.review(b.propose()))
     assert "LIVE HELPDESK" in "\n".join(review_lines(review))
@@ -209,7 +209,7 @@ def test_a_change_that_is_not_seen_needs_a_person(b: Bench) -> None:
         raise WriteTimeoutUnknownOutcome(request.correlation_id)
 
     approval = b.approved()
-    b.adapter.apply_metadata_change = lost  # type: ignore[method-assign]
+    b.adapter.apply_metadata_change = lost  # type: ignore[method-assign, assignment]
     change = b.apply(approval)
     assert change.state == S.UNKNOWN
     with pytest.raises(ReplyRefused, match="another_change_unsettled"):
@@ -225,10 +225,10 @@ def test_a_refusal_of_the_helpdesk_changes_nothing(b: Bench) -> None:
     approval = b.approved()
 
     async def describe(*_: Any) -> ChangeDisplay:
-        b.adapter.apply_fields = frozenset({"priority_ref"})  # type: ignore[misc]
+        b.adapter.apply_fields = frozenset({"priority_ref"})
         return ChangeDisplay(is_test_target=True, system_id="fake_1")
 
-    b.adapter.describe_metadata_change = describe  # type: ignore[method-assign]
+    b.adapter.describe_metadata_change = describe  # type: ignore[method-assign, assignment]
     assert refused(lambda: b.apply(approval)) == ("field_not_enabled:status_ref",)
     assert b.value() == "open" and b.records.drafts()[0].state == S.PREPARED
 
@@ -399,9 +399,9 @@ def test_a_status_without_a_name_is_refused(b: Bench) -> None:
 
 def test_the_approval_is_for_one_installation(b: Bench) -> None:
     approval = b.approved()
-    b.adapter.system_id = "fake_2"  # type: ignore[misc]
+    b.adapter.system_id = "fake_2"
     assert refused(lambda: b.apply(approval)) == ("target_changed",)
-    b.adapter.system_id = ""  # type: ignore[misc]
+    b.adapter.system_id = ""
     change = b.propose()
     assert refused(lambda: run(b.applier.review(change))) == ("system_unknown",)
     assert b.value() == "open"
@@ -448,7 +448,7 @@ def test_a_refused_plan_is_no_proof_of_a_change(b: Bench) -> None:
     async def plan(ticket_id: str, _patch: Any) -> MetadataPlan:
         return MetadataPlan(ticket_id=ticket_id, version_token="v", refused=("locked",))  # noqa: S106
 
-    b.adapter.plan_metadata_change = plan  # type: ignore[method-assign]
+    b.adapter.plan_metadata_change = plan  # type: ignore[method-assign, assignment]
     assert run(b.applier.is_done(draft)) is False
 
 

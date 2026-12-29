@@ -97,7 +97,7 @@ def test_a_part_that_fails_is_named_and_the_others_arrive(
     async def broken(*_: Any) -> Any:
         raise RuntimeError("FAKE_secret detail")
 
-    monkeypatch.setitem(tools_ticket.PARTS, "times", broken)  # type: ignore[arg-type]
+    monkeypatch.setitem(tools_ticket.PARTS, "times", broken)
     result = h.ok("read_ticket", {"ticket_id": "t101"})
     assert result["messages"] and result["times"] is None
     assert result["not_available"]["times"].startswith("INTERNAL_ERROR")
@@ -178,7 +178,8 @@ def test_a_refresh_notices_a_part_that_is_not_read(
     async def with_a_gap(ticket_id: str) -> CanonicalTicketBundle:
         marks = {"is_source_incomplete": True, "unread_note": "TEST"}
         found = (await load(ticket_id)).model_copy(update=marks)
-        return found.model_copy(update={"untrimmed": None})
+        changed: CanonicalTicketBundle = found.model_copy(update={"untrimmed": None})
+        return changed
 
     monkeypatch.setattr(h.adapter, "get_ticket_bundle", with_a_gap)
     asked = {"ticket_id": "t101", "parts": ["stage"], "since": stage["since_token"]}

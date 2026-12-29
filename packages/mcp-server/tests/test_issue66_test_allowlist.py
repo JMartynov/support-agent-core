@@ -195,7 +195,7 @@ def test_the_start_warns_with_the_number_of_tickets(
         build_server(backend)
         return backend.test_ticket_allowlist
 
-    assert start(test_ticket_allowlist=["101", "102"]) == {"101", "102"}
+    assert start(test_ticket_allowlist=["101", "102"]) == frozenset({"101", "102"})
     (warning,) = [r for r in caplog.records if "test_ticket_allowlist" in r.getMessage()]
     assert warning.levelno == logging.WARNING and "2 tickets" in warning.getMessage()
     assert "101" not in warning.getMessage()

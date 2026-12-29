@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
 from h07_testkit import ReplyBench, run
 from saf_adapter_sdk import NotFoundError, TransientNetworkError
-from saf_core import gone
 from saf_core.replies.models import ReplyState
 
 
@@ -16,7 +16,7 @@ def bench(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ReplyBench:
     async def no_pause(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr(gone.asyncio, "sleep", no_pause)
+    monkeypatch.setattr(asyncio, "sleep", no_pause)
     return ReplyBench(tmp_path / "a")
 
 

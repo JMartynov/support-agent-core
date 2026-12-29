@@ -99,6 +99,7 @@ def test_a_draft_for_an_unknown_topic_waits_in_the_note_for_a_person(tmp_path: P
     out, note = _queue(h, summary="Noise.", draft_reply="What did you do before it?")
     assert f"{DRAFT_HEADER}\nWhat did you do before it?" in note and DRAFT_IN_CHAT not in note
     assert "a person must check it and send it" in out["next_step"]
+    assert h.backend.replies is not None
     assert h.adapter.reply_posts == 0 and h.backend.replies.status("t_clean") == []
 
 
@@ -122,6 +123,7 @@ def test_a_draft_that_needs_an_answer_of_a_person_stays_in_the_chat(
     async def lost(text: str) -> list[str]:
         return [c for c in text if c == "\u00eb"]
 
+    assert h.backend.replies is not None
     monkeypatch.setattr(h.backend.replies.gate, "lost_characters", lost)
     out, note = _queue(h, draft_reply=draft)
     assert DRAFT_IN_CHAT in note and draft not in note and DRAFT_HEADER not in note

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from mcp_testkit import KNOWLEDGE, text_of, ticket
@@ -10,7 +11,7 @@ from saf_adapter_sdk import CanonicalTicketBundle
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from test_h07_reply_tools import ReplyHarness
 
-TOOLS = {
+TOOLS: dict[str, dict[str, Any]] = {
     "read_ticket:messages": {},
     "read_ticket:replies": {},
     "write_note:handover": {"content": {"summary": "x"}},
