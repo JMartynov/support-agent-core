@@ -1,4 +1,4 @@
-"""What a file is: decided by its first bytes; the name can only refuse it (H-13)."""
+"""What a file is: decided by its first bytes; the name can only refuse it."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ REASONS = {
     "ticket_folder_full": "the files of this ticket on this computer reached the limit",
     "download_timeout": "the download took too long",
     "no_such_member": "the archive has no such file",
-    # Only for a picture that a person wants to release (issue #261).
+    # Only for a picture that a person wants to release.
     "not_a_picture": "the content is no PNG, JPEG, GIF or WEBP picture",
     "broken_picture": "the picture is damaged or unusual",
     "moving_picture": "a picture that moves is not supported; ask for a still one",

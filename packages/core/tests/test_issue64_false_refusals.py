@@ -1,4 +1,4 @@
-"""Issue #64 and its review: a question about the sign-in *method* and a team's signature are no
+"""A question about the sign-in *method* and a team's signature are no
 violations. Everything doubtful is refused: a false refusal costs a new wording, a false pass may
 ask a customer for a password or name another customer."""
 

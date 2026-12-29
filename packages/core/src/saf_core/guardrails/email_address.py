@@ -1,4 +1,4 @@
-"""Masks e-mail addresses with letters of any script (issue #209). What an address looks like is
+"""Masks e-mail addresses with letters of any script. What an address looks like is
 defined once, in ``saf_adapter_sdk.email_address``.
 """
 

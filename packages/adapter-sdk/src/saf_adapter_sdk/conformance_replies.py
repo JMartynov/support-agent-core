@@ -1,4 +1,4 @@
-"""Conformance checks of the optional customer-reply port (H-07): CONF-16 ... CONF-18.
+"""Conformance checks of the optional customer-reply port: CONF-16 ... CONF-18.
 
 An adapter without ``supports_customer_replies`` passes them by not offering the methods, or by
 refusing them with ``CapabilityNotSupportedError``. An adapter with it names an emulator ticket that

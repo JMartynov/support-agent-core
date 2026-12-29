@@ -1,4 +1,4 @@
-"""Finding, listing and counting tickets (H-16). Read-only.
+"""Finding, listing and counting tickets. Read-only.
 
 The access scopes come from the configuration, go into every query, and are checked again for every
 ticket. Nothing in an answer says that a ticket outside them exists. Search results are no evidence
@@ -292,7 +292,7 @@ def _texts(item: TicketListItem) -> tuple[str, str]:
     try:
         subject = SUBJECT.mask(read_cut(item.subject, None, SUBJECT))
         return subject, read_excerpt(item.excerpt, len(item.excerpt) >= MAX_EXCERPT)
-    except Exception as exc:  # noqa: BLE001 - one bad ticket must not hide the others (#58)
+    except Exception as exc:  # noqa: BLE001 - one bad ticket must not hide the others
         log.error("ticket text could not be processed: %s", type(exc).__name__)
         return UNREADABLE, ""
 
@@ -361,7 +361,7 @@ def _typed_id(text: str) -> str | None:
 
 async def _by_id(session: _Session, text: str | None) -> TicketListItem | None:
     """The ticket whose id or number was typed, read directly because the index can lag. People
-    type the number, so it goes before an equal id of another ticket (issue #117). A ticket
+    type the number, so it goes before an equal id of another ticket. A ticket
     outside the scopes gives the same answer as one that does not exist."""
     wanted = _typed_id(text or "")
     if wanted is None:

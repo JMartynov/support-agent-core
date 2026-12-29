@@ -164,6 +164,6 @@ def test_the_expected_tools_are_those_the_server_really_offers(
     assert _offered(plain) == BASE_TOOLS
     assert _offered(chat) == BASE_TOOLS  # the chat adds parts and a kind, no tool
     del data["mcp"]["support_chat"]
-    data["mcp"]["attachments"] = {"enabled": True}  # without the chat (issue #110)
+    data["mcp"]["attachments"] = {"enabled": True}  # without the chat
     chat.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert _offered(chat) == BASE_TOOLS | {steps.FILE}

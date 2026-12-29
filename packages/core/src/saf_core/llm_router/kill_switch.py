@@ -1,4 +1,4 @@
-"""Org AI Kill-Switch with hot reload (T-14 FR-14-05, EC-14-04).
+"""Org AI Kill-Switch with hot reload.
 
 ``OrgKillSwitch(path)`` answers ``is_ai_enabled(tenant_id)`` from ``kill_switch.yaml``
 (``default.ai_enabled`` and the per-tenant override ``tenants.<id>.ai_enabled``). The file is
@@ -100,11 +100,11 @@ class OrgKillSwitch:
         return self.current().ai_enabled(tenant_id)
 
     def are_customer_replies_enabled(self, tenant_id: str) -> bool:
-        """H-07: ``tenants.<id>.customer_replies_enabled``, and only while AI is on as well."""
+        """``tenants.<id>.customer_replies_enabled``, and only while AI is on as well."""
         return self.is_ai_enabled(tenant_id) and self.current().customer_replies_enabled(tenant_id)
 
     def are_ticket_changes_enabled(self, tenant_id: str) -> bool:
-        """Issue #102: ``tenants.<id>.ticket_changes_enabled``, and only while AI is on as well."""
+        """``tenants.<id>.ticket_changes_enabled``, and only while AI is on as well."""
         return self.is_ai_enabled(tenant_id) and self.current().ticket_changes_enabled(tenant_id)
 
 

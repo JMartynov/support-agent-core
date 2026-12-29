@@ -1,8 +1,7 @@
-"""T-12 integration into the Mode A runner: EXECUTE_WITH_LEDGER → RECONCILE → AUDIT_LOG.
+"""Integration into the Mode A runner: EXECUTE_WITH_LEDGER → RECONCILE → AUDIT_LOG.
 
-Covers AC-12-01 with the adapter-sdk FakeAdapter (the HubSpot emulator run is recorded in the PR)
-and the reviewer finding on FR-12-01/FR-12-02: replaying an event after an AMBIGUOUS write must
-not POST again.
+Uses the adapter-sdk FakeAdapter. Also covers a reviewer finding: replaying an event after an
+AMBIGUOUS write must not POST again.
 """
 
 from __future__ import annotations

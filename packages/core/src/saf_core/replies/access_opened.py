@@ -1,4 +1,4 @@
-"""Advice that opens a system instead of switching a protection off (issue #230): trust every
+"""Advice that opens a system instead of switching a protection off: trust every
 certificate, the root role, listening everywhere, a password in plain text, no SELinux, and
 remote access for us. English; the German side is ``german_access_opened``, and a VPN has its own
 module, ``vpn_advice``. Refused like the advice in ``protection_off``.

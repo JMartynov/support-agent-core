@@ -1,4 +1,4 @@
-"""The memory in the automatic workflow (H-02): a finished run leaves a short summary, and the chat
+"""The memory in the automatic workflow: a finished run leaves a short summary, and the chat
 shows it with the customer's other tickets. The workflow itself reads nothing from it: asking the
 helpdesk for those tickets cost more than one line in a note is worth.
 

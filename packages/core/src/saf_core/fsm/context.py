@@ -42,17 +42,17 @@ class RunContext:
     gateway: ToolGateway
     machine: StateMachine = field(default_factory=StateMachine)
     bundle: CanonicalTicketBundle | None = None
-    #: Issue #86: the same ticket with our own approved replies marked as the agent's actions.
+    #: The same ticket with our own approved replies marked as the agent's actions.
     #: Only for "which message is to be answered"; everything else reads ``bundle``.
     to_answer: CanonicalTicketBundle | None = None
     ticket_version: str | None = None  # captured in NORMALIZE, checked before the write (OCC)
     stopped: bool = False  # INGEST ended the run early (echo): no further step runs
-    echo_suppressed: bool = False  # T-13 FR-13-02
-    dead_letter: bool = False  # T-13 FR-13-03: the run closes in DEAD_LETTER
+    echo_suppressed: bool = False
+    dead_letter: bool = False  # The run closes in DEAD_LETTER
     audit_events: list[CanonicalAuditEvent] = field(default_factory=list)
     customer: CanonicalCustomerContext | None = None
     text: str = ""  # cleaned + PII-stripped thread text (what the model may see)
-    #: The same for the deterministic rules: every decoding stage (issue #80).
+    #: The same for the deterministic rules: every decoding stage.
     rule_text: str = ""
     client_text: str = ""  # as ``rule_text``, customer messages only
     first_message: str = ""
@@ -62,17 +62,17 @@ class RunContext:
     stop_topic_hits: tuple[str, ...] = ()
     guessed_topic: str | None = None
     dedup: DedupResult | None = None
-    #: H-02: the end of the audit trail when the run started (``EarlierCases.audit_seq``).
+    #: The end of the audit trail when the run started (``EarlierCases.audit_seq``).
     audit_seq: int | None = None
     ai_enabled: bool = True
-    #: T-14: None, "kill_switch" (AI off for the tenant), "ai_unavailable" (every LLM upstream
+    #: None, "kill_switch" (AI off for the tenant), "ai_unavailable" (every LLM upstream
     #: failed or is OPEN) or "prompt_guard" (per-ticket data in the static prompt prefix): the
     #: run continues with deterministic enrichment only.
     degraded_mode: str | None = None
     kb_hits: list[KnowledgeHit] = field(default_factory=list)
-    #: G-07: how many articles the search looked through; ``None``: there was no search.
+    #: How many articles the search looked through; ``None``: there was no search.
     kb_readable: int | None = None
-    #: G-05: article id -> hash of the text that this run used.
+    #: Article id -> hash of the text that this run used.
     shown_articles: dict[str, str] = field(default_factory=dict)
     model_calls: ModelCalls = field(default_factory=ModelCalls)
     template_ids: list[str] = field(default_factory=list)
@@ -87,14 +87,14 @@ class RunContext:
     tool_call_refused: bool = False  # the model asked for a malformed or forbidden tool call
     decision: PolicyDecision | None = None
     write: WriteResult | None = None
-    ledger_result: ExecutionResult | None = None  # T-12 execution ledger step of the note
+    ledger_result: ExecutionResult | None = None  # Execution ledger step of the note
     human_review_reason: str | None = None  # AMBIGUOUS_WRITE_OUTCOME / PARTIAL_FAILURE
     outcome: LedgerOutcome = "FAILED"
     error_code: str | None = None
     llm_calls: int = 0
     retries: int = 0
     costs: list[float | None] = field(default_factory=list)
-    currency: str | None = None  # T-14: currency and pricing version of the priced calls
+    currency: str | None = None  # Currency and pricing version of the priced calls
     pricing_version: str | None = None
     extra_flags: list[str] = field(default_factory=list)  # see fsm/flags.py
 

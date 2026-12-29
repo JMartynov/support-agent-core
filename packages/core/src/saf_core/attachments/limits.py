@@ -1,4 +1,4 @@
-"""Limits for customer attachments (H-13). Every value is [proposed]."""
+"""Limits for customer attachments. Every value is [proposed]."""
 
 from __future__ import annotations
 

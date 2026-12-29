@@ -1,4 +1,4 @@
-"""Neutral helpers for the H-07 customer-reply tests: a fake helpdesk with threads, a movable
+"""Neutral helpers for the customer-reply tests: a fake helpdesk with threads, a movable
 clock, one engineer's desk and the approver's sender."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Issue #113: a later hand-over with new facts is stored and names the earlier one."""
+"""A later hand-over with new facts is stored and names the earlier one."""
 
 from __future__ import annotations
 

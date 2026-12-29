@@ -1,4 +1,4 @@
-"""Connector issue #51: the engineer sees first that a part of the ticket was never read."""
+"""The engineer sees first that a part of the ticket was never read."""
 
 from __future__ import annotations
 

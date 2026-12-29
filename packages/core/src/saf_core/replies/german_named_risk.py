@@ -1,4 +1,4 @@
-"""A German sentence that warns of the dangerous step it names (issue #230): the German side of
+"""A German sentence that warns of the dangerous step it names: the German side of
 ``named_risk``, with the same condition. "Es ist gefährlich, allen Zertifikaten zu vertrauen" and
 "Wenn Sie die Tabelle löschen, sind die Daten verloren" pass only if nothing follows.
 """

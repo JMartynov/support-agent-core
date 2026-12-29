@@ -1,4 +1,4 @@
-"""Which names of form fields say that the value is a secret (issue #141)."""
+"""Which names of form fields say that the value is a secret."""
 
 from __future__ import annotations
 

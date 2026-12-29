@@ -1,4 +1,4 @@
-"""H07-TC-40 … 45: ``saf-cli reply``, the approver's command."""
+"""``saf-cli reply``, the approver's command."""
 
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ def test_h07_tc_40_person_reads_approves_and_sends(install: Install) -> None:
 def test_h18_the_approver_sees_number_subject_and_recipient(
     install: Install, number: str | None
 ) -> None:
-    """The number is what people see in the helpdesk; the id may be another one (core #117)."""
+    """The number is what people see in the helpdesk; the id may be another one."""
     install.adapter._ticket("t1").raw["number"] = number
     install.register()
     terminal = Terminal("")
@@ -358,7 +358,7 @@ def test_edit_with_an_unusable_file(install: Install, tmp_path: Path, content: A
     assert install.reply(Terminal(), *args) == 2
 
 
-# --------------------------------------------------- last look and renewed key (issue #102)
+# --------------------------------------------------- last look and renewed key
 def test_a_renewed_key_is_in_the_audit_trail(install: Install) -> None:
     salt = bytes(range(16))
     old = {

@@ -1,4 +1,4 @@
-"""A ticket that the connector could not read completely goes to a person (adapter-osticket #28)."""
+"""A ticket that the connector could not read completely goes to a person."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def test_a_ticket_with_missing_text_goes_to_a_person(
 def test_a_mark_only_in_the_short_ticket_counts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A connector that sets it after trimming must not pass as complete (review of #169)."""
+    """A connector that sets it after trimming must not pass as complete."""
     harness = Harness(tmp_path, [ticket("t1", "Export", LONG)], rule_based())
     load = harness.adapter.get_ticket_bundle
 

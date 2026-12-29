@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR: tests added in review round 7 (follow the T-15 TC ids)."""
+"""Memory/GDPR: tests added after a review."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Issue #57 (comment): the hand-over note shows what the investigation found; issue #62."""
+"""The hand-over note shows what the investigation found."""
 
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ def test_another_stop_keeps_the_draft_in_the_chat(tmp_path: Path) -> None:
     assert "Your draft is not in the note" in out["next_step"]
 
 
-# ------------------------------------------------------------------ issue #62
+# ------------------------------------------------------------------
 
 
 def _proposal_description(h: Harness) -> str:

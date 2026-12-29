@@ -1,4 +1,4 @@
-"""Parameterised repositories; the agent never runs raw SQL (T-04 section 7)."""
+"""Parameterised repositories; the agent never runs raw SQL."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 from .errors import IdempotencyPayloadMismatchError, PersonalDataInAuditError
 
 GENESIS_HASH = "0" * 64
-#: Letters of any script count (issue #199): every character outside ASCII is taken for one. This
+#: Letters of any script count: every character outside ASCII is taken for one. This
 #: package has no dependencies, so it cannot use the definition of the adapter SDK.
 _EMAIL_RE = re.compile(
     r"(?<=[A-Za-z0-9._%+\-\x80-\U0010ffff])[@\uff20\ufe6b]"
@@ -45,7 +45,7 @@ def insert_ledger_step(
     """Record a step. Returns ``False`` when the identical step already exists (idempotent).
 
     Raises ``IdempotencyPayloadMismatchError`` when the key exists with another payload hash
-    (EC-04-01, payload substitution).
+    (payload substitution).
     """
     row = conn.execute(
         "SELECT payload_hash FROM execution_ledger "
@@ -108,7 +108,7 @@ class LeaseClaim:
 
 
 def claim_lease(conn: sqlite3.Connection, claim: LeaseClaim) -> tuple[dict[str, Any], bool]:
-    """Atomically take the lease of a ledger step (T-12).
+    """Atomically take the lease of a ledger step.
 
     A missing step is inserted as PENDING and a FAILED step (nothing was written, a retry is
     safe) is moved back to PENDING with the new payload hash; both return ``(row, True)``. Any
@@ -143,7 +143,7 @@ def _claim(conn: sqlite3.Connection, claim: LeaseClaim) -> tuple[dict[str, Any],
         )
     elif row["status"] == "FAILED":
         conn.execute(
-            # The stored correlation_id is kept (FR-12-04): a retry is looked up and posted
+            # The stored correlation_id is kept: a retry is looked up and posted
             # under the same id, so a write of the earlier attempt that did land is found.
             "UPDATE execution_ledger SET status = 'PENDING', payload_hash = ?, "
             "lease_owner = ?, lease_expires_at = ?, reconcile_deadline_at = NULL, updated_at = ? "
@@ -378,7 +378,7 @@ class _ChainWalk:
 
 def first_chain_break(conn: sqlite3.Connection, tenant_id: str) -> int | None:
     """``seq`` of the first entry whose link or hash does not verify; ``None`` for an intact
-    chain (T-12 FR-12-08: report where the chain breaks, not only that it does)."""
+    chain (report where the chain breaks, not only that it does)."""
     return _walk_chain(conn, tenant_id).broken_seq
 
 

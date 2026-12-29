@@ -1,4 +1,4 @@
-"""``saf-cli picture ...``: a person releases exactly one picture of a ticket for Claude (#261).
+"""``saf-cli picture ...``: a person releases exactly one picture of a ticket for Claude.
 
 ``release`` needs a person: an interactive terminal, a look at the picture and the passphrase of an
 approver (registered here or with ``saf-cli reply register``). There is no option to pass the

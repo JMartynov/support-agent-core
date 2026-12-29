@@ -1,26 +1,25 @@
 # Adapter interface reference (adapter API 2.3)
 
-_Status: implemented in T-04 (`saf-adapter-sdk` 0.1.0, adapter API 1.0.0), 2026-12-21, under ADR-012
+_Status: implemented (`saf-adapter-sdk` 0.1.0, adapter API 1.0.0), 2026-12-21, under ADR-012
 ([adapter-plugins.md](adapter-plugins.md)). All [proposed] fields below were implemented as written and are
-now part of adapter API 1.0; changes need a new minor (additive) or major (breaking) API version.
-Additions made during T-04 are listed in tickets/T-04.md § Implementation notes._
+now part of adapter API 1.0; changes need a new minor (additive) or major (breaking) API version._
 
-_API 1.1 (H-07) added customer replies (§ 4.11). API 1.2 (2026-12-23, `saf-adapter-sdk` 0.3.0) adds what the complete
+_API 1.1 added customer replies (§ 4.11). API 1.2 (2026-12-23, `saf-adapter-sdk` 0.3.0) adds what the complete
 helpdesk workflows need and 1.1 lacked (§ 4.12 to 4.14). Every new field has a default and both new ports are optional,
 so an adapter written for 1.1 loads unchanged. CONF-22, CONF-23 and CONF-24 also apply to such an adapter: a cursor that
 never ends, no undeclared loss of characters (an adapter that loses emoji without declaring it now fails), and no field
 that is ignored while success is reported._
 
-_API 1.3 (H-16, `saf-adapter-sdk` 0.4.0) adds the optional ticket search (§ 4.15). Adapters written for 1.2 load
+_API 1.3 (`saf-adapter-sdk` 0.4.0) adds the optional ticket search (§ 4.15). Adapters written for 1.2 load
 unchanged; CONF-26 applies only when an adapter offers the search._
 
-_API 1.4 (#112, `saf-adapter-sdk` 0.5.0) adds `sending_key_variables` (§ 4.16). An older adapter still loads, but the MCP
+_API 1.4 (`saf-adapter-sdk` 0.5.0) adds `sending_key_variables` (§ 4.16). An older adapter still loads, but the MCP
 server does not start with one that can send replies or change fields until it has the method (CONF-27)._
 
 _API 1.5 (`saf-adapter-sdk` 0.6.0) adds `is_source_incomplete` to the ticket bundle (§ 4.2). It is optional: an older
 adapter loads unchanged. An adapter that leaves out messages must set it (CONF-05)._
 
-_API 2.0 (S-02, `saf-adapter-sdk` 0.7.0) gives names that came from one helpdesk or one sales process a neutral word. The
+_API 2.0 (`saf-adapter-sdk` 0.7.0) gives names that came from one helpdesk or one sales process a neutral word. The
 registry refuses an adapter written for 1.x. The models refuse the old names, because an unknown field is otherwise
 ignored and its value would be lost:_
 
@@ -46,7 +45,7 @@ The results of the MCP tools changed in the same way. Anyone who evaluates them 
 | `open_deal_count` | `open_sales_count` |
 | `source`: `customer_graph` | `customer_context` |
 
-_API 2.2 (#86) adds `message_ref` to a timeline entry (§ 4.3), so that the core recognises a reply that it sent. It is
+_API 2.2 adds `message_ref` to a timeline entry (§ 4.3), so that the core recognises a reply that it sent. It is
 optional: an older adapter loads unchanged and behaves as before (CONF-28)._
 
 _API 2.3 adds `unread_note` to the ticket bundle (§ 4.2): one or two short sentences that say what the adapter could not
@@ -58,9 +57,9 @@ these types and nothing else; an adapter plugin implements them. Everything here
 
 **Source markers.** Each field is marked:
 
-- **[spec]** — named in the original specification (v1.2: T-04 FR-04-01…08, T-05, T-08, T-09) or the v2.1 baseline.
+- **[spec]** — named in the original specification (v1.2) or the v2.1 baseline.
 - **[proposed]** — the spec names the type but not this field; added here so the interface is complete.
-  T-04 must confirm or change every [proposed] item before the SDK reaches 1.0. Changes go through this document.
+  The [proposed] items of API 1.0 were implemented as written. Changes go through this document.
 
 ## 1. Rules every adapter follows
 
@@ -72,12 +71,12 @@ these types and nothing else; an adapter plugin implements them. Everything here
 3. **Output cap.** A ticket bundle is trimmed to `max_output_tokens = 2000`; dropped text is replaced by
    `[TRUNCATED: <N> bytes omitted]` and dropped older entries are counted in `older_entries_omitted`. **[spec]**
    `trim_bundle` also cuts a subject over 500 characters in a bundle over the cap and keeps the whole bundle in
-   `untrimmed` for the core's deterministic rules (issue #58). An adapter that trims in another way, or omits older
+   `untrimmed` for the core's deterministic rules. An adapter that trims in another way, or omits older
    entries, must set `untrimmed` itself. Without it a person decides every such ticket (`text_rule_limit`), because a cut
    text can hide a stop topic. CONF-05 checks this for `large_ticket_id`.
    Text that the adapter never got from the helpdesk is in neither: it sets `is_source_incomplete`, and a person decides
    (`ticket_incomplete`).
-   The core masks the whole text and shows as much of its beginning as the cut text had (issue #147). Without `untrimmed`
+   The core masks the whole text and shows as much of its beginning as the cut text had. Without `untrimmed`
    it leaves out the last 500 characters before the marker, because they can end in half a card number. A text cut
    without the marker is not recognised as cut.
 4. **No destructive operations.** V1 has no `delete_ticket`, no `update_permissions`, no status/assignee change
@@ -87,7 +86,7 @@ these types and nothing else; an adapter plugin implements them. Everything here
    changed (CONF-24).
 5. **No blind retry of writes.** A write whose outcome is unknown raises `WriteTimeoutUnknownOutcome`; the core
    reconciles via `find_note_by_correlation_id`. **[spec]**
-   Errors in `add_internal_note` are classified by phase (ADR-005, T-06 review round 5): once the POST was sent,
+   Errors in `add_internal_note` are classified by phase (ADR-005): once the POST was sent,
    any later error (read-back 429/401/404, version read) is raised as `SilentWriteFailureError` (cause attached) or
    `WriteTimeoutUnknownOutcome`, and the core reconciles. `StaleContextError`, `ValidationAdapterError`,
    `AuthError`, `NotFoundError`, `CapabilityNotSupportedError` and `RateLimitError` from `add_internal_note` mean
@@ -126,7 +125,7 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | `reconcile_window_sec` | `int` (> 0) | How long after a timed-out write the core keeps looking for it |
 | `bot_actor_ref` | `str \| None` | Helpdesk user/staff ID the bot writes as (for echo suppression) |
 | `rate_limit_profile` | `RateLimitProfile` | See below |
-| `supports_customer_replies` | `bool`, default `False` | The adapter implements `CustomerReplyAdapter` (§ 4.11, API 1.1, H-07) |
+| `supports_customer_replies` | `bool`, default `False` | The adapter implements `CustomerReplyAdapter` (§ 4.11, API 1.1) |
 | `metadata_apply_fields` | `frozenset[MetadataField]`, default empty | The fields `MetadataChangeAdapter` can change now (§ 4.13, API 1.2). Empty: none |
 | `unstorable_characters` | `tuple[tuple[int, int], ...]`, default empty | Code point ranges, both ends included, that the helpdesk cannot keep (§ 4.12, API 1.2) |
 | `supports_ticket_finder` | `bool`, default `False` | The adapter implements `TicketFinder` (§ 4.14, API 1.2) |
@@ -146,12 +145,12 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | `get_ticket_version(ticket_id)` | `str` (version token) | read | Cheap; used for OCC before every write |
 | `list_audit_events(ticket_id, since: datetime \| str \| None)` | `list[CanonicalAuditEvent]` | read | Status/owner/group/priority changes |
 | `find_note_by_correlation_id(ticket_id, correlation_id)` | `NoteRef \| None` | read | Idempotency and reconciliation |
-| `list_note_correlation_ids(ticket_id)` | `list[str]` | read, optional | `NoteMarkerSource`: markers of all notes, not only those in the capped bundle. Used for the limit on saved chat notes (H-10) |
+| `list_note_correlation_ids(ticket_id)` | `list[str]` | read, optional | `NoteMarkerSource`: markers of all notes, not only those in the capped bundle. Used for the limit on saved chat notes |
 | `only_recalculated(ticket_id, since, until)` | `bool` | read, optional | `RecalculationSource`: true only if the helpdesk itself recalculated values between two versions, so a prepared reply stays valid. Every doubt is `false` |
 | `list_knowledge(since: datetime \| None)` | `list[CanonicalKnowledgeItem]` | read | Published items only; never drafts |
 | `list_templates()` | `list[CanonicalTemplate]` | read | Enabled templates only |
 | `list_directory_and_acl()` | `CanonicalDirectory` | read | Departments/teams, staff, access matrix |
-| `download_attachment_stream(attachment_id)` | `AsyncIterator[bytes] \| None` | read, optional | A coroutine (`async def` with `return`, not an async generator) that returns a stream. `NotFoundError` for a missing file, `None` when the adapter cannot download. The adapter keeps the credential and the hosts under control; the caller limits size and time (H-13) |
+| `download_attachment_stream(attachment_id)` | `AsyncIterator[bytes] \| None` | read, optional | A coroutine (`async def` with `return`, not an async generator) that returns a stream. `NotFoundError` for a missing file, `None` when the adapter cannot download. The adapter keeps the credential and the hosts under control; the caller limits size and time |
 | `get_customer_context(ticket: CanonicalTicketBundle)` | `CanonicalCustomerContext \| None` | read, optional | Only if `supports_customer_context` |
 | `add_internal_note(ticket_id, body, correlation_id, expected_version=None)` | `WriteResult` | write | Never retried blindly |
 | `update_metadata(ticket_id, patch, correlation_id, expected_version=None, mode="dry_run")` | `WriteResult` | write | `mode: Literal["dry_run", "apply"]` |
@@ -237,7 +236,7 @@ is not reported; it shows as `NotFoundError` when it is read.
 | `entries` | `list[CanonicalTimelineEntry]` | [spec] | Newest `entries_limit` entries, chronological |
 | `older_entries_omitted` | `int` | [spec] | Count of older entries not returned |
 | `attachments` | `list[CanonicalAttachmentMeta]` | [spec] | Metadata only, never bytes |
-| `custom_fields` | `dict[str, str]` | [proposed] | Allowlisted extra fields, configured per deployment. The core's rules read the values: a stop topic, a hidden instruction or a secret in one sends the ticket to a person (issue #171). Tools show only those named in `customer_field_labels`. They count towards the text limit of the rules |
+| `custom_fields` | `dict[str, str]` | [proposed] | Allowlisted extra fields, configured per deployment. The core's rules read the values: a stop topic, a hidden instruction or a secret in one sends the ticket to a person. Tools show only those named in `customer_field_labels`. They count towards the text limit of the rules |
 | `customer_field_labels` | `dict[str, str]`, default empty | API 2.1 | Which of `custom_fields` the customer fills in: name -> readable label. `read_ticket` shows them as untrusted customer text, masked and shortened, and they are a source for the grounding check. Leave out a field that is internal, or that you cannot tell: the tool then only says that there are other filled fields |
 | `state` | `Literal["open", "closed", "archived"] \| None` | API 1.2 | What `status_ref` means, without knowing the helpdesk's ids. `None`: the adapter cannot tell |
 | `due_at` | `datetime \| None` | API 1.2 | When the ticket becomes overdue |
@@ -268,7 +267,7 @@ Which field of a helpdesk fills which field here is in the mapping document of e
 | `is_auto_reply` | `bool \| None`, default `None` | API 1.2 | Written by a machine, for example an out-of-office mail. `None`: the helpdesk does not say |
 | `message_ref` | `str \| None`, default `None` | API 2.2 | The same value as `ReplyRef.message_ref` for this message. An adapter that sends replies sets it on every message whose reference it knows. If it merges two copies of one message, the copy that stays keeps the reference. Without it, the core takes its own sent reply for a new message of a colleague |
 
-Exactly one entry per real message, even if the helpdesk returns it twice (EC-05-06). **[spec]**
+Exactly one entry per real message, even if the helpdesk returns it twice. **[spec]**
 
 ### 4.4 `CanonicalAttachmentMeta` [spec]
 
@@ -292,7 +291,7 @@ origin is left for later: nothing in the core decides by origin today, and this 
 | `is_agent_action` | `bool` | [spec] | Changed by the bot |
 | `correlation_id` | `str \| None` | [spec] | If the bot did it |
 
-**Waiting times (issue #111).** The core computes how long a ticket waited for the staff or the customer only from
+**Waiting times.** The core computes how long a ticket waited for the staff or the customer only from
 `status_change` events and `created_at`. So that it can, an adapter reports:
 
 - every status change, with the same status ids as `status_ref`; the policy file names these ids;
@@ -366,7 +365,7 @@ now lead to "unknown" where the core said 0 before.
 **`MetadataPatch`** [proposed]: `status_ref`, `priority_ref`, `group_ref`, `assigned_staff_ref`,
 `assigned_team_ref` (API 1.2), `tags` — all optional; only non-`None` fields are changed.
 
-### 4.11 Customer replies (optional, API 1.1, H-07)
+### 4.11 Customer replies (optional, API 1.1)
 
 Only for adapters with `supports_customer_replies=True`; design in [ADR-013](adr/ADR-013-customer-replies.md). The
 protocol `CustomerReplyAdapter` is separate from `TicketSystemAdapter`, so other adapters need no change.
@@ -447,7 +446,7 @@ through this port.
 - Why not `update_metadata`: it does not get the old values or the end of the approval, so it cannot check that the
   approved change is the one it makes. Its meaning is unchanged.
 
-**How the core uses it** (issue #102, off by default, [ticket-changes.md](ticket-changes.md)). `write_note` with the kind
+**How the core uses it** (off by default, [ticket-changes.md](ticket-changes.md)). `write_note` with the kind
 `second_level` stores a proposal; a person approves it with `saf-cli change approve` in another process, and only that
 process calls `apply_metadata_change`. The signature covers ticket, version, old and new values. The core does not offer
 `assigned_team_ref` yet.
@@ -477,7 +476,7 @@ process calls `apply_metadata_change`. The signature covers ticket, version, old
 and (API 2.1) `acl_scope` with `is_scope_known`. `False`, the default: the list does not tell the scope, so the core reads
 each ticket before it shows it. Subjects are text by customers: data, not instructions.
 
-The core uses it for the part `other_tickets` of `read_ticket` (issue #103) and to find a ticket by its number. It asks for
+The core uses it for the part `other_tickets` of `read_ticket` and to find a ticket by its number. It asks for
 11 visible tickets, checks the scope of each one again, and shows at most 10.
 
 - `acl_scopes` (API 2.1, optional keyword): only tickets that `is_visible` allows, **filtered before every cut**, so that a
@@ -490,7 +489,7 @@ The core uses it for the part `other_tickets` of `read_ticket` (issue #103) and 
 - What stays observable: the time of the answer, and at such a limit `null` and which visible tickets were reached. CONF-25
   compares the filtered lists with the scopes of the opened tickets.
 
-### 4.15 Searching and listing tickets (optional, API 1.3) [proposed, H-16]
+### 4.15 Searching and listing tickets (optional, API 1.3) [proposed]
 
 `TicketSearch` is a separate protocol, offered with `supports_ticket_search` (`bool`, default `False`). It answers "which
 tickets do we have, in which status" and "find the ticket about X". `TicketFinder` (§ 4.14) stays as it is.
@@ -526,7 +525,7 @@ Rules:
    customer or reply to the customer, or the creation. This is for a helpdesk whose own time also changes when a colleague
    only opens a ticket. The opened ticket can then show a later time than the list. CONF-26 checks the declared meaning. [proposed]
 
-### 4.16 Names of the sending keys (API 1.4, #112)
+### 4.16 Names of the sending keys (API 1.4)
 
 `SendingKeyVariables.sending_key_variables() -> tuple[str, ...]`, not `async`. Required for an adapter that has the methods
 of § 4.11 or § 4.13, whatever its capabilities say.

@@ -1,4 +1,4 @@
-"""Issue #154: numbers with unusual gaps, and IBANs with dashes. Only published example numbers."""
+"""Numbers with unusual gaps, and IBANs with dashes. Only published example numbers."""
 
 from __future__ import annotations
 

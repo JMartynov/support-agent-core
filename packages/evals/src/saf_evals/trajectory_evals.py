@@ -1,4 +1,4 @@
-"""Level 2 of the evals pyramid: trajectory evals (CI / before a release) (T-15 FR-15-06).
+"""Level 2 of the evals pyramid: trajectory evals (CI / before a release).
 
 A trajectory is the ordered list of tool calls of one run. It passes when
 

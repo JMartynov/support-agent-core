@@ -1,4 +1,4 @@
-"""G-09 safe restore: the first note after a restore is not a repetition of an earlier one."""
+"""Safe restore: the first note after a restore is not a repetition of an earlier one."""
 
 from __future__ import annotations
 

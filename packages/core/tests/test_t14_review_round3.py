@@ -1,6 +1,6 @@
-"""T-14 review round 3: regression tests (they fail on fa4bd77).
+"""Regression tests.
 
-R3-1 (FR-14-07, TC-14-11 partners) the request URL can never leave the checked ``base_url``: a
+The request URL can never leave the checked ``base_url``: a
 configurable path must start with ``/``, the model id is URL-encoded in a path, and every client
 asserts that its final URL has the scheme, host and port of the base URL (fail closed).
 """

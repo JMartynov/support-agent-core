@@ -1,4 +1,4 @@
-"""G-09 safe restore: erasures are listed outside the database, and repeated from there."""
+"""Safe restore: erasures are listed outside the database, and repeated from there."""
 
 from __future__ import annotations
 

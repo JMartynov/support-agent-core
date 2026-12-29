@@ -1,4 +1,4 @@
-"""H-22: the owner and the last staff activity when a ticket is opened."""
+"""The owner and the last staff activity when a ticket is opened."""
 
 from __future__ import annotations
 

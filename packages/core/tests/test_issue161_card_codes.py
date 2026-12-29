@@ -1,4 +1,4 @@
-"""A card number next to other digits, and its security number (issue #161). Test numbers only."""
+"""A card number next to other digits, and its security number. Test numbers only."""
 
 from __future__ import annotations
 

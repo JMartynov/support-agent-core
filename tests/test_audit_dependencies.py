@@ -1,4 +1,4 @@
-"""G-04: holes, "no holes" and "did not run" are three different answers."""
+"""Holes, "no holes" and "did not run" are three different answers."""
 
 from __future__ import annotations
 

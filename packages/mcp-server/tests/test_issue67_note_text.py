@@ -1,4 +1,4 @@
-"""Issue #67: both note tools and the hand-over note mask split numbers and keep the heading."""
+"""Both note tools and the hand-over note mask split numbers and keep the heading."""
 
 from __future__ import annotations
 

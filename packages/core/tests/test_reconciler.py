@@ -1,4 +1,4 @@
-"""T-12 WriteReconciler: Read-after-Timeout with bounded backoff, branch A vs B (TC-12-06…08)."""
+"""WriteReconciler: Read-after-Timeout with bounded backoff, branch A vs B."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from saf_core.reliability import (
 from t12_testkit import Remote, key, rig, run, step, timeout
 
 
-# ------------------------------------------------------------------ TC-12-06 / EC-12-02
+# ------------------------------------------------------------------
 def test_tc_12_06_found_on_third_lookup_after_backoff(tmp_path: Path) -> None:
     r = rig(tmp_path)
     # Lookup 1 is the check before the POST, lookup 2 the immediate one after the timeout; the
     # backoff lookups follow at +15 s, +60 s and +180 s. The note becomes visible at lookup 5,
-    # the 3rd backoff attempt (a slow background commit, EC-12-02).
+    # the 3rd backoff attempt (a slow background commit).
     remote = Remote(fail_with=timeout(), store_before_failing=True, visible_from_lookup=5)
     started = time.monotonic()
     result = run(r.reconciler(window=300).execute(step(remote)))
@@ -33,10 +33,10 @@ def test_tc_12_06_found_on_third_lookup_after_backoff(tmp_path: Path) -> None:
     assert entry.reconcile_deadline_at == r.clock.now - timedelta(seconds=180) + timedelta(
         seconds=300
     )
-    assert time.monotonic() - started < 1.0  # NFR-12-01: no real sleeping
+    assert time.monotonic() - started < 1.0  # No real sleeping
 
 
-# ------------------------------------------------------------------ TC-12-07 (branch B)
+# ------------------------------------------------------------------ branch B
 def test_tc_12_07_branch_b_not_found_is_ambiguous_and_queued(tmp_path: Path) -> None:
     r = rig(tmp_path)
     remote = Remote(fail_with=timeout())  # nothing stored
@@ -61,7 +61,7 @@ def test_backoff_repeats_the_last_interval_inside_a_long_window(tmp_path: Path) 
     assert r.clock.sleeps == [15, 45, 120, 300, 300, 220]
 
 
-# ------------------------------------------------------------------ TC-12-08 (branch A)
+# ------------------------------------------------------------------ branch A
 def test_tc_12_08_branch_a_not_found_is_failed_and_retry_is_safe(tmp_path: Path) -> None:
     r = rig(tmp_path)
     remote = Remote(fail_with=timeout())

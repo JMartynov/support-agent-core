@@ -1,4 +1,4 @@
-"""T-12 review round 7: regression tests (failed on d5280dc unless marked as a guard)."""
+"""Regression tests (some are marked as a guard)."""
 
 from __future__ import annotations
 

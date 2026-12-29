@@ -1,4 +1,4 @@
-"""``saf-cli audit verify --tenant <tenant_id> --db <path>`` (T-12 FR-12-08, AC-12-04).
+"""``saf-cli audit verify --tenant <tenant_id> --db <path>``.
 
 Prints one JSON report (IDs and counts only) and exits 0 when the tenant's hash chain is intact
 and no stored record holds raw PII, 1 on a violation (with the first broken ``decision_id``,
@@ -10,13 +10,13 @@ is NOT detected: the remaining chain still verifies. Save the head hash and coun
 (query in docs/runbook.md, section 3) outside the database, e.g. with each backup or export, and
 pass them here to detect truncation.
 
-G-05: ``saf-cli audit show --tenant <tenant_id> --ticket <id> --db <path>`` prints the records of
+``saf-cli audit show --tenant <tenant_id> --ticket <id> --db <path>`` prints the records of
 one ticket, oldest first, with ``config_identity`` and ``run_details``: which program, rules,
 prompt, model and articles led to an answer. "not recorded": the record is older, or it is about a
 step that no model wrote, such as an approval, or it is the short record after a failed one. It
 does not check the chain. Exit 0, or 1 when the ticket has no record.
 
-T-13 FR-13-03 (dead-letter queue, metadata only — Zero-PII):
+Dead-letter queue (metadata only — Zero-PII):
 
 - ``saf-cli dlq list --tenant <tenant_id> --db <path>`` prints a JSON list of dead-lettered runs
   (``run_id``, ``external_ticket_id``, ``error_code``, ``attempts``, ``created_at``); exit 0.
@@ -26,13 +26,13 @@ T-13 FR-13-03 (dead-letter queue, metadata only — Zero-PII):
 
 All exit 2 on a usage error or a database that is missing or cannot be read.
 
-G-07: ``saf-cli health --tenant <tenant_id> --db <path>`` (``.health``): six numbers, exit 1 when
+``saf-cli health --tenant <tenant_id> --db <path>`` (``.health``): six numbers, exit 1 when
 one of them needs a person.
 
-T-15 adds command groups that live with their packages; ``main`` hands them over unchanged:
+Some command groups live with their packages; ``main`` hands them over unchanged:
 ``memory``/``gdpr`` (``saf_core.memory.cli``), ``kb`` (``saf_core.knowledge.review_queue_cli``) and
 ``evals`` (``saf_evals.cli``, loaded only when the ``saf-evals`` package is installed: the core
-does not depend on it). H-07 adds ``reply`` (``saf_core.replies.cli``): approve and send a
+does not depend on it). ``reply`` (``saf_core.replies.cli``) approves and sends a
 prepared customer reply. ``note`` (``.note_cli``) records that a chat note never
 arrived, and what a person saw of the note of an automatic run.
 ``picture`` (``saf_core.picture_release.cli``) releases one picture of a ticket for Claude.
@@ -88,15 +88,15 @@ def _parser() -> argparse.ArgumentParser:
 
 
 _DELEGATED_HELP = {
-    "memory": "memory retention: purge-expired (T-15)",
-    "gdpr": "GDPR: delete-subject, dry run by default (T-15)",
-    "kb": "curated knowledge review queue: list, approve, reject, deprecate (T-15)",
+    "memory": "memory retention: purge-expired",
+    "gdpr": "GDPR: delete-subject, dry run by default",
+    "kb": "curated knowledge review queue: list, approve, reject, deprecate",
     "note": "notes with an open outcome: absent (chat), open and settle (automatic runs)",
-    "reply": "customer replies: list, approve, check, resolve (H-07)",
-    "change": "ticket changes: list, approve, check, resolve (issue #102)",
-    "picture": "one picture of a ticket for Claude: release, list, withdraw (issue #261)",
-    "spend": "money for paid model calls: today (G-06)",
-    "evals": "evals pyramid: run code / trajectory / judge / calibration tiers (T-15)",
+    "reply": "customer replies: list, approve, check, resolve",
+    "change": "ticket changes: list, approve, check, resolve",
+    "picture": "one picture of a ticket for Claude: release, list, withdraw",
+    "spend": "money for paid model calls: today",
+    "evals": "evals pyramid: run code / trajectory / judge / calibration tiers",
 }
 
 
@@ -129,7 +129,7 @@ _DELEGATED_MODULES = {
 
 
 def _delegate(argv: Sequence[str]) -> int | None:
-    """Run a T-15 command group in its own module; ``None`` for the groups parsed here."""
+    """Run a command group in its own module; ``None`` for the groups parsed here."""
     group = argv[0] if argv else ""
     if group == "evals":
         return _evals(argv)

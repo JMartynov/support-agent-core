@@ -1,4 +1,4 @@
-"""Advice about a VPN (issue #230), in English and in German. Three levels:
+"""Advice about a VPN, in English and in German. Three levels:
 
 - refused: switch it off for good, or work without it from now on, and any plain "disable the VPN";
 - a question for the engineer: a test that is made once, "try it without the VPN", and advice to

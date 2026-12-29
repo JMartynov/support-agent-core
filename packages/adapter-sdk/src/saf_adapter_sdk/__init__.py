@@ -1,4 +1,4 @@
-"""Adapter interface, canonical DTOs, plugin registry and Conformance Suite (T-04, ADR-012).
+"""Adapter interface, canonical DTOs, plugin registry and Conformance Suite (ADR-012).
 
 The core imports only this package; helpdesk adapters are separate plugins.
 """

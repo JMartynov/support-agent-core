@@ -1,4 +1,4 @@
-"""``saf-cli health --tenant <id> --db <path>``: is the agent getting worse? (G-07)
+"""``saf-cli health --tenant <id> --db <path>``: is the agent getting worse?
 
 Six numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
 Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it cannot be checked
@@ -198,7 +198,7 @@ def check_health(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> Hea
 
 
 def add_parser(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    parser = groups.add_parser("health", help="six numbers and an exit code; reads only (G-07)")
+    parser = groups.add_parser("health", help="six numbers and an exit code; reads only")
     parser.add_argument("--tenant", required=True, help="tenant id")
     parser.add_argument("--db", required=True, type=Path, help="path of the SQLite database")
 

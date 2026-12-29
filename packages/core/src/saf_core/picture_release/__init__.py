@@ -1,4 +1,4 @@
-"""One picture for Claude, only after a person released exactly this one (issue #261). Off by
+"""One picture for Claude, only after a person released exactly this one. Off by
 default.
 
 This package exports what the *showing* side needs. Releasing lives in

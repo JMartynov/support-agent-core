@@ -1,12 +1,12 @@
-"""EXECUTE_WITH_LEDGER and RECONCILE for the Mode A runner (T-12).
+"""EXECUTE_WITH_LEDGER and RECONCILE for the Mode A runner.
 
 The note write of a run is one ledger step keyed by
 ``idempotency_key(tenant, ticket, last_msg_hash, WORKFLOW_VERSION, "internal_note")``: the same
 ticket message is answered at most once, whatever event replays it. A replay after SUCCEEDED gets
 the cached note (0 POSTs), whatever the new decision; after RECONCILING it only reconciles; after
-AMBIGUOUS one lookup may settle it, otherwise it is blocked (FR-12-01/02). After FAILED (nothing
+AMBIGUOUS one lookup may settle it, otherwise it is blocked. After FAILED (nothing
 was sent) the step is leased again. The payload hash covers the action type, ticket and workflow
-version, not the note body or the policy action (T-12 §13, owner sign-off pending). Nothing here
+version, not the note body or the policy action (owner sign-off pending). Nothing here
 knows which helpdesk is behind the adapter.
 """
 
@@ -49,7 +49,7 @@ WORKFLOW_VERSION = "mode_a.internal_note.v1"
 #: versions are told apart by the message they answer (``gateway.own_notes``).
 EARLIER_VERSIONS: tuple[str, ...] = ()
 ACTION_TYPE = "internal_note"
-#: The warning for a ticket that could not be read (issue #58); not the answer to its message.
+#: The warning for a ticket that could not be read; not the answer to its message.
 UNREADABLE_ACTION = "internal_note_unreadable"
 #: Human-review reason: entries were omitted and none left is a customer/staff entry.
 ANSWER_UNVERIFIED = "ANSWER_UNVERIFIED"
@@ -62,14 +62,14 @@ def message_hash(message: CanonicalTimelineEntry) -> str:
 
 def last_message_hash(bundle: CanonicalTicketBundle) -> str | None:
     """SHA-256 of the newest customer/staff message's id. Internal notes (the bot's or a
-    human's) are not messages (T12-R7-1); the body does not count: ``trim_bundle`` may cut it
-    to a bundle-dependent length (T12-R3-1). A bundle without messages and with nothing
+    human's) are not messages; the body does not count: ``trim_bundle`` may cut it
+    to a bundle-dependent length. A bundle without messages and with nothing
     omitted (e.g. a ticket with an empty description) is keyed on the ticket itself (ticket id
-    + created_at, as Mode B; T12-R7-2). ``None`` only when messages may have been omitted.
+    + created_at, as Mode B). ``None`` only when messages may have been omitted.
 
     Whether that entry was answered is decided by its ledger step, not by its position: a
     reply that arrived while the bot was working sits before the bot's note and is still
-    answered (T12-R4-1)."""
+    answered."""
     messages = [e for e in bundle.entries if is_message(e)]
     if messages:
         return message_hash(messages[-1])
@@ -99,7 +99,7 @@ def _message_key(ctx: RunContext, msg_hash: str, action: str) -> StepKey:
 
 
 def own_note_search(ctx: RunContext, action: str) -> OwnNoteSearch:
-    """G-09: the answer (or the warning) for the newest message, whatever version wrote it."""
+    """The answer (or the warning) for the newest message, whatever version wrote it."""
     asked = _to_answer(ctx)
     messages = [e for e in asked.entries if is_message(e)]
     mine = (ctx.auth.tenant_id, last_message_hash(asked), action)
@@ -146,9 +146,9 @@ def note_request(ctx: RunContext, body: str, action: str = ACTION_TYPE) -> NoteR
 
 def note_correlation_id(key: StepKey) -> str:
     """The note's anchor, derived from the step (tenant, ticket, answered entry, workflow):
-    stable for every event about the same message (AC-06-03) and different for each message.
+    stable for every event about the same message and different for each message.
     An event id would not do: a redelivered event after a new message would find the earlier
-    message's note and mark the new one answered without a POST (T-12 review R6-1)."""
+    message's note and mark the new one answered without a POST."""
     return _marker(key.idempotency_key)
 
 
@@ -166,7 +166,7 @@ class _RunQueue:
     async def queue_for_human_approval(self, request: HumanReviewRequest) -> None:
         self.ctx.human_review_reason = request.reason
         if self.forward is None:
-            # A production host must set AgentRunner.human_queue (T-12 §13).
+            # A production host must set AgentRunner.human_queue.
             log.error("no human queue configured: %s for run %s", request.reason, self.ctx.run_id)
             return
         await self.forward.queue_for_human_approval(request)
@@ -199,7 +199,7 @@ class LedgerWrite:
 
         With OCC the ticket's current version is compared with the one captured in NORMALIZE
         before the step is leased (PENDING): a change by a human in the meantime raises
-        ``StaleContextError`` (STALE_CONTEXT_ABORT, nothing sent, no retry; T-13 FR-13-01)."""
+        ``StaleContextError`` (STALE_CONTEXT_ABORT, nothing sent, no retry)."""
         if self.occ and ctx.ticket_version is not None:
             await ctx.gateway.assert_version(ctx.ticket_id, ctx.ticket_version)
         try:
@@ -221,9 +221,9 @@ class LedgerWrite:
 
     async def nothing_to_answer(self, ctx: RunContext) -> None:
         """No customer/staff message in the bundle and entries were omitted (``step_key`` is
-        None only then since R7-2): never a write. An unanswered message may be among the
+        None only then): never a write. An unanswered message may be among the
         omitted entries, so a human is asked (``ANSWER_UNVERIFIED``) instead of skipping
-        silently (T-12 review R5-1b). ``ALREADY_ANSWERED`` remains as a defensive fallback."""
+        silently. ``ALREADY_ANSWERED`` remains as a defensive fallback."""
         bundle = ctx.bundle
         assert bundle is not None
         ctx.outcome, ctx.error_code = "SKIPPED", "ALREADY_ANSWERED"
@@ -270,7 +270,7 @@ def apply_result(ctx: RunContext, result: ExecutionResult) -> None:
 
 
 def audit_decision_type(ctx: RunContext) -> str:
-    """The finalisation the audit entry records (FR-12-07)."""
+    """The finalisation the audit entry records."""
     if ctx.outcome in ("AMBIGUOUS", "FAILED", "STALE_CONTEXT_ABORT"):
         return ctx.outcome
     return ctx.decision.action if ctx.decision else ctx.outcome

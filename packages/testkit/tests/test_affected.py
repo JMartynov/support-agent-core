@@ -350,7 +350,7 @@ def test_a_test_can_ask_for_the_affected_modules(repo: Path) -> None:
 
 @pytest.mark.parametrize("name", ["replies/content_rules.py", "guardrails/pii_strip.py"])
 def test_the_growth_tests_of_this_repository_belong_to_every_rule_module(name: str) -> None:
-    """They found five slow patterns that the tests chosen by hand had missed (#210)."""
+    """They found five slow patterns that the tests chosen by hand had missed."""
     project = load(ROOT)
     changed = f"packages/core/src/saf_core/{name}"
     selection = Selector(project, Graph([project])).select([Change(changed)])

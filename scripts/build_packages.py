@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the packages of a release into one folder (T-11).
+"""Build the packages of a release into one folder.
 
 Besides the wheels it writes ``saf-packages.txt``. Installing with that file takes these wheels and
 never looks for our names on a package index, where somebody else could register them.

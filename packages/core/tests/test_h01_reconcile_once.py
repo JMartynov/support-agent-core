@@ -1,4 +1,4 @@
-"""H-01 core hook: ``WriteReconciler.reconcile_once`` — one lookup, no backoff sleep, for callers
+"""Core hook: ``WriteReconciler.reconcile_once`` — one lookup, no backoff sleep, for callers
 that must not block (MCP Mode B tool calls). Branch rules are the same as ``reconcile``."""
 
 from __future__ import annotations

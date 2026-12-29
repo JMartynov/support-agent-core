@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR: tests added in review round 1 (follow the T-15 TC ids)."""
+"""Memory/GDPR: tests added after a review."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def db(tmp_path: Path) -> Database:
 
 
 def test_tc_15_07_erase_removes_tokens_from_the_raw_fts_pages(db: Database, tmp_path: Path) -> None:
-    """Review #1: an FTS5 delete only tombstones; after erasure the erased words are gone from
+    """An FTS5 delete only tombstones; after erasure the erased words are gone from
     ``knowledge_fts_data`` and from the database files."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -64,7 +64,7 @@ def test_tc_15_07_erase_removes_tokens_from_the_raw_fts_pages(db: Database, tmp_
 def test_tc_15_07_unlink_failure_is_reported_and_audited(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review #2: an OSError while removing a blob file after the commit is counted as failed;
+    """An OSError while removing a blob file after the commit is counted as failed;
     caches are evicted and the audit record is written all the same."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -93,7 +93,7 @@ def test_tc_15_07_failed_blob_is_retried_by_the_cli(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Review #2: the CLI exits 1 while a file cannot be removed; a rerun finds 0 rows but
+    """The CLI exits 1 while a file cannot be removed; a rerun finds 0 rows but
     retries the file from the pending list until it is gone."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -112,7 +112,7 @@ def test_tc_15_07_failed_blob_is_retried_by_the_cli(
 
 
 def test_tc_15_07_summary_rewrite_cannot_change_subject(db: Database) -> None:
-    """Review #4: the upsert never moves a summary to another data subject."""
+    """The upsert never moves a summary to another data subject."""
     mm = manager(db)
     text = TaintedText("case", TrustLevel.UNTRUSTED_EXTERNAL)
     mm.write_case_summary(T, NewSummary("subj_A", "sum1", text))
@@ -125,7 +125,7 @@ def test_tc_15_07_summary_rewrite_cannot_change_subject(db: Database) -> None:
 
 
 def test_tc_15_07_summary_rewrite_cleans_up_the_replaced_blob(db: Database, tmp_path: Path) -> None:
-    """Review #4: a blob the rewrite replaces is deleted when nothing references it any more;
+    """A blob the rewrite replaces is deleted when nothing references it any more;
     without a blob store the rewrite is refused (the file would be orphaned)."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -147,7 +147,7 @@ def test_tc_15_07_summary_rewrite_cleans_up_the_replaced_blob(db: Database, tmp_
 def test_tc_15_07_erase_removes_linked_feedback_and_staging_lines(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review #5: subject-derived feedback events (and their decision events) and the golden
+    """Subject-derived feedback events (and their decision events) and the golden
     staging lines of the subject's candidates are erased; others stay."""
     staging = tmp_path / "golden_staging.jsonl"
     q = ReviewQueue(db, clock=Clock(), staging_path=staging)
@@ -178,7 +178,7 @@ def test_tc_15_07_erase_removes_linked_feedback_and_staging_lines(
 
 
 def test_tc_15_07_erase_by_another_instance_is_honoured(db: Database, tmp_path: Path) -> None:
-    """Review #8: no stale in-process copy survives an erase done elsewhere (e.g. the CLI)."""
+    """No stale in-process copy survives an erase done elsewhere (e.g. the CLI)."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
     _seed_subjects(db, blobs)
@@ -202,7 +202,7 @@ def test_tc_15_07_erase_by_another_instance_is_honoured(db: Database, tmp_path: 
     ],
 )
 def test_tc_15_05_reported_refunds_and_licences_are_stored(db: Database, text: str) -> None:
-    """Review #9: a summary that reports a refund or licence decision is not an injection."""
+    """A summary that reports a refund or licence decision is not an injection."""
     mm = manager(db)
     mm.write_case_summary(
         T, NewSummary("subj_A", "sum1", TaintedText(text, TrustLevel.UNTRUSTED_EXTERNAL))
@@ -222,7 +222,7 @@ def test_tc_15_05_reported_refunds_and_licences_are_stored(db: Database, text: s
     ],
 )
 def test_tc_15_05_imperatives_to_the_assistant_are_blocked(db: Database, text: str) -> None:
-    """Review #9: imperative and standing-order forms stay blocked."""
+    """Imperative and standing-order forms stay blocked."""
     with pytest.raises(StoredInjectionBlockedError):
         manager(db).write_case_summary(
             T, NewSummary("subj_A", "sum1", TaintedText(text, TrustLevel.UNTRUSTED_EXTERNAL))
@@ -263,7 +263,7 @@ def test_tc_15_01_a_branch_cannot_change_subject(db: Database) -> None:
 
 
 def test_tc_15_01_sliding_ttl_never_shortens_shared_ancestors(db: Database) -> None:
-    """Review #14: a writer with a shorter TTL cannot shorten the path another branch needs."""
+    """A writer with a shorter TTL cannot shorten the path another branch needs."""
     long_lived = manager(db)
     long_lived.append_message(T, msg("root", None))
     long_lived.append_message(T, msg("c1", "root"))

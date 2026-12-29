@@ -1,4 +1,4 @@
-"""The agent's own note that a restored database does not know (G-09, safe restore).
+"""The agent's own note that a restored database does not know (safe restore).
 
 Every write looks for its own marker first. That is not enough after a restore: the marker is a hash
 that includes the workflow version, so a newer program looks for another one and writes the note a

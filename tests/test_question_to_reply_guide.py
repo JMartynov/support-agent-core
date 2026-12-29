@@ -1,4 +1,4 @@
-"""Core #117: every command and setting in the guide for engineers exists."""
+"""Every command and setting in the guide for engineers exists."""
 
 from __future__ import annotations
 

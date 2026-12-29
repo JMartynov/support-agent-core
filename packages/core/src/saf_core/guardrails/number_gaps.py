@@ -1,4 +1,4 @@
-"""Unusual gaps inside a number (issue #154): "4111&nbsp;1111", thin spaces, typographic dashes.
+"""Unusual gaps inside a number: "4111&nbsp;1111", thin spaces, typographic dashes.
 
 The masking knows a plain space and "-". A person who reads the number sees no difference, so here
 such a gap becomes a plain one. ``pii_strip`` uses the result only when it finds more in it.
@@ -17,8 +17,8 @@ _REFERENCE = (
     r"&(?:amp;){0,3}(?:nbsp;?|(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,30});)"
 )
 #: Capital letters are part of an IBAN, brackets of a phone number. Behind a word, a colon or the
-#: marker of a card, the security number of the card can follow (issue #161). But not behind "nbsp":
-#: a run of "&nbsp" would be read again from each of them (issue #58).
+#: marker of a card, the security number of the card can follow. But not behind "nbsp":
+#: a run of "&nbsp" would be read again from each of them.
 _GAP = re.compile(
     rf"(?<=[0-9A-Za-z):\]])(?<!nbsp)(?:[ \t{_SPACE}{_NOTHING}{_DASH}]|{_REFERENCE})++(?=[0-9A-Z(])"
 )

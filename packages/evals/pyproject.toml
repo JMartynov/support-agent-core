@@ -1,7 +1,7 @@
 [project]
 name = "saf-evals"
 version = "0.1.0"
-description = "Evals pyramid: code evals, trajectory evals, LLM judge and calibration (T-06, T-15)"
+description = "Evals pyramid: code evals, trajectory evals, LLM judge and calibration"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 # saf-core: guardrails, policy engine, knowledge engine and LLM router the evals exercise;

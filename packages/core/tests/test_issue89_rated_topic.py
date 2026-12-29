@@ -1,4 +1,4 @@
-"""Issue #89: the risk of a reply follows from what the customer wrote, not from our own earlier
+"""The risk of a reply follows from what the customer wrote, not from our own earlier
 answers. Everything that stops a ticket still looks at the whole conversation."""
 
 from __future__ import annotations

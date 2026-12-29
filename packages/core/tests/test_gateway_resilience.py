@@ -1,8 +1,8 @@
-"""T-13 TC-13-06 … TC-13-13: concurrency cap, token bucket, daily quota, circuit breakers,
+"""Concurrency cap, token bucket, daily quota, circuit breakers,
 LoopCutoff and the ``RateLimiter`` port.
 
-Every window, cooldown and wait runs on an injected clock with an instant ``sleep``
-(NFR-13-01); no network, no real LLM, synthetic data only.
+Every window, cooldown and wait runs on an injected clock with an instant ``sleep``; no
+network, no real LLM, synthetic data only.
 """
 
 from __future__ import annotations
@@ -109,7 +109,7 @@ def run(coro: Awaitable[Any]) -> Any:
     return asyncio.run(_main())
 
 
-# ------------------------------------------------------------------ TC-13-06 concurrency
+# ------------------------------------------------------------------ concurrency
 def test_tc_13_06_concurrency_cap_holds_15_parallel_calls_to_3() -> None:
     guards = EgressGuards(profile(concurrent=3))
     guard = guards.for_key(TENANT)
@@ -129,7 +129,7 @@ def test_tc_13_06_concurrency_cap_holds_15_parallel_calls_to_3() -> None:
     run(burst(15))
     assert peak == 3  # strictly the cap, and the cap is reached
     peak = 0
-    run(burst(20))  # EC-13-05
+    run(burst(20))
     assert peak == 3
 
 
@@ -138,7 +138,7 @@ def test_tc_13_06_partner_guard_rejects_invalid_cap() -> None:
         ConcurrencyGuard(0)
 
 
-# ------------------------------------------------------------------ TC-13-07 token bucket
+# ------------------------------------------------------------------ token bucket
 def test_tc_13_07_token_bucket_four_pass_four_wait() -> None:
     t = FakeTime()
     limiter = InProcessTokenBucketLimiter(profile(rpw=4, window=1), t.timing())
@@ -167,7 +167,7 @@ def test_tc_13_07_partner_wait_longer_than_max_wait_fails_closed() -> None:
     run(limiter.acquire("tenant_other"))  # buckets are per key
 
 
-# ------------------------------------------------------------------ TC-13-08 daily quota
+# ------------------------------------------------------------------ daily quota
 def test_tc_13_08_daily_quota_sixth_call_is_refused(tmp_path: Path) -> None:
     t = FakeTime()
     limiter = InProcessTokenBucketLimiter(profile(daily_quota=5), t.timing())
@@ -181,7 +181,7 @@ def test_tc_13_08_daily_quota_sixth_call_is_refused(tmp_path: Path) -> None:
 
 
 def test_tc_13_08_partner_quota_refusal_sends_nothing(tmp_path: Path) -> None:
-    """EC-13-06: the 11th request of ``daily_quota=10`` never reaches the adapter."""
+    """The 11th request of ``daily_quota=10`` never reaches the adapter."""
     t = FakeTime()
     adapter = FakeAdapter(tickets=[TICKET])
     guards = EgressGuards(profile(daily_quota=10), timing=t.timing())
@@ -201,7 +201,7 @@ def test_tc_13_08_partner_quota_refusal_sends_nothing(tmp_path: Path) -> None:
     assert state_of(guard.breaker) == CircuitState.CLOSED  # a local refusal is no helpdesk failure
 
 
-# ------------------------------------------------------------------ TC-13-09 / 10 breaker
+# ------------------------------------------------------------------ breaker
 class Flaky:
     """An adapter call that fails while ``errors`` holds exceptions, else succeeds."""
 
@@ -321,7 +321,7 @@ def test_tc_13_10_partner_config_is_validated() -> None:
         CircuitBreakerConfig(cooldown_sec=0)
 
 
-# ------------------------------------------------------------------ TC-13-11 independence
+# ------------------------------------------------------------------ independence
 def _failing_llm(model_id: str) -> FakeLLMClient:
     def respond(_request: LLMRequest) -> str:
         raise LLMError("LLM endpoint returned HTTP 503", transient=True)
@@ -348,7 +348,7 @@ def test_tc_13_11_llm_breaker_open_leaves_adapter_and_fallback_closed(tmp_path: 
     # the fallback provider answers and its breaker stays CLOSED
     assert run(fallback.complete(REQUEST)).text == "{}"
     assert fallback.breaker.state == CircuitState.CLOSED
-    # reading the ticket through the adapter breaker still works (EC-13-04)
+    # reading the ticket through the adapter breaker still works
     guards = EgressGuards(profile(), breakers=egress_cbs, timing=t.timing())
     gw = gateway(FakeAdapter(tickets=[TICKET]), tmp_path, guards.for_key(TENANT))
     bundle = run(gw.read("get_ticket_bundle"))
@@ -378,7 +378,7 @@ def test_tc_13_11_partner_configured_client_is_guarded() -> None:
     assert client.model_id == "m" and hasattr(client, "breaker")
 
 
-# ------------------------------------------------------------------ TC-13-12 loop cutoff
+# ------------------------------------------------------------------ loop cutoff
 def test_tc_13_12_identical_reads_warn_then_budget_cuts(tmp_path: Path) -> None:
     gw = gateway(FakeAdapter(tickets=[TICKET]), tmp_path, None)
     gw.budget = Budget()  # max_tool_calls (max_reads) = 8, max_repeated_identical = 3
@@ -419,7 +419,7 @@ def test_tc_13_12_partner_wall_clock_cutoff(tmp_path: Path) -> None:
         run(gw.read("list_templates"))
 
 
-# ------------------------------------------------------------------ TC-13-13 RateLimiter port
+# ------------------------------------------------------------------ RateLimiter port
 @dataclass
 class RecordingLimiter:
     """A stand-in for a distributed (e.g. Redis) limiter."""

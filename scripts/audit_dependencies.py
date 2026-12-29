@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Look for known holes in the locked packages of a repository (ticket G-04).
+"""Look for known holes in the locked packages of a repository.
 
 Runs ``uv audit`` on the lock file. Exit code 0: no known holes. 1: holes found. 2: NOT RUN
 (no network, another version of uv, a broken lock or exceptions file). NOT RUN is never shown as

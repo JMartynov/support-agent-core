@@ -1,4 +1,4 @@
-"""Curated KB Review Queue (T-15 FR-15-05, AC-15-03): protection against knowledge poisoning.
+"""Curated KB Review Queue: protection against knowledge poisoning.
 
 An operator correction is stored in ``feedback_events`` only after every string in it (keys and
 values) went through ``strip_pii``. A solution proposed from it becomes a ``knowledge_chunks`` row
@@ -71,7 +71,7 @@ class ReviewQueueError(Exception):
 
 
 class ReviewValidationError(ReviewQueueError, ValueError):
-    """EC-15-05: a missing or malformed reviewer, date, version or reason."""
+    """A missing or malformed reviewer, date, version or reason."""
 
 
 class CandidateNotFoundError(ReviewQueueError, LookupError):
@@ -91,7 +91,7 @@ class InvalidTransitionError(ReviewQueueError):
 
 
 def strip_pii_json(value: object) -> object:
-    """Mask every string of a JSON-like value, keys included (EC-15-04)."""
+    """Mask every string of a JSON-like value, keys included."""
     if isinstance(value, str):
         return mask(value)
     if isinstance(value, dict):
@@ -169,7 +169,7 @@ class KbCandidate:
     subject_ref: str | None = None
 
     def as_dict(self) -> dict[str, object]:
-        """Listing form (NFR-15-02): no body, title masked once more on the way out."""
+        """Listing form: no body, title masked once more on the way out."""
         return {
             "id": self.id,
             "chunk_id": self.chunk_id,
@@ -308,7 +308,7 @@ class ReviewQueue:
         return feedback_id
 
     def record_feedback(self, tenant_id: str, feedback: Feedback) -> int:
-        """FR-15-05: store an operator correction, PII-masked; returns the feedback id."""
+        """Store an operator correction, PII-masked; returns the feedback id."""
         with self._tx() as conn:
             return self._insert_feedback(conn, tenant_id, feedback)
 

@@ -1,1 +1,1 @@
-"""gateway (T-06)."""
+"""gateway."""

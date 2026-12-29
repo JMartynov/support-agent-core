@@ -1,4 +1,4 @@
-"""T-06 review round 1: regression tests for the nine findings (one section each)."""
+"""Regression tests for the nine findings (one section each)."""
 
 from __future__ import annotations
 

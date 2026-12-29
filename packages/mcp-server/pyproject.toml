@@ -1,7 +1,7 @@
 [project]
 name = "saf-mcp-server"
 version = "0.1.0"
-description = "MCP server exposing 6 grouped tools, no LLM calls (T-10)"
+description = "MCP server exposing 6 grouped tools, no LLM calls"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 # mcp: the official Model Context Protocol SDK (MIT), v2.3+ for MCPServer and Streamable HTTP.

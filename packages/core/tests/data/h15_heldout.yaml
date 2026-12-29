@@ -1,4 +1,4 @@
-# H-15 (issue #57): held-out wordings, written and committed BEFORE the rules they measure.
+# Held-out wordings, written and committed BEFORE the rules they measure.
 # Do not tune rules on this file. Put new misses into h15_development.yaml instead.
 # Limit: the author of the rules wrote it too, so it is not fully independent.
 # Neutral, made-up product language. "|" separates subject and message.

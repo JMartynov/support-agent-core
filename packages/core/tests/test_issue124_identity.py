@@ -1,4 +1,4 @@
-"""G-05: one identity for each answer of the automatic run."""
+"""One identity for each answer of the automatic run."""
 
 from __future__ import annotations
 

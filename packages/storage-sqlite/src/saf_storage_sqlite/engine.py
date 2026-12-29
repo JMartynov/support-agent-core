@@ -1,4 +1,4 @@
-"""SQLite WAL engine with FTS5 self-check and network-FS guard (T-04 FR-04-05).
+"""SQLite WAL engine with FTS5 self-check and network-FS guard.
 
 Two connection profiles: ``default`` (``synchronous=NORMAL``) for analytics and caches and
 ``ledger`` (``synchronous=FULL``) for ``execution_ledger`` and the audit trail.
@@ -158,7 +158,7 @@ def init_db(
     fs_type_detector: Callable[[Path], str | None] = detect_fs_type,
     fts5_check: Callable[[sqlite3.Connection], bool] = fts5_available,
 ) -> Database:
-    """Create or upgrade the database at ``path`` and return it (TC-04-04 ... TC-04-06)."""
+    """Create or upgrade the database at ``path`` and return it."""
     db_path = Path(path)
     fs_type = fs_type_detector(db_path.parent if not db_path.exists() else db_path)
     if fs_type and fs_type.lower() in NETWORK_FS:

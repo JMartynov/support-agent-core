@@ -1,4 +1,4 @@
-"""Adapter API 1.5: an adapter says that it could not read a whole ticket (adapter-osticket #28)."""
+"""Adapter API 1.5: an adapter says that it could not read a whole ticket."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def test_a_mark_in_only_one_of_the_two_copies_fails(ticket_id: str) -> None:
 
 
 def test_a_pass_says_when_no_incomplete_ticket_was_checked() -> None:
-    """Otherwise a connector that hides its reading limit looks proven (review of #169)."""
+    """Otherwise a connector that hides its reading limit looks proven."""
     assert "incomplete_ticket_id" in _check(_ReadsAPart()).detail
     honest = _ReadsAPart(is_source_incomplete=True)
     assert _check(honest, incomplete_ticket_id="t_large").detail == ""

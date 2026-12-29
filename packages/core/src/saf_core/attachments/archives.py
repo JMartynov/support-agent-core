@@ -1,4 +1,4 @@
-"""ZIP and GZ archives, read as a stream and never unpacked to disk (H-13).
+"""ZIP and GZ archives, read as a stream and never unpacked to disk.
 
 Sizes in the headers are written by the sender, so they can only refuse early. What counts is the
 number of bytes really read (``reading``).

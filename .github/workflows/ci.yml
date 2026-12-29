@@ -25,7 +25,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - name: Pull the pinned gitleaks image (TC-02-04 runs it from pytest)
+      - name: Pull the pinned gitleaks image (a test runs it)
         run: |
           docker pull ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           docker tag ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f ghcr.io/gitleaks/gitleaks:v8.30.1

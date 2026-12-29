@@ -1,4 +1,4 @@
-"""Neutral wording rules for the default stop topics (issue #57, point 1).
+"""Neutral wording rules for the default stop topics.
 
 A tenant's own words, product names and extra topics stay in ``topic_keywords``. These rules are
 always added for the default stop topics that the tenant lists in ``stop_topics_high``: requests to
@@ -374,7 +374,7 @@ def _is_request(sentence: str) -> bool:
 
 # ------------------------------------------------------------------ our own reply
 
-#: Support says these sentences every day (issue #78). Only a sentence of exactly this form in our
+#: Support says these sentences every day. Only a sentence of exactly this form in our
 #: own reply is left out: a closed opening, the phrase, a closed ending. A customer's message is
 #: always read with every rule above.
 _FREE_UNTIL = (
@@ -432,7 +432,7 @@ _CANCEL = (
     r"cancel\s(?:(?P<it>it)|(?:the|your)\s(?:subscription|plan|contract))(?:\sat\sany\stime)?"
     r"(?:\s(?:in|on)\s(?:the|your)\s(?:customer\s)?(?:portal|website))?"
 )
-#: Who can cancel the subscription (issue #172). To delete or close something is never meant here.
+#: Who can cancel the subscription. To delete or close something is never meant here.
 _CANCELS = rule(
     rf"(?:to\sdo\sthis,?\s)?(?:only\s)?(?:{_OWNER})\s"
     rf"(?:needs\sto|has\sto|must|should|can)\s{_CANCEL}",
@@ -455,7 +455,7 @@ _GREETING = re.compile(rf"(?:{_HELLO}(?:,\s{_THANKS})?|{_THANKS})[,:]?")
 _SIGNATURE = re.compile(
     r"(?:(?:kind|best|warm)\sregards,?\s)?(?:your|the)\s(?:customer\s)?(?:support\s)?team"
 )
-#: Next to one of these, cancelling may mean more than the subscription (issue #172).
+#: Next to one of these, cancelling may mean more than the subscription.
 _MORE_THAN_A_SUBSCRIPTION = rule(
     rf"\b{_ACCOUNT}\b",
     r"\b(?:data|records?|files?|workspaces?|teams?|spaces?|organi[sz]ations?|members?|seats?)\b",
@@ -465,7 +465,7 @@ _MORE_THAN_A_SUBSCRIPTION = rule(
     r"\b(?:wip(?:e|es|ed|ing)|gone|lost|lose)\b",
 )
 #: Phrases that name the owner, the way to the portal, or that we do not cancel. In our own reply
-#: they say nothing about an account that ends (issue #172, whole replies).
+#: they say nothing about an account that ends (whole replies).
 _ACCOUNT_OWNER = re.compile(
     r"\b(?:the|your|an)\saccount\s(?:owner|holder)\b(?!'s)"
     r"|\bthe\s(?:owner|holder)\sof\s(?:the|your)\saccount\b"
@@ -501,7 +501,7 @@ _ENDS_SOMETHING = re.compile(
     r"|vanish\w{0,3}|shred\w{0,5}|burn\w{0,3}|nothing|all|every|content|archives?|drawings"
     r"|projects|backups?|(?:take|takes|taken|taking)\s(?:\w{1,20}+\s){0,4}(?:down|off|out|away))\b"
 )
-#: From the owner or the cancelling to the end of a sentence of ours, these words only (issue #172).
+#: From the owner or the cancelling to the end of a sentence of ours, these words only.
 #: A list of words for deleting always misses the next one, so any other word may mean more.
 _HARMLESS_TEXT = """
 a an the this that these it its there here our your you we i us he she they him her them
@@ -539,7 +539,7 @@ _FIXED_PHRASES = re.compile(
     r"|\b(?:go|goes|going)\sto\s(?:the\s(?:customer\s)?portal|billing)\b"
     r"|\b(?:sign|signs|log|logs)\sin(?:\sthere)?(?=\sand\b|\swith\sthe\sowner\b)"
 )
-#: We announce that something of the customer ends (issue #188). It is no request, so the rules
+#: We announce that something of the customer ends. It is no request, so the rules
 #: above do not see it. "Will not be deleted" and "you can delete your account" are not meant.
 #: A cache, a log or a temporary file is no loss, nor is a row that leaves a list or a ticket.
 _NO_LOSS = r"(?:cached?|logs?|temporary|temp)\b"

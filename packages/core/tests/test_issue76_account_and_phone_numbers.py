@@ -1,4 +1,4 @@
-"""Issue #76: IBANs, national phone formats and a card with its expiry date.
+"""IBANs, national phone formats and a card with its expiry date.
 
 Only published example numbers: the IBAN examples of the registry, test card numbers of payment
 providers, and phone numbers of ranges reserved for fiction or with the digits 1234567.
@@ -203,7 +203,7 @@ def test_other_numbers_with_a_zero_stay(text: str) -> None:
 )
 def test_a_card_before_its_expiry_date_is_masked(card: str, separator: str, expiry: str) -> None:
     text = f"Card {card}{separator}{expiry} please"
-    expected = expiry.replace("123", "[REDACTED:CARD_CODE]")  # issue #161
+    expected = expiry.replace("123", "[REDACTED:CARD_CODE]")
     assert _masked(text) == f"Card {CARD}{separator}{expected} please"
 
 
@@ -213,7 +213,7 @@ def test_a_split_card_before_its_expiry_date_is_masked() -> None:
 
 @pytest.mark.parametrize("rest", ["12", "123", "13/27", "12/27/2026", "12/271"])
 def test_a_card_is_read_apart_from_other_digits_behind_it(rest: str) -> None:
-    """Until issue #161 only an expiry date was, and a card with its security number was shown."""
+    """Once only an expiry date was, and a card with its security number was shown."""
     assert _masked(f"4111 1111 1111 1111 {rest}").startswith(CARD)
     assert _masked(f"4111 1111 1111 1112 12/27 {rest}").startswith("4111")
 

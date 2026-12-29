@@ -1,4 +1,4 @@
-# Ticket changes after an approval (issue #102)
+# Ticket changes after an approval
 
 **Off by default.** When it is on, Claude can propose a new status (closing included), priority, group or person for a
 ticket. Nothing changes until an engineer approves exactly this change in a terminal window of their own. Claude has no
@@ -26,7 +26,7 @@ All of these are needed:
    start if it finds that key.
 5. An approver: `saf-cli change register --approver <staff id>`. Approvers of customer replies are the same people.
 
-**No real helpdesk** [proposed]. This follows from issue #133, where the owner decided on 2026-12-26 about customer
+**No real helpdesk** [proposed]. This follows from the owner's decision of 2026-12-26 about customer
 replies; about ticket changes the owner has not decided. `test_targets_only: false` stops the MCP server and
 `saf-cli change` at the start. The approver's command also refuses a target that the connector does not confirm as a test
 system. Lifting this needs a decision of the owner about ticket changes and then a change of `LIVE_CHANGES_APPROVED` in

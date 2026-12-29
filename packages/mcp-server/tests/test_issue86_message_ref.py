@@ -1,4 +1,4 @@
-"""Issue #86: the reference of a message is internal; no tool answer and no record shows it."""
+"""The reference of a message is internal; no tool answer and no record shows it."""
 
 from __future__ import annotations
 

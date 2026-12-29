@@ -1,4 +1,4 @@
-"""``ticket-sim`` command line (T-05 section 5).
+"""``ticket-sim`` command line.
 
     ticket-sim all --adapter <plugin> --backend emulator --fixtures suite.jsonl --run-id r1
     ticket-sim cleanup --adapter <plugin> --backend live --allow-live-sandbox \\
@@ -62,7 +62,7 @@ MIN_TEXT_PROBE = 24
 
 
 class LogCapture(logging.Handler):
-    """Keeps every log message of the run for the zero-PII check (NFR-05-02)."""
+    """Keeps every log message of the run for the zero-PII check."""
 
     def __init__(self) -> None:
         super().__init__(logging.DEBUG)
@@ -85,7 +85,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="permit a live test system (plugin guards it)",
     )
     parser.add_argument("--config", type=Path, help="plugin configuration file")
-    parser.add_argument("--fixtures", type=Path, help="suite JSONL (T-03 format)")
+    parser.add_argument("--fixtures", type=Path, help="suite JSONL")
     parser.add_argument("--knowledge", type=Path)
     parser.add_argument("--crm", type=Path)
     parser.add_argument(
@@ -100,7 +100,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--agent",
         choices=["smoke", "core"],
         default="smoke",
-        help="run step: built-in smoke note (default) or the saf_core FSM (T-06)",
+        help="run step: built-in smoke note (default) or the saf_core FSM",
     )
     parser.add_argument("--agent-config", type=Path, help="saf.yaml with the core section")
     parser.add_argument(
@@ -359,7 +359,7 @@ async def _cleanup_step(s: _Session, manifest: RunManifest) -> None:
 async def _run_step(
     s: _Session, adapter: TicketSystemAdapter, manifest: RunManifest
 ) -> tuple[list[CaseResult], dict[str, Any]]:
-    """Run the agent over the seeded tickets: the T-05 smoke note, or the core FSM (T-06)."""
+    """Run the agent over the seeded tickets: the smoke note, or the core FSM."""
     run_id, tickets, db = manifest.run_id, _tickets(manifest), s.db
     if s.agent is None:
         ran = [await run_case(adapter, db, run_id, c, t) for c, t in sorted(tickets.items())]

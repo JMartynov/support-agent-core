@@ -1,4 +1,4 @@
-"""One picture, checked and without its hidden data (issue #261).
+"""One picture, checked and without its hidden data.
 
 The type comes from the content, never from the name. What a viewer does not need is left out:
 comments, camera data and place, colour profiles, small previews, and anything behind the end of the

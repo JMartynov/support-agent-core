@@ -1,4 +1,4 @@
-"""The scene with one released picture (core #261), without a helpdesk and without Claude."""
+"""The scene with one released picture, without a helpdesk and without Claude."""
 
 from __future__ import annotations
 

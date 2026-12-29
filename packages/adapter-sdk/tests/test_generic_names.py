@@ -1,4 +1,4 @@
-"""S-02: a value under a name of adapter API 1.x is refused, not silently lost."""
+"""A value under a name of adapter API 1.x is refused, not silently lost."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""An import that can skip the validation of documents, when a cited article says so (issue #162).
+"""An import that can skip the validation of documents, when a cited article says so.
 
 Such a passage is shown to a person, also when it is reworded or quoted word for word; without the
 article it stays refused. The article must state it itself, without a warning, for the same named

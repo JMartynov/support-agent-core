@@ -1,4 +1,4 @@
-"""Ticket changes that a person may approve (issue #102): store a proposal, and show its state.
+"""Ticket changes that a person may approve: store a proposal, and show its state.
 
 Nothing here can approve or apply, and this package never imports ``saf_core.changes.applier``. No
 new tool: ``write_note`` (kind ``second_level``) proposes, the part ``changes`` shows the state.

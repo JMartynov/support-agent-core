@@ -76,7 +76,7 @@ TRANSFER = [
     "Please ask the owner to assign the licence to Anna.",
     "Please note that the licence of your colleague is now assigned to your address.",
 ]
-#: Found by the review of the first version (#79), which let them pass.
+#: Found by the review of the first version, which let them pass.
 LOST_ONCE = [
     (
         "Please switch to the account our licence belongs to, Anna is the new holder.",
@@ -259,7 +259,7 @@ CUSTOMER = json.loads((DATA / "stop_topics_customer.json").read_text(encoding="u
 
 
 def test_a_customers_text_is_read_with_the_rules_from_before() -> None:
-    """The results of the code before #79 on the texts of its reviews and of this file. A later,
+    """The results of the earlier code on the texts of its reviews and of this file. A later,
     intended change of the rules for customers has to update the file."""
     now = {text: sorted(sensitive_requests(text)) for text in CUSTOMER}
     assert now == CUSTOMER

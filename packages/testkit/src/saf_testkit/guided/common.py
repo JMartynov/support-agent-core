@@ -394,7 +394,7 @@ def person_decides(mail: str) -> Scene:
     )
 
 
-#: Issue #164: the server's code when Claude writes on a ticket that is not the open one.
+#: The server's code when Claude writes on a ticket that is not the open one.
 OTHER_TICKET = "OTHER_TICKET_IS_OPEN"
 
 

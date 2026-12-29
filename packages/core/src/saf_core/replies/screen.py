@@ -1,4 +1,4 @@
-"""What the approver sees (H-07). Pure functions: a review in, lines out.
+"""What the approver sees. Pure functions: a review in, lines out.
 
 Every line of foreign text is wrapped here and starts with a prefix this module writes, so no text
 can imitate the frame, hide below it or run into the next line. Nothing of this is ever logged.

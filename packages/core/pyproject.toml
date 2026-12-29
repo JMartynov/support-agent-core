@@ -1,7 +1,7 @@
 [project]
 name = "saf-core"
 version = "0.1.0"
-description = "Headless agent core: FSM, policy, tool gateway, guardrails, knowledge, memory (T-06)"
+description = "Headless agent core: FSM, policy, tool gateway, guardrails, knowledge, memory"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 # pydantic: typed frozen models; httpx: LLM HTTP clients (explicit timeouts); pyyaml: saf.yaml and
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-# T-12 FR-12-08: saf-cli audit verify --tenant <id> --db <path>
+# saf-cli audit verify --tenant <id> --db <path>
 saf-cli = "saf_core.reliability.cli:main"
 
 [build-system]

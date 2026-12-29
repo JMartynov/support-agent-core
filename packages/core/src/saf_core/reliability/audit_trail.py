@@ -1,5 +1,5 @@
 """Append-only ``audit_trail_decisions`` with a SHA-256 hash chain and a Zero-PII guard
-(T-12 FR-12-07/08, ADR-010).
+(ADR-010).
 
 Every entry links to the tenant's previous one (``prev_hash``; the storage layer's genesis marker
 for the first) and ``entry_hash = sha256(canonical fields + prev_hash)``; the chain itself is
@@ -35,7 +35,7 @@ from ..guardrails.email_address import EMAIL
 #: Field names an audit record may carry: IDs, labels, counts, verdicts and hashes only.
 AUDIT_FIELDS = frozenset(
     {
-        # T-12 section 3 (decision provenance)
+        # Decision provenance
         "input_snapshot_hash",
         "subject_ref",
         "prompt_version",
@@ -44,9 +44,9 @@ AUDIT_FIELDS = frozenset(
         "grounding_verdict",
         "policy_verdict",
         "approved_by",
-        # Mode A run summary (T-06)
+        # Mode A run summary
         "ticket_id",
-        "previous_ticket_id",  # the ticket chat moved on from it (issue #164)
+        "previous_ticket_id",  # the ticket chat moved on from it
         "correlation_id",
         "outcome",
         "action",
@@ -55,7 +55,7 @@ AUDIT_FIELDS = frozenset(
         "topic",
         "flags",
         "kb_ids",
-        # G-07: articles found and articles the search could read; None: no search
+        # Articles found and articles the search could read; None: no search
         "kb_found",
         "kb_readable",
         "redaction_kinds",
@@ -64,10 +64,10 @@ AUDIT_FIELDS = frozenset(
         "llm_calls",
         "degraded_mode",
         "error_code",
-        # G-05 (saf_core.identity): program, rules, prompt and model; articles and model calls
+        # See saf_core.identity: program, rules, prompt and model; articles and model calls
         "config_identity",
         "run_details",
-        # MCP Mode B write tools (T-10)
+        # MCP Mode B write tools
         "tool",
         "mode",
         "status",
@@ -75,12 +75,12 @@ AUDIT_FIELDS = frozenset(
         "note_id",
         "already_existed",
         "staff_ref",
-        # Customer attachments (H-13)
+        # Customer attachments
         "attachment_id",
         "internal_source",
-        # Ticket search (H-16): how many tickets were shown; never the search text
+        # Ticket search: how many tickets were shown; never the search text
         "result_count",
-        # Execution ledger (T-12)
+        # Execution ledger
         "idempotency_key",
         "step_index",
         "ledger_status",
@@ -112,7 +112,7 @@ ID_FIELDS = frozenset(
 )
 #: Label fields: short machine labels only (``stop_topic:legal``, ``WRITE_BLOCKED_AMBIGUOUS``).
 #: They are checked against ``_LABEL`` instead of the free-text patterns, so a label such as
-#: ``pk_partner_account`` is not mistaken for an API key (T12-R7-3).
+#: ``pk_partner_account`` is not mistaken for an API key.
 LABEL_FIELDS = frozenset(
     {
         "outcome",
@@ -139,7 +139,7 @@ _LUHN_CANDIDATE = re.compile(r"(?<![\w-])(?:\d[ -]?){12,18}\d(?![\w-])")
 # National notation without "+": (202) 555-0143, 202-555-0143, 202.555.0143 (free text only).
 _BARE_PHONE = re.compile(r"(?<![\w.+-])(?:\(\d{3}\)\s?|\d{3}[-. ])\d{3}[-. ]\d{4}(?![\w-])")
 #: Only searched for ("is there one?"), so each looks at a run of characters once, from its start
-#: (linear on hostile text, issue #58).
+#: (linear on hostile text).
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("email", EMAIL),
     ("phone", re.compile(r"(?<![\w+])\+\d(?:[ ().-]{0,2}\d){7,14}(?![\w])")),
@@ -251,7 +251,7 @@ def pii_kind(text: str, *, id_field: bool = False) -> str | None:
 
 def _is_id_field(name: str) -> bool:
     """Opaque IDs and hash fields: a truncated hex hash is all digits and Luhn-valid about
-    1 in 10,000 times (T12-R2-2), so only free-text fields get the digit-only checks."""
+    1 in 10,000 times, so only free-text fields get the digit-only checks."""
     return name in ID_FIELDS or name.endswith(("_hash", "_hashes"))
 
 
@@ -298,7 +298,7 @@ def check_zero_pii(decision_type: str, fields: Mapping[str, object]) -> None:
 
 
 class AuditTrailWriter:
-    """``about`` adds fields to each record, for example what led to the answer (G-05)."""
+    """``about`` adds fields to each record, for example what led to the answer."""
 
     def __init__(
         self,
@@ -354,7 +354,7 @@ class AuditTrailWriter:
         return [{**json.loads(row["decision_json"]), **{n: row[n] for n in names}} for row in rows]
 
     def verify_chain(self, tenant_id: str, anchor: ChainAnchor | None = None) -> ChainVerdict:
-        """Recompute the chain and re-scan the stored records for raw PII (AC-12-04); with an
+        """Recompute the chain and re-scan the stored records for raw PII; with an
         ``anchor`` also check that the anchored head and count are still there."""
         anchor = anchor or ChainAnchor()
         conn = self.db.connect("ledger")

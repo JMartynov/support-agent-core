@@ -1,4 +1,4 @@
-"""H-02: short summaries of a person's earlier tickets (``memory/earlier.py``)."""
+"""Short summaries of a person's earlier tickets (``memory/earlier.py``)."""
 
 from __future__ import annotations
 

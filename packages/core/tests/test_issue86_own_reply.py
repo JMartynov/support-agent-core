@@ -1,4 +1,4 @@
-"""Issue #86: an approved reply that this installation sent does not start another run."""
+"""An approved reply that this installation sent does not start another run."""
 
 from __future__ import annotations
 

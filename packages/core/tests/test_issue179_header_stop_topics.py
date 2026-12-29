@@ -1,4 +1,4 @@
-"""Issue #179: a request in the left-out header of a forwarded mail is a reason for a person."""
+"""A request in the left-out header of a forwarded mail is a reason for a person."""
 
 from __future__ import annotations
 

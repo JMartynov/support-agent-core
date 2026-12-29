@@ -1,4 +1,4 @@
-"""Searches an attachment on this computer and returns a short extract (H-13).
+"""Searches an attachment on this computer and returns a short extract.
 
 The result always says how much was read (``Coverage``): a file that was read in part must never
 look clean.

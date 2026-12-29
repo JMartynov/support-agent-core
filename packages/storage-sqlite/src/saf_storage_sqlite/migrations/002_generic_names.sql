@@ -1,4 +1,4 @@
--- S-02: generic names
+-- Generic names
 ALTER TABLE ticket_shadow RENAME COLUMN department_ref TO group_ref;
 
 DROP TRIGGER knowledge_fts_ai;

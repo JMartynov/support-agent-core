@@ -1,4 +1,4 @@
-"""Issue #58: a slow tenant pattern cannot block a ticket; the ticket goes to a person."""
+"""A slow tenant pattern cannot block a ticket; the ticket goes to a person."""
 
 from __future__ import annotations
 

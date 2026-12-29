@@ -1,4 +1,4 @@
-"""Money reserved and used for paid model calls, for each tenant and UTC day (G-06).
+"""Money reserved and used for paid model calls, for each tenant and UTC day.
 
 Whole millionths of one currency, never ``float``. ``reserve_spend`` reads the sums and writes the
 reservation in one ``BEGIN IMMEDIATE`` transaction, so parallel callers and processes cannot take

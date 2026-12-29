@@ -1,4 +1,4 @@
-"""H-13: which values of a file must not be repeated in a ticket. Narrow: no ordinary word."""
+"""Which values of a file must not be repeated in a ticket. Narrow: no ordinary word."""
 
 from __future__ import annotations
 

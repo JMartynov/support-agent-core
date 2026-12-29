@@ -1,4 +1,4 @@
-"""T-10 review round 1: one regression test (or more) per action point R1-R10 and the nits."""
+"""One regression test (or more) per action point R1-R10 and the nits."""
 
 from __future__ import annotations
 
@@ -346,7 +346,7 @@ def test_r8_failed_retry_does_not_downgrade_a_succeeded_ledger_row(tmp_path: Pat
     again = _propose(h, "t_clean", GOOD_PROPOSAL, cid)
     assert again["status"] == "WRITTEN" and again["already_existed"] is True
     assert h.rows("SELECT status FROM execution_ledger") == [{"status": "SUCCEEDED"}]
-    # The ledger rule itself (shared T-12 ledger since H-01): transitions are conditional, so a
+    # The ledger rule itself (shared ledger): transitions are conditional, so a
     # later failure never downgrades SUCCEEDED.
     key = h.backend.note_step_key("t_clean", cid)
     pending_only = {LedgerStatus.PENDING, LedgerStatus.RECONCILING}

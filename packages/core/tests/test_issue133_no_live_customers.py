@@ -1,4 +1,4 @@
-"""Issue #133: the code refuses customer replies to real recipients, whatever the configuration
+"""The code refuses customer replies to real recipients, whatever the configuration
 says. Only a change of ``LIVE_CUSTOMERS_APPROVED``, after a new decision of the owner, lifts it."""
 
 from __future__ import annotations

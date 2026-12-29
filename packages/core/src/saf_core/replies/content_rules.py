@@ -1,10 +1,10 @@
-"""Wording rules for a reply (H-07, ADR-013 section 7). Applied to folded text (look-alikes and
+"""Wording rules for a reply (ADR-013 section 7). Applied to folded text (look-alikes and
 compatibility forms reduced), so spelling tricks do not help.
 
 These are patterns: they find common wordings, not meaning. Every repeat is bounded, so the time
 grows linearly with the text. Each rule may be overridden only by a cited *public* article that
 contains the whole sentence: the words alone say too little ("we do not guarantee a refund" holds
-"guarantee a refund", issue #108).
+"guarantee a refund").
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ _SOURCES: dict[str, tuple[str, ...]] = {
         r"|(?:enter|type|write|paste)(?=[^.!?]{1,60}[.!?]\S)) "
         r"(?!(?:your|the|an?|it|this|that|one|them|same|no)\b)\S{2,40}(?: \S{1,40}){0,2}"
         rf" (?:as|for) (?:(?:the|your|an?|this) )?(?:new |temporary )?(?!logins?\b){LOGIN_DATA}\b",
-        # "Your new password, sunshine, works now", "the password is the ticket number" (#88).
+        # "Your new password, sunshine, works now", "the password is the ticket number".
         rf"\b{LOGIN_DATA} ?[,(] ?[^\s.,;()]{{3,40}} ?[,)] (?:now )?(?:is|are|works?|should|will)\b",
         r"\b(?:pass(?:word|phrase|code)|pin) is the (?:[\w-]{1,20}+ ){0,2}?"
         r"(?:number|name|id|code|date|address|birthday|reference)\b",
@@ -188,8 +188,9 @@ _IP = re.compile(
 )
 
 
-#: "Set bindIp to 127.0.0.1 instead of 0.0.0.0": the address that is to go, and it names no computer
-#: (issue #242). Only for this setting: "from 0.0.0.0 to localhost" can also be a firewall rule.
+#: "Set bindIp to 127.0.0.1 instead of 0.0.0.0": the address that is to go, and it names no
+#: computer. Only for this setting: "from 0.0.0.0 to localhost" can also be
+#: a firewall rule.
 _EVERY, _OWN = r"0\.0\.0\.0", r"(?:127\.0\.0\.1|localhost)"
 _BIND_IP = r"(?:the |die )?(?:value of |einstellung )?(?:net\.)?bindip"
 _OWN_ADDRESS_ONLY = re.compile(
@@ -258,7 +259,7 @@ def unlisted_address(text: str, cited: str, allowed: Collection[str]) -> bool:
 
 def unlisted_address_as_written(text: str, cited: str, allowed: Collection[str]) -> bool:
     """``unlisted_address`` for texts that are not folded. A domain with letters outside A-Z must be
-    listed or cited exactly: folded, "ex\u00e4mple.com" would pass as "example.com" (issue #199)."""
+    listed or cited exactly: folded, "ex\u00e4mple.com" would pass as "example.com"."""
     written = normalize("NFKC", text)
     source, listed = normalize("NFKC", cited).lower(), [normalize("NFKC", a) for a in allowed]
     if any(not n.isascii() and not _allowed(n, listed, source) for n in _domains(written)):
@@ -282,7 +283,7 @@ class RuleHit(NamedTuple):
 
 def _hits(label: str, read: str, match: re.Match[str], names: Collection[str]) -> list[RuleHit]:
     """What a match means. A sentence such as "the password is wrong" holds no value and is a
-    finding of its own (issue #73)."""
+    finding of its own."""
     words = match.group(0)
     if label == "contains_credential":
         return _value_hits(words, read, match, names)
@@ -294,7 +295,7 @@ def _hits(label: str, read: str, match: re.Match[str], names: Collection[str]) -
 
 
 def _supported_skip(read: str, match: re.Match[str], skips: SupportedSkips) -> list[RuleHit]:
-    """What a cited article says about an import and the validation of documents (issue #162)."""
+    """What a cited article says about an import and the validation of documents."""
     if skips.hold(read, *match.span()):
         return [RuleHit(DATA_VALIDATION, match.group())]
     return []

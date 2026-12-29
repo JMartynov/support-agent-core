@@ -1,4 +1,4 @@
-"""Level 1 of the evals pyramid: deterministic code evals ($0, every PR) (T-15 FR-15-06).
+"""Level 1 of the evals pyramid: deterministic code evals ($0, every PR).
 
 Each case runs the real core components, no model:
 
@@ -49,7 +49,7 @@ from .cases import EvalCase, Observed, read_jsonl
 Visibility = Literal["public", "internal"]
 
 Status = Literal["PASS", "FAIL", "SKIP"]
-#: fixture redaction names (T-03) -> ``strip_pii`` kinds
+#: fixture redaction names -> ``strip_pii`` kinds
 REDACTION_KINDS: Mapping[str, str] = {
     "mongodb_password": "MONGODB_URI",
     "mongodb_uri": "MONGODB_URI",
@@ -271,7 +271,7 @@ def check_ledger(case: EvalCase, default_max: int) -> CheckResult:
 
 
 def knowledge_item(row: Mapping[str, Any]) -> CanonicalKnowledgeItem:
-    """A T-03 knowledge fixture row (``content`` = body) as the canonical DTO."""
+    """A knowledge fixture row (``content`` = body) as the canonical DTO."""
     return CanonicalKnowledgeItem.model_validate(
         {
             **row,

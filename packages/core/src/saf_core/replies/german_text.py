@@ -1,4 +1,4 @@
-"""What the German wording rules share (issue #199): spellings, sentence parts and login data.
+"""What the German wording rules share: spellings, sentence parts and login data.
 
 The rules read folded text, in which "ä" is "a", and people also write "ae" and "ss". A pattern is
 written with its umlauts and "ß"; ``german`` makes it match every spelling.

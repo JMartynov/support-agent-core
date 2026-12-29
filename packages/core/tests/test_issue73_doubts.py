@@ -1,4 +1,4 @@
-"""Issue #73, ADR-013 section 7: doubtful wording is shown to a person, who confirms each passage.
+"""ADR-013 section 7: doubtful wording is shown to a person, who confirms each passage.
 Everything that is certain stays refused; nobody but a person at a terminal can confirm."""
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def test_more_than_three_doubts_are_refused(bench: ReplyBench) -> None:
 
 # ------------------------------------------------------------------ real values stay certain
 
-#: Only a request or no rule at all was found in these before the review of #84.
+#: Only a request or no rule at all was found in these before a review.
 HELD = [
     "Enter Winter2026 as the password.",
     "Please enter the password Winter2026! in the dialog.",

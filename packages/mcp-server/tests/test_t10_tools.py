@@ -1,4 +1,4 @@
-"""T-10 tool tests TC-10-01 … TC-10-10 and edge cases EC-10-02, EC-10-05, EC-10-06."""
+"""Tool tests and edge cases."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def _search(h: Harness) -> None:
     h.ok("search_knowledge", {"query": "querySrv ENOTFOUND SRV lookup"})
 
 
-# ------------------------------------------------------------------ TC-10-01
+# ------------------------------------------------------------------
 
 
 def test_tc_10_01_three_tools_without_any_option(tmp_path: Path) -> None:
@@ -79,7 +79,7 @@ def test_tc_10_01_unknown_tool_is_refused(tmp_path: Path) -> None:
     assert result.is_error
 
 
-# ------------------------------------------------------------------ TC-10-02
+# ------------------------------------------------------------------
 
 
 def _modules_and_names(node: ast.AST) -> tuple[list[str], list[str]]:
@@ -127,7 +127,7 @@ def test_tc_10_02_check_catches_an_llm_import(tmp_path: Path) -> None:
     assert len(_llm_references(probe)) == 3
 
 
-# ------------------------------------------------------------------ TC-10-03 / EC-10-02
+# ------------------------------------------------------------------
 
 
 def test_tc_10_03_no_tenant_or_acl_in_any_schema(tmp_path: Path) -> None:
@@ -177,7 +177,7 @@ def test_tc_10_03_foreign_acl_ticket_is_refused(tmp_path: Path) -> None:
         assert result.is_error and "NOT_FOUND" in text_of(result), tool
 
 
-# ------------------------------------------------------------------ TC-10-04
+# ------------------------------------------------------------------
 
 
 def test_tc_10_04_dirty_ticket_bundle_is_wrapped_masked_and_capped(tmp_path: Path) -> None:
@@ -203,7 +203,7 @@ def test_tc_10_04_clean_ticket_is_not_flagged(tmp_path: Path) -> None:
     assert "requester_ref" not in bundle and "custom_fields" not in bundle  # allowlist DTO
 
 
-# ------------------------------------------------------------------ TC-10-05
+# ------------------------------------------------------------------
 
 
 def test_tc_10_05_progressive_disclosure(tmp_path: Path) -> None:
@@ -243,7 +243,7 @@ def test_tc_10_05_page_out_of_range_is_empty(tmp_path: Path) -> None:
     assert h.call("read_ticket:history", {"ticket_id": "t_clean", "page": 0}).is_error
 
 
-# ------------------------------------------------------------------ TC-10-06
+# ------------------------------------------------------------------
 
 
 def _sla_ticket() -> dict[str, object]:
@@ -263,7 +263,7 @@ def _sla_ticket() -> dict[str, object]:
 
 
 def test_tc_10_06_sla_is_computed_in_code(tmp_path: Path) -> None:
-    # this helpdesk says that nobody waits in "open"; without that it is unknown (issue #111)
+    # this helpdesk says that nobody waits in "open"; without that it is unknown
     h = Harness(
         tmp_path, [_sla_ticket()], core=settings(policy={"not_waiting_statuses": ["new", "open"]})
     )
@@ -278,7 +278,7 @@ def test_tc_10_06_sla_is_computed_in_code(tmp_path: Path) -> None:
 
 
 def test_tc_10_06_no_events_means_an_unknown_waiting_time(tmp_path: Path) -> None:
-    """Issue #111: empty and explained, never a 0 that looks like "nobody waited"."""
+    """Empty and explained, never a 0 that looks like "nobody waited"."""
     h = Harness(tmp_path, [CLEAN])
     sla = h.ok("read_ticket:times", {"ticket_id": "t_clean"})
     assert sla["waiting_client_min"] is None and sla["waiting_staff_min"] is None
@@ -311,7 +311,7 @@ def test_episodic_context_with_customer_graph(tmp_path: Path) -> None:
     assert ctx["source"] == "customer_context"
 
 
-# ------------------------------------------------------------------ TC-10-07 / EC-10-05
+# ------------------------------------------------------------------
 
 
 def test_tc_10_07_fabricated_kb_is_blocked_before_any_post(tmp_path: Path) -> None:
@@ -362,7 +362,7 @@ def test_invalid_proposal_is_rejected_with_field_names(tmp_path: Path) -> None:
     assert "(unknown field)" in out["errors"] and h.adapter.post_calls == 0
 
 
-# ------------------------------------------------------------------ TC-10-08
+# ------------------------------------------------------------------
 
 
 def test_tc_10_08_refund_proposal_goes_to_hitl_pause(tmp_path: Path) -> None:
@@ -398,7 +398,7 @@ def test_tc_10_08_access_reset_in_the_draft_alone_is_caught(tmp_path: Path) -> N
     assert out["status"] == "HITL_PAUSE" and "stop_topic:access_reset" in out["reasons"]
 
 
-# ------------------------------------------------------------------ TC-10-09 / EC-10-04
+# ------------------------------------------------------------------
 
 
 def test_tc_10_09_two_laptops_write_exactly_one_note(tmp_path: Path) -> None:
@@ -451,7 +451,7 @@ def test_tc_10_09_agent_notes_do_not_change_the_correlation_id(tmp_path: Path) -
     assert _correlation(h, "t_clean") == before
 
 
-# ------------------------------------------------------------------ TC-10-10 / EC-10-06
+# ------------------------------------------------------------------
 
 
 def test_tc_10_10_nothing_is_applied_and_a_dry_run_plan_is_returned(tmp_path: Path) -> None:
@@ -518,7 +518,8 @@ def test_queue_for_human_approval_records_run_and_safe_note(tmp_path: Path) -> N
     assert "Sure, call me" not in notes[0]  # the reply draft never goes into the note
     states = {r["fsm_state"] for r in h.rows("SELECT fsm_state FROM workflow_runs")}
     assert states == {"sales_follow_up_candidate"}
-    # The marker keeps the old word: a request from before S-02 is recognised when it is repeated.
+    # The marker keeps the old word: a request from before the generic
+    # names is recognised when it is repeated.
     (note,) = [e for e in h.adapter._tickets["t_clean"].entries if e["kind"] == "internal_note"]
     assert ".hitl.discovery-call-candidate." in str(note["correlation_id"])
     assert h.call(
@@ -527,7 +528,7 @@ def test_queue_for_human_approval_records_run_and_safe_note(tmp_path: Path) -> N
     ).is_error
 
 
-# ------------------------------------------------------------------ FR-10-04 unknown outcome
+# ------------------------------------------------------------------ unknown outcome
 
 
 def test_write_timeout_returns_unknown_outcome_without_retry(tmp_path: Path) -> None:
@@ -539,12 +540,12 @@ def test_write_timeout_returns_unknown_outcome_without_retry(tmp_path: Path) -> 
         {"ticket_id": "t_clean", "content": GOOD_PROPOSAL, "correlation_id": cid},
     )
     assert out["status"] == "UNKNOWN_OUTCOME" and out["correlation_id"] == cid
-    # H-01 review R2: inside the reconcile window the client may repeat the same call; the
+    # Inside the reconcile window the client may repeat the same call; the
     # repeat only checks (never a second POST).
     assert "never sends it twice" in out["next_step"].lower()
     assert h.adapter.post_calls == 1
     ledger = h.rows("SELECT status FROM execution_ledger")
-    assert ledger == [{"status": "RECONCILING"}]  # H-01: open until the reconcile window ends
+    assert ledger == [{"status": "RECONCILING"}]  # Open until the reconcile window ends
 
 
 def test_write_timeout_after_commit_is_reconciled(tmp_path: Path) -> None:

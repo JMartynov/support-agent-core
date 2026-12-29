@@ -1,4 +1,4 @@
-"""Where downloaded attachments are kept on the engineer's computer (H-13).
+"""Where downloaded attachments are kept on the engineer's computer.
 
 ``<root>/<hash of tenant and ticket>/<hash of file id>.bin``. No name chosen by a customer is ever
 used as a path. The time of the file is the time of the download; there is no other record.

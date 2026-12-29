@@ -1,7 +1,6 @@
-"""Functional tests for T-02 (TC-02-01 … TC-02-07).
+"""Functional tests of the repository boundaries.
 
-TC-02-08/09 run in osticket-ai-bridge (tests/release_test.sh), TC-02-10 and TC-02-12 in CI,
-TC-02-11 outside this repository.
+Those of the plugin run in osticket-ai-bridge (tests/release_test.sh).
 """
 
 from __future__ import annotations
@@ -195,7 +194,7 @@ def gitleaks_findings(tmp_path_factory: pytest.TempPathFactory) -> dict[str, set
 
 @pytest.mark.parametrize("case", sorted(GITLEAKS_CASES))
 def test_tc_02_04_gitleaks_cases(gitleaks_findings: dict[str, set[str]], case: str) -> None:
-    """TC-02-04 / AC-02-03: real-looking secrets fail; placeholders and anchored FAKE_ pass."""
+    """Real-looking secrets fail; placeholders and anchored FAKE_ pass."""
     should_leak = GITLEAKS_CASES[case][1]
     assert bool(gitleaks_findings[case]) is should_leak, gitleaks_findings
 

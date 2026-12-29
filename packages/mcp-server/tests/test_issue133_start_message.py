@@ -1,4 +1,4 @@
-"""Issue #133: a refused configuration is one sentence on the screen, not a traceback."""
+"""A refused configuration is one sentence on the screen, not a traceback."""
 
 from __future__ import annotations
 

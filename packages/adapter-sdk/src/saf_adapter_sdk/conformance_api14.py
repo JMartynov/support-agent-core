@@ -1,4 +1,4 @@
-"""Conformance check of adapter API 1.4: CONF-27, the names of the sending keys (core #112)."""
+"""Conformance check of adapter API 1.4: CONF-27, the names of the sending keys."""
 
 from __future__ import annotations
 

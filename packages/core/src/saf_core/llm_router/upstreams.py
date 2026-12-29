@@ -1,4 +1,4 @@
-"""``ChatUpstream``: one (provider, model, region) endpoint the router can call (T-14).
+"""``ChatUpstream``: one (provider, model, region) endpoint the router can call.
 
 Five thin implementations on ``httpx`` (no SDK wrappers, ADR-001):
 
@@ -208,7 +208,7 @@ def http_error(status: int, retry_after: float | None = None) -> LLMError:
 
 class FakeLLMClient:
     """Deterministic client for CI: scripted answers or a responder function; records requests.
-    Cost is unknown (``None``): a fake model has no registry price (FR-14-04)."""
+    Cost is unknown (``None``): a fake model has no registry price."""
 
     def __init__(
         self, responses: Sequence[str] | Responder = (), *, model_id: str = "fake-llm"

@@ -1,4 +1,4 @@
-"""``saf-cli evals run`` — the evals pyramid from the command line (T-15).
+"""``saf-cli evals run`` — the evals pyramid from the command line.
 
     saf-cli evals run --tier code,trajectory --fixtures fixtures/generic_suite_v1.jsonl
     saf-cli evals run --tier code --fixtures suite.jsonl --observed state/run_agent_r1.json
@@ -71,7 +71,7 @@ class UsageError(Exception):
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="saf-cli evals", description="evals pyramid (T-15)")
+    parser = argparse.ArgumentParser(prog="saf-cli evals", description="evals pyramid")
     groups = parser.add_subparsers(dest="group", required=True)
     commands = groups.add_parser("evals").add_subparsers(dest="command", required=True)
     cmd = commands.add_parser("run", help="run evals tiers")

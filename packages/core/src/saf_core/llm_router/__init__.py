@@ -1,1 +1,1 @@
-"""llm_router (T-06)."""
+"""llm_router."""

@@ -1,5 +1,5 @@
-"""H-01: Mode B note writes on the shared T-12 Execution Ledger and WriteReconciler
-(H01-TC-01 … H01-TC-12). Time is injected through ``McpBackend.now`` (the ledger clock)."""
+"""Mode B note writes on the shared Execution Ledger and WriteReconciler.
+Time is injected through ``McpBackend.now`` (the ledger clock)."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def _hard_abort(h: Harness) -> None:
     h.adapter.get_capabilities = caps  # type: ignore[method-assign]
 
 
-# ------------------------------------------------------------------ H01-TC-01
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_01_pending_with_lease_before_the_post_then_succeeded(tmp_path: Path) -> None:
@@ -110,7 +110,7 @@ def test_h01_tc_01_pending_with_lease_before_the_post_then_succeeded(tmp_path: P
     assert done.payload_hash == note_payload_hash("t_clean", cid)
 
 
-# ------------------------------------------------------------------ H01-TC-02
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_02_succeeded_step_returns_the_cached_note_without_adapter_calls(
@@ -132,7 +132,7 @@ def test_h01_tc_02_succeeded_step_returns_the_cached_note_without_adapter_calls(
     assert lookups == [] and h.adapter.post_calls == 1
 
 
-# ------------------------------------------------------------------ H01-TC-03
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_03_timeout_after_commit_is_found_by_the_immediate_lookup(tmp_path: Path) -> None:
@@ -144,7 +144,7 @@ def test_h01_tc_03_timeout_after_commit_is_found_by_the_immediate_lookup(tmp_pat
     assert len(h.notes("t_clean")) == 1
 
 
-# ------------------------------------------------------------------ H01-TC-04 / 05
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_04_unknown_outcome_stays_reconciling_and_is_never_reposted(tmp_path: Path) -> None:
@@ -175,7 +175,7 @@ def test_h01_tc_05_a_later_call_settles_the_step_when_the_note_appears(tmp_path:
     assert h.adapter.post_calls == 1
 
 
-# ------------------------------------------------------------------ H01-TC-06 (branch B)
+# ------------------------------------------------------------------ branch B
 
 
 def test_h01_tc_06_branch_b_after_the_window_is_ambiguous_and_never_reposted(
@@ -204,7 +204,7 @@ def test_h01_tc_06_branch_b_after_the_window_is_ambiguous_and_never_reposted(
     assert _status(h, cid) == "SUCCEEDED" and h.adapter.post_calls == 1
 
 
-# ------------------------------------------------------------------ H01-TC-07 (branch A)
+# ------------------------------------------------------------------ branch A
 
 
 def test_h01_tc_07_branch_a_after_the_window_writes_again_with_the_same_anchor(
@@ -223,7 +223,7 @@ def test_h01_tc_07_branch_a_after_the_window_writes_again_with_the_same_anchor(
     assert _status(h, cid) == "SUCCEEDED"
 
 
-# ------------------------------------------------------------------ H01-TC-08 (lease)
+# ------------------------------------------------------------------ lease
 
 
 def _foreign_lease(h: Harness, cid: str) -> None:
@@ -263,7 +263,7 @@ def test_h01_tc_08_expired_lease_is_only_reconciled(tmp_path: Path, note_exists:
         assert out["status"] == "UNKNOWN_OUTCOME" and _status(h, cid) == "RECONCILING"
 
 
-# ------------------------------------------------------------------ H01-TC-09
+# ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("stored", [False, True])
@@ -307,7 +307,7 @@ def test_h01_tc_09_unexpected_error_after_the_post_with_an_open_step_is_unknown(
     assert _status(h, cid) == "PENDING" and len(h.notes("t_clean")) == 1
 
 
-# ------------------------------------------------------------------ H01-TC-10
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_10_refused_before_send_is_failed_and_leased_again(tmp_path: Path) -> None:
@@ -331,7 +331,7 @@ def test_h01_tc_10_refused_before_send_is_failed_and_leased_again(tmp_path: Path
     assert step is not None and step.status == "SUCCEEDED" and step.correlation_id == cid
 
 
-# ------------------------------------------------------------------ H01-TC-11
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_11_failed_audit_append_leaves_a_minimal_chain_entry(
@@ -380,7 +380,7 @@ def test_h01_tc_11_audit_that_always_fails_is_reported_not_raised(
     assert runs[0]["finished_at"]
 
 
-# ------------------------------------------------------------------ H01-TC-12
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_12_audit_record_carries_the_ledger_fields(tmp_path: Path) -> None:
@@ -393,7 +393,7 @@ def test_h01_tc_12_audit_record_carries_the_ledger_fields(tmp_path: Path) -> Non
     assert not [s for s in SECRETS if s in json.dumps(record)]
 
 
-# ------------------------------------------------------------------ H01-TC-19 / 20 (review round 1)
+# ------------------------------------------------------------------
 
 
 class StaleLookups:
@@ -463,7 +463,7 @@ def test_h01_tc_20_failed_local_step_also_looks_up_before_the_version_check(
     assert _status(h, cid) == "SUCCEEDED"
 
 
-# ------------------------------------------------------------------ H01-TC-21 (review round 2)
+# ------------------------------------------------------------------
 
 UNGROUNDED = {"triage": {"topic": "connectivity_dns"}, "draft": {"text": "Follow KB-9999."}}
 
@@ -501,7 +501,7 @@ def _laptop_b_same_db(h: Harness) -> Any:
     return build_server(h.laptop("laptop_a"))  # the same SQLite file, a fresh session
 
 
-# ------------------------------------------------------------------ H01-TC-21 (review round 3)
+# ------------------------------------------------------------------
 
 RISKY = {
     "triage": {"topic": "connectivity_dns"},
@@ -581,7 +581,7 @@ def test_h01_tc_21_failed_existing_note_lookup_is_ignored(tmp_path: Path) -> Non
     assert out["ungrounded_entities"] == ["KB-9999"]
 
 
-# ------------------------------------------------------------------ H01-TC-22 (review round 3)
+# ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("ambiguous", [False, True])

@@ -1,4 +1,4 @@
-"""Releases of single pictures, in their own SQLite file (issue #261): ids (also the staff id of
+"""Releases of single pictures, in their own SQLite file: ids (also the staff id of
 the person who released), hashes and times.
 
 The MCP server reads it and deletes old rows at its start. It holds no signature: whoever can write

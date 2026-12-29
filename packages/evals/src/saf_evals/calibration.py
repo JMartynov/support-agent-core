@@ -1,5 +1,5 @@
-"""Judge calibration: Cohen's Kappa, raw agreement, error-class recall and the prevalence paradox
-(T-15 FR-15-07), plus the golden-set stratification check.
+"""Judge calibration: Cohen's Kappa, raw agreement, error-class recall and the prevalence paradox,
+plus the golden-set stratification check.
 
 On a skewed sample raw agreement is misleading: if 48 of 50 answers are good and the judge always
 says "good", agreement is 0.96 although the judge never found an error. Kappa corrects for chance
@@ -97,7 +97,7 @@ def compute_calibration_metrics(
     errors = [i for i, label in enumerate(human) if label == error_class]
     recall = sum(judge[i] == error_class for i in errors) / len(errors) if errors else None
     majority = max(Counter(human).values()) / n
-    # FR-15-07: one class dominates and kappa dropped although raw agreement looks high
+    # One class dominates and kappa dropped although raw agreement looks high
     warning = (
         majority > limits.prevalence_share
         and raw > limits.prevalence_share

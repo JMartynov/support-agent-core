@@ -1,4 +1,4 @@
-"""Issue #167: a company's own working rules in the chat guide. They only add text for Claude."""
+"""A company's own working rules in the chat guide. They only add text for Claude."""
 
 from __future__ import annotations
 
@@ -132,7 +132,7 @@ NO_TOOLS = ("approve_customer_reply", "send_customer_reply", "close_ticket")
 def _prepared(h: ReplyHarness) -> list[Any]:
     results = []
     for on, text in REPLIES:
-        h.ok("read_ticket", {"ticket_id": on, "open_for_writing": True})  # moves on (#164)
+        h.ok("read_ticket", {"ticket_id": on, "open_for_writing": True})  # moves on
         results.append(h.prepare(on, text))
     # The next step of a prepared reply names its random id.
     steps = [r["next_step"].replace((r["reply"] or {}).get("reply_id", "-"), "ID") for r in results]

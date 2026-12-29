@@ -1,7 +1,7 @@
 [project]
 name = "saf-testkit"
 version = "0.1.0"
-description = "Development tools: drive a real Claude session against the MCP server, with billing guards (S-01)"
+description = "Development tools: drive a real Claude session against the MCP server, with billing guards"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 # A development package: no product package may depend on it (scripts/check_repo_boundaries.py).

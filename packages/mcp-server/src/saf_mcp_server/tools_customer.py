@@ -1,4 +1,4 @@
-"""The part ``other_tickets`` of ``read_ticket``: what else this customer has open or had (#103).
+"""The part ``other_tickets`` of ``read_ticket``: what else this customer has open or had.
 
 The adapter gets the scopes and applies them before it cuts the list; they are checked again here.
 What is shown is remembered (``other_tickets.remembering``) and is no evidence for a note or a reply

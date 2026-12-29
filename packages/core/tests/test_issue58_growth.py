@@ -1,4 +1,4 @@
-"""Issue #58: no expression that reads customer text grows faster than linearly.
+"""No expression that reads customer text grows faster than linearly.
 
 Every ``re`` pattern in the packages is collected, so a new one is measured without being listed
 here. Each gets hostile texts derived from its own structure (``hostile_text``); the time at double
@@ -167,7 +167,7 @@ def _run_all(pattern: re.Pattern[str]) -> Callable[[str], object]:
     return lambda text: sum(1 for _ in pattern.finditer(text))
 
 
-#: The texts reported in issue #58 and its reviews, whatever the generator finds.
+#: The texts that were once slow, whatever the generator finds.
 REPORTED = [
     Hostile("", "1,"),
     Hostile("", "A1-"),

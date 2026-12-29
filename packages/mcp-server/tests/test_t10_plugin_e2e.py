@@ -1,4 +1,4 @@
-"""TC-10-09 / AC-10-03 against an installed adapter plugin's emulated helpdesk (opt-in).
+"""Note writes against an installed adapter plugin's emulated helpdesk (opt-in).
 
 The core never names a plugin (ADR-012): the simulation backend and its settings come from the
 environment. Two laptops = two MCP backends with separate SQLite databases whose adapters talk to
@@ -11,7 +11,7 @@ one emulated helpdesk (two sim-backend instances over the same emulator state).
     SAF_MCP_E2E_ACL_SCOPES=support,all                         (default)
 
 ``{tmp}`` and ``{root}`` in the settings are replaced by the test's tmp_path and the repo root.
-Skipped when the variables are unset or the plugin is not installed (T-10: CI has no plugin).
+Skipped when the variables are unset or the plugin is not installed (CI has no plugin).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[3]
 NAME = os.environ.get("SAF_MCP_E2E_SIM_BACKEND", "")
 pytestmark = pytest.mark.skipif(
     not NAME or NAME not in list_sim_backends(),
-    reason="T-10 opt-in: set SAF_MCP_E2E_SIM_BACKEND to an installed simulation backend",
+    reason="opt-in: set SAF_MCP_E2E_SIM_BACKEND to an installed simulation backend",
 )
 
 

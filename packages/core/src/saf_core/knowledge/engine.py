@@ -1,4 +1,4 @@
-"""Small-corpus No-RAG knowledge engine on SQLite FTS5/BM25 (FR-06-05, invariant 4).
+"""Small-corpus No-RAG knowledge engine on SQLite FTS5/BM25 (invariant 4).
 
 The SQL pre-filter (tenant, ACL scope, visibility, ``status='active'``, validity dates, approved
 source types) selects the allowed rows *before* the FTS5 MATCH ranks them, so a foreign or stale
@@ -24,7 +24,7 @@ from ..models import AuthContext, KnowledgeHit
 
 log = logging.getLogger(__name__)
 Visibility = Literal["public", "internal"]
-#: T-15: chunk ids of the curated review queue (``review_queue.py``). The helpdesk sync never
+#: Chunk ids of the curated review queue (``review_queue.py``). The helpdesk sync never
 #: writes or deprecates them: they are approved locally, not in the helpdesk.
 QUEUE_PREFIX = "kbq-"
 _BREAK = re.compile(r"[\W_]")
@@ -133,7 +133,7 @@ ORDER BY bm25(knowledge_fts), k.chunk_id
 LIMIT :limit
 """
 )
-#: The same pre-filter without a question: how much is there to find at all (G-07)?
+#: The same pre-filter without a question: how much is there to find at all?
 #: Templates come another way than articles, so they would hide a broken import of the articles.
 _COUNT_SQL = (  # constant SQL; every value is a bound parameter
     _ALLOWED_CTE  # noqa: S608
@@ -150,7 +150,7 @@ SELECT k.chunk_id FROM knowledge_chunks k
 WHERE k.id IN (SELECT id FROM allowed) AND k.chunk_id IN (SELECT value FROM json_each(:ids))
 """
 )
-#: The same pre-filter with the article text, for articles named by id (H-07).
+#: The same pre-filter with the article text, for articles named by id.
 _ARTICLES_SQL = (  # constant SQL; every value is a bound parameter
     _ALLOWED_CTE  # noqa: S608
     + """
@@ -185,7 +185,7 @@ def _words(text: str) -> Iterator[str]:
 def fts_query(text: str) -> str:
     """Quote every term so customer text can never use FTS5 query syntax. The number of terms is
     limited, so what a web form says about the problem comes first, then its short values; its
-    labels are left out (issue #57)."""
+    labels are left out."""
     ordered = f"{problem_text(text)}\n{without_labels(text)}"
     terms = dict.fromkeys(w for w in _words(ordered) if w not in _STOPWORDS)
     plain = [t for t in terms if t.isascii()][:_MAX_TERMS]
@@ -246,7 +246,7 @@ class KnowledgeEngine:
 
         The sync is a full snapshot: in the same transaction, the tenant's active chunks that are
         no longer in it (withdrawn articles) become ``deprecated``, so they are neither found nor
-        citable any more. Items whose id uses the review-queue prefix are skipped (T-15): a
+        citable any more. Items whose id uses the review-queue prefix are skipped: a
         helpdesk article can never overwrite, or approve, a curated queue item.
         """
         conn = self._db.connect("default")
@@ -327,7 +327,7 @@ class KnowledgeEngine:
         visibility: Visibility,
         ref_time: datetime,
     ) -> list[KnowledgeHit]:
-        """``admitted_ids`` with title and body (H-07)."""
+        """``admitted_ids`` with title and body."""
         rows = self._rows(_ARTICLES_SQL, _by_id(chunk_ids, auth_ctx, visibility, ref_time))
         return [KnowledgeHit(kb_id=r[0], title=r[1], source_type=r[2], body=r[3]) for r in rows]
 

@@ -1,4 +1,4 @@
-"""Shared helpers of the T-15 memory tests (TC-15-01…07 and the review-round files)."""
+"""Shared helpers of the memory tests."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def _seed_subjects(db: Database, blobs: Path) -> None:
 
 
 def erasure_copy(db_path: Path) -> list[str]:
-    """The second copy of the list of erasures (G-09), in another folder than the database."""
+    """The second copy of the list of erasures, in another folder than the database."""
     folder = db_path.parent / "other-disk"
     folder.mkdir(exist_ok=True)
     return ["--erasure-copy", str(folder / "saf_erasures.jsonl")]

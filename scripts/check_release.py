@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Is a repository ready to be released? (T-11, TC-11-03 to TC-11-05)
+"""Is a repository ready to be released?
 
 Checks licence file, broken links in Markdown files and fields that only the owner can fill, such as
 the address of the pilot form. Open fields are a warning in a draft and an error with
-``--strict-publish``: nothing can be published with a placeholder in it by accident (EC-11-01).
+``--strict-publish``: nothing can be published with a placeholder in it by accident.
 
 Usage: python scripts/check_release.py [--root PATH] [--strict-publish]
 Exit code 0 when ready, 1 otherwise. Prints a JSON report.

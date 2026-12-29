@@ -1,4 +1,4 @@
-"""Records of a ticket change that waits for a person (issue #102)."""
+"""Records of a ticket change that waits for a person."""
 
 from __future__ import annotations
 

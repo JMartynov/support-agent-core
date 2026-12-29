@@ -1,4 +1,4 @@
-"""``saf-cli memory`` and ``saf-cli gdpr`` (T-15 FR-15-04, NFR-15-02).
+"""``saf-cli memory`` and ``saf-cli gdpr``.
 
     saf-cli memory purge-expired --tenant t1 --db agent.db [--now <iso>] [--blob-dir ./blobs]
     saf-cli gdpr delete-subject --tenant t1 --subject subj_pseudo_42 --db agent.db --dry-run
@@ -11,13 +11,13 @@
 ``delete-subject`` without ``--confirm`` is a dry run: it prints counters and deletes nothing.
 ``--staging-file`` (repeatable) names golden-staging JSONL files from which the lines of the
 subject's review-queue candidates are removed.
-G-09: a confirmed erasure is first written to ``saf_erasures.jsonl`` next to ``--db`` and to the
+A confirmed erasure is first written to ``saf_erasures.jsonl`` next to ``--db`` and to the
 copy that ``--erasure-copy`` names (``.erasure_list``); without both nothing is erased. After a
 restore ``repeat-erasures`` erases again who was erased since ``--since`` (the start of the backup
 minus one hour); without ``--confirm`` it only counts. ``--all`` repeats the whole list, also for
 people whose data was stored again, lawfully, before the backup. One failure does not stop the
 others: ``done`` and ``not_done`` count the people, and the same call can be repeated.
-``--replies-db`` names the customer-reply store (H-07); it is required when ``saf_replies.sqlite``
+``--replies-db`` names the customer-reply store; it is required when ``saf_replies.sqlite``
 lies next to ``--db``, so that an erasure does not silently leave it out. A store with another name
 or in another folder cannot be noticed: name it yourself.
 Output is one JSON object with ids and counts only (never the subject reference or stored text).

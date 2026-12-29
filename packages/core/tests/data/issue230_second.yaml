@@ -1,4 +1,4 @@
-# Issue #230: a second set, written before the rules and never used to tune them. All made up.
+# A second set, written before the rules and never used to tune them. All made up.
 # The test records what the rules find; a miss is listed there and stays a known limit.
 security:
   risky:

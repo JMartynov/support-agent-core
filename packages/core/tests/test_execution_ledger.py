@@ -1,6 +1,4 @@
-"""T-12 Execution Ledger: two-phase write, payload hash, lease, blocked re-sends.
-
-TC-12-01 … TC-12-05, TC-12-13, NFR-12-02."""
+"""Execution Ledger: two-phase write, payload hash, lease, blocked re-sends."""
 
 from __future__ import annotations
 
@@ -39,14 +37,14 @@ def test_payload_hash_is_canonical_json() -> None:
     assert payload_hash({"a": "x"}) != payload_hash({"a": "y"})
 
 
-# ------------------------------------------------------------------ TC-12-01
+# ------------------------------------------------------------------
 def test_tc_12_01_happy_path_pending_then_succeeded_with_full_sync(tmp_path: Path) -> None:
     r = rig(tmp_path)
     remote = Remote()
     seen: list[str | None] = []
 
     async def post_checking_pending(correlation_id: str) -> str:
-        # FR-12-01: the PENDING row is committed (visible to another connection) before the POST.
+        # The PENDING row is committed (visible to another connection) before the POST.
         conn = r.db.connect("default")
         try:
             row = get_ledger_step(conn, *key().as_tuple())
@@ -75,7 +73,7 @@ def test_nfr_12_02_ledger_connection_is_synchronous_full(tmp_path: Path) -> None
         conn.close()
 
 
-# ------------------------------------------------------------------ TC-12-02
+# ------------------------------------------------------------------
 def test_tc_12_02_succeeded_same_payload_is_skipped_without_network(tmp_path: Path) -> None:
     r = rig(tmp_path)
     first = Remote()
@@ -87,7 +85,7 @@ def test_tc_12_02_succeeded_same_payload_is_skipped_without_network(tmp_path: Pa
     assert again.posts == 0 and again.lookups == 0  # 0 network calls
 
 
-# ------------------------------------------------------------------ TC-12-03
+# ------------------------------------------------------------------
 @pytest.mark.parametrize("first_fault", [None, "timeout"])
 def test_tc_12_03_payload_mismatch_is_refused(tmp_path: Path, first_fault: str | None) -> None:
     r = rig(tmp_path)
@@ -99,7 +97,7 @@ def test_tc_12_03_payload_mismatch_is_refused(tmp_path: Path, first_fault: str |
     assert other.posts == 0 and other.lookups == 0
 
 
-# ------------------------------------------------------------------ TC-12-04
+# ------------------------------------------------------------------
 def test_tc_12_04_active_lease_is_in_progress(tmp_path: Path) -> None:
     r = rig(tmp_path)
     owner_b = ExecutionLedger(r.db, clock=r.clock, lease_sec=120, owner="worker-b")
@@ -125,7 +123,7 @@ def test_lease_renewal_extends_expiry(tmp_path: Path) -> None:
     assert not other.renew_lease(key())  # only the owner renews
 
 
-# ------------------------------------------------------------------ TC-12-05
+# ------------------------------------------------------------------
 def test_tc_12_05_expired_lease_is_recovered_to_reconciling(tmp_path: Path) -> None:
     r = rig(tmp_path, lease_sec=60)
     r.ledger.acquire(key(), "h", "saf-corr-0")  # the worker "crashes" after PENDING
@@ -150,7 +148,7 @@ def test_expired_lease_seen_by_execute_reconciles_instead_of_posting(tmp_path: P
     assert remote.posts == 0
 
 
-# ------------------------------------------------------------------ TC-12-13
+# ------------------------------------------------------------------
 @pytest.mark.parametrize("status", ["RECONCILING", "AMBIGUOUS"])
 def test_tc_12_13_reconciling_or_ambiguous_blocks_a_new_post(tmp_path: Path, status: str) -> None:
     r = rig(tmp_path)

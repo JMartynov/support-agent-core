@@ -1,4 +1,4 @@
-"""The list of erasures outside the database (G-09, safe restore).
+"""The list of erasures outside the database (safe restore).
 
 A restored backup brings back people whose data was erased after it was made. This list says whom to
 erase again. It holds only the tenant, the opaque reference of the person and the time, one JSON

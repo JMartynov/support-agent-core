@@ -1,4 +1,4 @@
-"""Issue #172 through the tool itself: who can cancel the subscription is no stop topic."""
+"""Through the tool itself: who can cancel the subscription is no stop topic."""
 
 from __future__ import annotations
 

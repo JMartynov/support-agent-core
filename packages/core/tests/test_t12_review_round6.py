@@ -1,4 +1,4 @@
-"""T-12 review round 6: regression tests (each failed on bb88735)."""
+"""Regression tests."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def test_r6_1_replayed_event_after_a_new_message_answers_it(tmp_path: Path) -> N
 
 
 def test_r6_1_note_correlation_id_is_stable_per_message(tmp_path: Path) -> None:
-    """AC-06-03 still holds: two events for the same message use the same note anchor."""
+    """Two events for the same message use the same note anchor."""
     h = Harness(tmp_path, [ticket("t_s", "Cannot connect to the cluster", SRV)], llm=rule_based())
     first, second = h.run("t_s", "ev1"), h.run("t_s", "ev2")
     assert first.correlation_id == second.correlation_id and h.adapter.post_calls == 1

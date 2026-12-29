@@ -1,10 +1,10 @@
-"""The Mode A headless runner (FR-06-01 … FR-06-10).
+"""The Mode A headless runner.
 
 ``AgentRunner.run(event, auth, reference_time)`` walks the FSM once for one ticket event and
 returns a ``RunOutcome``. Reads and the single note write go through the ``ToolGateway``; the
 decision is deterministic (``policy.engine``); the audit trail stores IDs and hashes only.
 
-T-13: every adapter call passes the adapter/tenant ``EgressGuard`` (circuit breaker, token bucket,
+Every adapter call passes the adapter/tenant ``EgressGuard`` (circuit breaker, token bucket,
 concurrency cap); INGEST suppresses echoes of the agent's own notes; a ticket whose data cannot
 be parsed or normalised is counted and dead-lettered after the third failure instead of
 stopping the queue; before the write the ticket version is checked (OCC).
@@ -137,7 +137,7 @@ DEAD_LETTER_REASON = "DEAD_LETTER"
 
 
 def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
-    """Marks the external note; stable for a repeated event (AC-06-03)."""
+    """Marks the external note; stable for a repeated event."""
     digest = hashlib.sha256(f"{auth.tenant_id}:{event.ticket_id}:{event.event_id}".encode())
     return f"saf-{digest.hexdigest()[:24]}"
 
@@ -168,12 +168,12 @@ class AgentRunner:
         self.llm = llm
         self.recorder = SpanRecorder()  # replace to export spans elsewhere
         self.clock: Callable[[], float] = time.monotonic  # replace for deterministic tests
-        # T-12: execution ledger (its own clock) and the reconcile backoff's sleep; replace both
+        # Execution ledger (its own clock) and the reconcile backoff's sleep; replace both
         # in tests. ``human_queue`` receives AMBIGUOUS / PARTIAL_FAILURE steps (IDs only).
         self.ledger = ExecutionLedger(db)
         self.sleep: SleepFn = asyncio.sleep
         self.human_queue: HumanQueue | None = None
-        # T-13: rate limiter port (default: in-process token bucket from the adapter's
+        # Rate limiter port (default: in-process token bucket from the adapter's
         # rate_limit_profile) and the adapter circuit breakers; replace before the first run.
         self.rate_limiter: RateLimiter | None = None
         self.egress_breakers: CircuitBreakerRegistry[str] | None = None
@@ -182,7 +182,7 @@ class AgentRunner:
         self.knowledge = KnowledgeEngine(db)
         self.dedup = DedupEngine(db, settings.policy.cluster_rule)
         self.store = RunStore(db)
-        #: H-02. ``None``: the memory is switched off.
+        #: ``None``: the memory is switched off.
         self.memory = EarlierCases.of(db, settings.memory)
         self._static = StaticPrompt(
             allowed_topics=settings.allowed_topics,
@@ -190,17 +190,17 @@ class AgentRunner:
             rubric=settings.rubric,
             stop_topics=tuple(settings.policy.stop_topics_high),
         )
-        # T-14: the static (cached) prompt prefix must hold no per-ticket data; refused at start.
+        # The static (cached) prompt prefix must hold no per-ticket data; refused at start.
         for purpose in get_args(Purpose):
             check_static_parts(self._static.blocks(purpose))
-        #: G-05: the same for every run of this runner.
+        #: The same for every run of this runner.
         self.identity = config_identity(
             settings,
             settings.policy.model_dump(mode="json"),
             prompt_hash(self._static),
             configured_models(llm),
         )
-        #: T-14 Org AI Kill-Switch, re-read when ``core.kill_switch_file`` changes; without a file
+        #: Org AI Kill-Switch, re-read when ``core.kill_switch_file`` changes; without a file
         #: the value loaded at start applies. ``SAF_AI_ENABLED`` can switch AI off in both cases.
         self.kill_switch: OrgKillSwitch | None = None
         if settings.kill_switch_file is not None:
@@ -208,7 +208,7 @@ class AgentRunner:
 
     # ------------------------------------------------------------------ preparation
     async def egress_guard(self, tenant_id: str) -> EgressGuard:
-        """The adapter/tenant limits shared by every run of this runner (T-13)."""
+        """The adapter/tenant limits shared by every run of this runner."""
         if self._egress is None:
             caps = await self.adapter.get_capabilities()
             if self._egress is None:  # re-checked after the await: concurrent first runs share
@@ -241,7 +241,7 @@ class AgentRunner:
         self, event: TicketEvent, auth: AuthContext, reference_time: datetime
     ) -> RunOutcome:
         ctx = self._new_context(event, auth, reference_time)
-        if event.is_agent_action:  # echo of the agent's own change (FR-13-02): no run
+        if event.is_agent_action:  # echo of the agent's own change: no run
             ctx.echo_suppressed = True
             return self._skip(ctx, None)
         self.store.start(ctx.run_id, auth.tenant_id, event.ticket_id, event.event_id)
@@ -312,10 +312,10 @@ class AgentRunner:
         return outcome
 
     async def _poisoned(self, ctx: RunContext, exc: TicketParseError) -> RunOutcome:
-        """FR-13-03: the ticket data could not be parsed/normalised. The run is closed as FAILED
-        (not re-raised, so the rest of the batch continues). A person is asked at every failure
-        (issue #58): the key is the same, so the queue keeps one request, and a queue that was down
-        at the first delivery gets it at the next. The third failure dead-letters the event."""
+        """The ticket data could not be parsed/normalised. The run is closed as FAILED
+        (not re-raised, so the rest of the batch continues). A person is asked at every failure:
+        the key is the same, so the queue keeps one request, and a queue that was down at the first
+        delivery gets it at the next. The third failure dead-letters the event."""
         ctx.outcome, ctx.error_code = "FAILED", TICKET_PARSE_ERROR
         log.warning(
             "ticket data could not be processed run=%s state=%s error=%s",
@@ -336,7 +336,7 @@ class AgentRunner:
         return outcome
 
     async def _finish_and_ask(self, ctx: RunContext) -> RunOutcome:
-        """Safety net (issue #58): a run that stopped on an unexpected error before its note was
+        """Safety net: a run that stopped on an unexpected error before its note was
         written may have missed a stop signal, so a person gets the ticket at the first delivery: a
         ``HITL_PAUSE`` note where the ticket could be loaded, and the human queue. Both carry the
         error code only. The run is closed and audited first; a failing audit does not stop the
@@ -368,7 +368,7 @@ class AgentRunner:
         self, ctx: RunContext, kind: str, reason: str, tenant_wide: bool = False
     ) -> None:
         """Ask a human (IDs only). The key is the same for every event of the ticket, so a customer
-        who writes ten more messages does not fill the queue (issue #57). A failing queue is
+        who writes ten more messages does not fill the queue. A failing queue is
         logged: the closed run and ``saf-cli dlq list`` still show the event."""
         tenant = ctx.auth.tenant_id
         anchor = "\n".join((kind, tenant) if tenant_wide else (kind, tenant, ctx.ticket_id))
@@ -404,7 +404,7 @@ class AgentRunner:
         )
 
     async def _remembered(self, ctx: RunContext) -> None:
-        """The run with the memory of H-02. What was kept of a ticket with hidden instructions goes
+        """The run with its memory. What was kept of a ticket with hidden instructions goes
         also when the run fails."""
         memory, tenant = self.memory, ctx.auth.tenant_id
         if memory is None:
@@ -470,7 +470,7 @@ class AgentRunner:
 
     # ------------------------------------------------------------------ steps
     async def _ingest(self, ctx: RunContext) -> None:
-        with parsing_ticket_data():  # FR-13-03: bad bundle data counts towards the DLQ
+        with parsing_ticket_data():  # Bad bundle data counts towards the DLQ
             ctx.bundle = await ctx.gateway.read("get_ticket_bundle")
             ctx.audit_events = list(await ctx.gateway.read("list_audit_events"))
         caps = await self.adapter.get_capabilities()
@@ -483,8 +483,8 @@ class AgentRunner:
                 ctx.customer = None
 
     def _suppress_echo(self, ctx: RunContext, caps: AdapterCapabilities) -> bool:
-        """FR-13-02: a new change event whose only change is the agent's own note for the
-        newest message, or a reply of this installation after it (issue #86): stop after INGEST
+        """A new change event whose only change is the agent's own note for the
+        newest message, or a reply of this installation after it: stop after INGEST
         (0 LLM calls, 0 notes). With the answer in the ledger the run reports that note
         (SUCCEEDED, ``already_existed``); otherwise SKIPPED."""
         assert ctx.bundle is not None
@@ -516,7 +516,7 @@ class AgentRunner:
 
     def _redelivered(self, ctx: RunContext) -> bool:
         """A redelivered trigger event is not an echo: it replays through the ledger
-        (AC-06-03: same note, ``already_existed``)."""
+        (same note, ``already_existed``)."""
         tenant, event = ctx.auth.tenant_id, ctx.event.event_id
         return self.store.delivered_before(ctx.run_id, tenant, ctx.ticket_id, event)
 
@@ -525,7 +525,7 @@ class AgentRunner:
         assert bundle is not None
         ctx.ticket_version = bundle.version_token
         whole, gap = for_rules(bundle)
-        # FR-13-03: only the text normalisation of the ticket's own entries counts for the DLQ;
+        # Only the text normalisation of the ticket's own entries counts for the DLQ;
         # errors in our PII/injection/topic/SLA code below are defects (INTERNAL_ERROR).
         with parsing_ticket_data():
             lines = _entry_lines(bundle, PLAIN)
@@ -557,7 +557,7 @@ class AgentRunner:
         self, ctx: RunContext, whole: CanonicalTicketBundle, lines: list[tuple[str, str]]
     ) -> None:
         """Topics, stop topics, injection and credentials: from the whole ticket, not the part
-        that fits the size cap (issue #58)."""
+        that fits the size cap."""
         # Only customer and staff text: the agent's own notes quote drafts and must not trip
         # the injection detector on later events.
         own = [e.body for e in whole.entries if not e.is_agent_action]
@@ -578,7 +578,7 @@ class AgentRunner:
         ctx.guessed_topic = guess_topic(ctx.client_text, keywords)
 
     def _read_fields(self, ctx: RunContext, fields: FieldSignals) -> None:
-        """Custom fields can only add a reason for a person (issue #171)."""
+        """Custom fields can only add a reason for a person."""
         self._add_stop_topics(ctx, fields.text)
         ctx.redactions = tuple(dict.fromkeys([*ctx.redactions, *fields.redactions]))
         ctx.prompt_injection = ctx.prompt_injection or fields.prompt_injection
@@ -594,7 +594,7 @@ class AgentRunner:
         ctx.dedup = self.dedup.evaluate(ctx.auth.tenant_id, ctx.ticket_id, ctx.auth.acl_scopes)
 
     def _kill_switch(self, ctx: RunContext) -> None:
-        """Step 4 CHECK_KILL_SWITCH_AND_DEGRADE (FR-14-05): the hot-reloaded switch is read for
+        """Step 4 CHECK_KILL_SWITCH_AND_DEGRADE: the hot-reloaded switch is read for
         every run; AI off means 0 model calls and deterministic enrichment only."""
         ctx.ai_enabled = self.llm is not None and self._ai_enabled(ctx.auth.tenant_id)
         if not ctx.ai_enabled:
@@ -608,11 +608,11 @@ class AgentRunner:
         return self.settings.kill_switch.ai_enabled(tenant_id)
 
     async def _model_step(self, ctx: RunContext, step: Callable[[], Awaitable[None]]) -> None:
-        """FR-14-06: a model error (every upstream failed / OPEN) degrades the run to
+        """A model error (every upstream failed / OPEN) degrades the run to
         AI_UNAVAILABLE; the ticket continues deterministically to a human."""
         try:
             await step()
-        except PaidCallRefusedError as exc:  # G-06: nothing was sent
+        except PaidCallRefusedError as exc:  # Nothing was sent
             mark_paid_refused(ctx, exc)
             self._compute_sla(ctx)
         except LLMError as exc:
@@ -710,7 +710,7 @@ class AgentRunner:
         )
         ctx.decision = decide(data, self.settings.policy_rules())
         reason = HUMAN_REASONS.get(ctx.degraded_mode or "")
-        if reason is not None:  # FR-14-06 and the prefix guard: always a human decision
+        if reason is not None:  # AI_UNAVAILABLE and the prefix guard: always a human decision
             ctx.decision = degrade_to_human(ctx.decision, reason)
         topic_flags = self.settings.policy.topic_flags
         topics = [ctx.topic, *ctx.stop_topic_hits]
@@ -739,7 +739,7 @@ class AgentRunner:
         await (await self._ledger_write()).reconcile(ctx)
 
     async def recover_expired_leases(self) -> list[StepKey]:
-        """Start-up recovery (FR-12-05): PENDING steps of dead workers → RECONCILING. The next
+        """Start-up recovery: PENDING steps of dead workers → RECONCILING. The next
         event for the same ticket message reconciles them; none is posted again."""
         caps = await self.adapter.get_capabilities()
         settings = ReconcileSettings.from_capabilities(caps)

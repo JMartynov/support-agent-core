@@ -1,4 +1,4 @@
-"""Our own reply names the account a licence belongs to (issue #48): "sign in with the account your
+"""Our own reply names the account a licence belongs to: "sign in with the account your
 licence belongs to, using the method you used before" tells how to sign in and moves nothing.
 
 Closed in two ways. The account must be named by a relative clause of a known form, and every other
@@ -89,7 +89,7 @@ _LEANS = rule(
     r"(?:address|account|e-?mail|name|log-?in)\b",
     r"\b(?!(?:it|that|what|there|here|let|he|she|who|where|how|today|yesterday|company|team)'s)"
     r"\w{1,20}+'s\b",
-    # Somebody left, or took the place of somebody (issue #107).
+    # Somebody left, or took the place of somebody.
     r"\bno\slonger\s(?:employed|with\sus|works?\s(?:here|(?:for|with|at)\s(?:us|our)))\b",
     r"\bnot\swork\s(?:here|(?:for|with)\sus)\sany\s?more\b|\bretired\b|\blet\sgo\b|\bresigned\b",
     r"\b(?:leaves?|leaving|quit)\s(?:the|our|this)\s(?:company|firm|team)\b|\bsuccessor\b",

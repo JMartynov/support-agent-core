@@ -1,4 +1,4 @@
-"""International bank account numbers (issue #76).
+"""International bank account numbers.
 
 A country code alone is no evidence: ids, hashes and licence keys start with two letters too. So a
 number counts only with the length of its country, the usual way to write it, and correct check

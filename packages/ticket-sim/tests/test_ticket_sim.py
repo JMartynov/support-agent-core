@@ -1,4 +1,4 @@
-"""ticket-sim harness tests (T-05): generic CLI over a dummy sim backend, local DB cleanup."""
+"""ticket-sim harness tests: generic CLI over a dummy sim backend, local DB cleanup."""
 
 from __future__ import annotations
 
@@ -208,7 +208,7 @@ def test_bad_fixture_line_names_the_line(tmp_path: Path) -> None:
         load_cases(p)
 
 
-# ------------------------------------------------------------------------- TC-05-15
+# -------------------------------------------------------------------------
 
 
 def _fill_all_tables(conn: sqlite3.Connection, tenant: str) -> None:
@@ -524,7 +524,7 @@ def test_missing_idempotency_fails_verify(
 def test_t06_agent_core_runs_the_fsm(
     tmp_path: Path, suite: Path, dummy: list[DummyBackend], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """T-06 step 43: ``--agent core`` drives the saf_core FSM with FakeLLMClient (no network)."""
+    """``--agent core`` drives the saf_core FSM with FakeLLMClient (no network)."""
     (tmp_path / "policy.yaml").write_text(
         json.dumps({"topics": {"general": {"risk": "LOW"}}}), encoding="utf-8"
     )
@@ -564,7 +564,7 @@ def test_t06_agent_core_runs_the_fsm(
     assert details["c1"]["action"] == "AUTO_INTERNAL_NOTE" and details["c1"]["topic"] == "general"
     assert details["c1"]["llm_calls"] >= 2
     assert {d["llm_mode"] for d in details.values()} == {"fake"}  # review round 5
-    identities = [d["config_identity"] for d in details.values()]  # issue #241
+    identities = [d["config_identity"] for d in details.values()]
     assert identities[0]["core_commit"] == core_build().commit and identities[0]["models"]
     assert all(one == identities[0] for one in identities)
     # c2's fake drafts invent an id: the grounding verifier pauses it instead of auto-noting
@@ -596,7 +596,7 @@ def _core_args(tmp_path: Path, suite: Path, config: Path, *extra: str) -> list[s
 def test_bad_agent_config_stops_before_seeding(
     tmp_path: Path, suite: Path, dummy: list[DummyBackend], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review round 2 #11: config and LLM client are checked before anything is seeded."""
+    """Config and LLM client are checked before anything is seeded."""
     config = tmp_path / "saf.yaml"
     config.write_text(json.dumps({"llm": {"provider": "no_such_provider"}}), encoding="utf-8")
     code = cli.main(_core_args(tmp_path, suite, config, "--llm", "config"))
@@ -608,7 +608,7 @@ def test_bad_agent_config_stops_before_seeding(
 def test_agent_crash_still_cleans_up_and_prints_the_summary(
     tmp_path: Path, suite: Path, dummy: list[DummyBackend], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review round 2 #11: an error inside the run step never leaves sandbox records behind."""
+    """An error inside the run step never leaves sandbox records behind."""
     (tmp_path / "policy.yaml").write_text(json.dumps({"topics": {}}), encoding="utf-8")
     config = tmp_path / "saf.yaml"
     config.write_text(json.dumps({"core": {"policy_files": ["policy.yaml"]}}), encoding="utf-8")

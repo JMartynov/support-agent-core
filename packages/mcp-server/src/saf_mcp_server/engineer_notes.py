@@ -1,4 +1,4 @@
-"""Notes of the kind ``note`` (H-10): what an engineer asks for in the support chat.
+"""Notes of the kind ``note``: what an engineer asks for in the support chat.
 
 They have their own slot: several per ticket, one per text. The marker ends in
 ``.eng.<hash of the cleaned text>``, so a repeated call finds the same note, also in a later
@@ -82,7 +82,7 @@ _MORE_AMOUNTS = re.compile(
     rf"[$€£¥₹₽₩₪₺₴¢]\s?\d|\d\s?[$€£¥₹₽₩₪₺₴¢]|\b(?:{_CODES})\s?\d|\d\s?(?:{_CODES})\b", re.I
 )
 _MARKUP = re.compile(r"<(?=[A-Za-z/!?])")
-#: The reply checks (H-07) treat what follows this heading in an agent's note as the draft of the
+#: The reply checks treat what follows this heading in an agent's note as the draft of the
 #: reply, not as internal text. A chat note must not switch that check off for its other parts.
 
 
@@ -164,7 +164,7 @@ async def _refused_content(
     if bad:
         reasons = ["link_or_amount_in_engineer_facts"]
         return run.finish("REJECTED", reasons=reasons, errors=bad, next_step=LINKS_STEP)
-    if run.view.unreadable:  # issue #58: nothing to check the text against, a person decides
+    if run.view.unreadable:  # Nothing to check the text against, a person decides
         run.marker = run.view.correlation_id  # the warning of this context, not of this text
         return await _unreadable_warning(run, call)
     evidence = await session_evidence(run)

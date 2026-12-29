@@ -1,11 +1,11 @@
-"""One line of a customer's file: hidden characters removed, then passwords and keys hidden (H-13).
+"""One line of a customer's file: hidden characters removed, then passwords and keys hidden.
 
 By the owner's decision the contents of an attachment go to the model as they are. Hiding passwords
 and keys is one simple step that can be switched on (``hide_passwords``). It is a best effort: it
 knows usual words and shapes, not meaning. Hiding too much is cheap in a log, so the rest of the
 line goes.
 
-Every rule is linear on hostile text (issue #58).
+Every rule is linear on hostile text.
 """
 
 from __future__ import annotations

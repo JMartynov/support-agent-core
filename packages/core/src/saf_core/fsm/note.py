@@ -27,7 +27,7 @@ def _facts_lines(ctx: RunContext) -> list[str]:
 
 
 def _left_out_lines(ctx: RunContext) -> list[str]:
-    """Issue #149. The rules read the whole ticket; only the model did not."""
+    """The rules read the whole ticket; only the model did not."""
     omitted = ctx.bundle.older_entries_omitted if ctx.bundle else 0
     if not (omitted and ctx.llm_calls):
         return []
@@ -53,7 +53,7 @@ def _knowledge_lines(ctx: RunContext) -> list[str]:
 
 
 def searched_line(readable: int) -> str:
-    """G-07. Without it a broken import of the articles looks like a question nobody wrote about."""
+    """Without it a broken import of the articles looks like a question nobody wrote about."""
     if not readable:
         return "There is no article that this search may read: check the import of the articles."
     return f"Articles that this search may read: {readable}."

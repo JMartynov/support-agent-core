@@ -1,4 +1,4 @@
-"""Attachments of one person, for ``saf-cli gdpr delete-subject`` (H-13).
+"""Attachments of one person, for ``saf-cli gdpr delete-subject``.
 
 Files are stored per ticket. Only the memory rows connect a person with tickets, so files can be
 left that this command cannot assign to anybody; it says so.

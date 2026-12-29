@@ -1,4 +1,4 @@
-"""T-13 TC-13-01 … TC-13-05: OCC abort, echo suppression and the dead-letter queue (ADR-008).
+"""OCC abort, echo suppression and the dead-letter queue (ADR-008).
 
 FakeAdapter + SQLite in ``tmp_path``; no network, no real LLM, synthetic data only.
 """
@@ -63,7 +63,7 @@ def _ledger_rows(h: Harness) -> list[dict[str, Any]]:
         conn.close()
 
 
-# ------------------------------------------------------------------ TC-13-01 OCC
+# ------------------------------------------------------------------ OCC
 def _bump_during(h: Harness, purpose: str) -> FakeLLMClient:
     """A rule-based model; while it drafts, a human changes the ticket (new version)."""
 
@@ -95,7 +95,7 @@ def test_tc_13_01_partner_unchanged_version_writes_once(tmp_path: Path) -> None:
     assert out.outcome == "SUCCEEDED" and h.adapter.post_calls == 1
 
 
-# ------------------------------------------------------------------ TC-13-02 / 03 echo
+# ------------------------------------------------------------------ echo
 def test_tc_13_02_echo_of_own_note_is_suppressed(tmp_path: Path) -> None:
     llm = rule_based()
     h = Harness(tmp_path, [ticket("t_echo", SUBJECT, SRV)], llm=llm)
@@ -146,7 +146,7 @@ def test_tc_13_03_new_client_message_after_note_is_processed(tmp_path: Path) -> 
 
 
 def test_tc_13_03_redelivered_event_replays_through_the_ledger(tmp_path: Path) -> None:
-    """A redelivery of the trigger event is not an echo (AC-06-03 keeps working)."""
+    """A redelivery of the trigger event is not an echo: it replays through the ledger."""
     h = Harness(tmp_path, [ticket("t_echo", SUBJECT, SRV)], llm=rule_based())
     first = h.run("t_echo", "ev1")
     again = h.run("t_echo", "ev1")
@@ -214,7 +214,7 @@ def test_tc_13_03_status_change_by_a_human_after_the_note_is_not_an_echo() -> No
     assert is_echo(bundle, [bot_event], EchoCheck("bot_1", "saf-a"))
 
 
-# ------------------------------------------------------------------ TC-13-04 / 05 DLQ
+# ------------------------------------------------------------------ DLQ
 class PoisonAdapter(FakeAdapter):
     """A FakeAdapter whose bundle of the tickets in ``broken`` cannot be parsed."""
 
@@ -279,12 +279,12 @@ def test_tc_13_04_poisoned_ticket_goes_to_dead_letter_queue_keeps_flowing(
         ("DONE", "TICKET_PARSE_ERROR"),
         ("DEAD_LETTER", "TICKET_PARSE_ERROR"),
     ]
-    # a person at the first failure (issue #58) and at the last one, IDs only
+    # a person at the first failure and at the last one, IDs only
     reasons = [r.reason for r in queue.requests]
     assert reasons == ["TICKET_PARSE_ERROR", "TICKET_PARSE_ERROR", "DEAD_LETTER"]
     fourth = _run_queue(runner)["t_q2"]  # dead-lettered: not processed again
     assert fourth.outcome == "SKIPPED" and fourth.error_code == "DEAD_LETTER"
-    # recorded and audited as a skipped run (T-13 R1-2); not counted as another failure
+    # recorded and audited as a skipped run; not counted as another failure
     assert _runs(runner, "t_q2")[3:] == [("DONE", "DEAD_LETTER")]
     assert runner.dlq.failures(EventRef(TENANT, "t_q2", "ev_t_q2")) == 3
 

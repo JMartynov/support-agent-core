@@ -1,7 +1,7 @@
 """Run bookkeeping in SQLite: ``workflow_runs`` progress, the execution ledger and the audit trail.
 
 Mode A writes use ``saf_core.reliability.ExecutionLedger``; ``ledger_pending`` / ``ledger_status``
-remain for the MCP Mode B write tools until they move to the shared ledger (T-12 notes).
+remain for the MCP Mode B write tools until they move to the shared ledger.
 
 Only IDs, labels, counts and hashes are stored (Zero-PII, ADR-010). ``workflow_runs`` has no
 update helper in storage-sqlite yet, so progress updates use one parameterised statement here.
@@ -128,6 +128,6 @@ class RunStore:
         decision: Mapping[str, Any],
         decision_type: str = "fsm_run",
     ) -> str:
-        """Append to the tenant's hash chain through the Zero-PII ``AuditTrailWriter`` (T-12);
+        """Append to the tenant's hash chain through the Zero-PII ``AuditTrailWriter``;
         shared by Mode A and the MCP write tools."""
         return self._audit.append(tenant_id, decision_type, decision, run_id=run_id)

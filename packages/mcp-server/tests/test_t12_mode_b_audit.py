@@ -1,4 +1,4 @@
-"""T-12 review round 2: a failing audit write in a Mode B write tool closes the run once and
+"""A failing audit write in a Mode B write tool closes the run once and
 returns the tool's result flagged AUDIT_WRITE_FAILED; it is not re-raised or retried."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def test_audit_failure_closes_the_run_without_raising(
         {"ticket_id": "t_clean", "content": GOOD_PROPOSAL, "correlation_id": cid},
     )
     assert out["status"] == "WRITTEN" and "AUDIT_WRITE_FAILED" in out["reasons"]
-    # The record, then (H-01) the minimal record; the run is not finished a second time.
+    # The record, then the minimal record; the run is not finished a second time.
     assert calls == ["audit", "audit"]
     assert len(h.notes("t_clean")) == 1
     runs = h.rows("SELECT error_code, finished_at FROM workflow_runs")

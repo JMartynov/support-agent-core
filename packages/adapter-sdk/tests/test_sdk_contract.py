@@ -1,4 +1,4 @@
-"""T-04 adapter-sdk tests: TC-04-01 ... TC-04-03, registry (ADR-012) and the conformance suite."""
+"""Adapter-sdk tests: contract, registry (ADR-012) and the conformance suite."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def target(customer_context: bool = True, plugin_name: str | None = None) -> Con
     )
 
 
-# ------------------------------------------------------------------------- TC-04-01
+# -------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("customer_context", [True, False])
@@ -134,7 +134,7 @@ def test_conformance_detects_a_broken_adapter(check_id: str, message: str) -> No
     assert result.status == "failed" and message in result.detail, result
 
 
-# ------------------------------------------------------------------------- TC-04-02
+# -------------------------------------------------------------------------
 
 
 def test_tc_04_02_allowlist_drops_unknown_fields() -> None:
@@ -204,7 +204,7 @@ def test_capabilities_require_positive_reconcile_window() -> None:
         AdapterCapabilities.model_validate(caps)
 
 
-# ------------------------------------------------------------------------- TC-04-03
+# -------------------------------------------------------------------------
 
 
 def _long_bundle(events: int = 250, size: int = 50_000) -> CanonicalTicketBundle:

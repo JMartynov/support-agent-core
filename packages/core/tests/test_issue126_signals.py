@@ -1,4 +1,4 @@
-"""G-07: a search without a result is said and counted; the list of steps stays small."""
+"""A search without a result is said and counted; the list of steps stays small."""
 
 from __future__ import annotations
 

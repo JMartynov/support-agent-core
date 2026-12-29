@@ -1,4 +1,4 @@
-"""Hard output token cap for ticket bundles (T-04 FR-04-03, TC-04-03).
+"""Hard output token cap for ticket bundles.
 
 The estimate is deliberately conservative and dependency-free:
 ``max(len(text) / 3.5, len(text.encode("utf-8")) / 4.0)``, the same formula the dev assets use.
@@ -48,7 +48,7 @@ def trim_bundle(
     them are counted in ``older_entries_omitted``.
     If the protected entry alone is still too large, its body is cut and marked with
     ``[TRUNCATED: <N> bytes omitted]``. So a long customer reply that arrived while the agent
-    was writing its note is never replaced by that note (T-12 review R5-1).
+    was writing its note is never replaced by that note.
 
     A subject over ``MAX_SUBJECT_CHARS`` is cut first, and ``related`` to
     ``TRIMMED_RELATED``. No other metadata is trimmed: if it alone
@@ -78,7 +78,7 @@ def _fewer_related(bundle: CanonicalTicketBundle) -> CanonicalTicketBundle:
 
 def _trim_entries(bundle: CanonicalTicketBundle, max_tokens: int) -> CanonicalTicketBundle:
     """Starts with the protected entry alone and searches for the largest number that fits.
-    Dropping one entry at a time measured a very long ticket thousands of times (#190)."""
+    Dropping one entry at a time measured a very long ticket thousands of times."""
     entries = list(bundle.entries)
     keep = _protected_index(entries)
     order = _drop_order(len(entries), keep)

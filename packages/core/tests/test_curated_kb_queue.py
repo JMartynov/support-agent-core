@@ -1,5 +1,4 @@
-"""T-15 Curated KB Review Queue: PII-strip, draft-only candidates, approve/reject/deprecate
-(TC-15-08…TC-15-10, EC-15-04, EC-15-05, NFR-15-02)."""
+"""Curated KB Review Queue: PII-strip, draft-only candidates, approve/reject/deprecate."""
 
 from __future__ import annotations
 
@@ -88,7 +87,7 @@ def kb(*args: str, db: Database) -> list[str]:
     return ["kb", *args, "--tenant", T, "--db", str(db.path)]
 
 
-# --------------------------------------------------------------------------- TC-15-08
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_08_feedback_corrected_json_is_pii_stripped(db: Database, tmp_path: Path) -> None:
@@ -104,7 +103,7 @@ def test_tc_15_08_feedback_corrected_json_is_pii_stripped(db: Database, tmp_path
         assert raw not in stored
     for kind in ("TOKEN", "EMAIL", "CARD", "PHONE"):
         assert f"[REDACTED:{kind}]" in stored
-    # EC-15-04: the candidate and its golden-eval staging line (written on approval) are masked
+    # The candidate and its golden-eval staging line (written on approval) are masked
     proposal = Proposal(title=f"Card {CARD} case", body=f"Call {PHONE} back.", acl_scope="support")
     row_id = q.propose(T, feedback_id, proposal).chunk_id
     q.approve(T, row_id, Approval("lead_support", NOW))
@@ -117,7 +116,7 @@ def test_tc_15_08_feedback_corrected_json_is_pii_stripped(db: Database, tmp_path
         )
 
 
-# --------------------------------------------------------------------------- TC-15-09
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_09_draft_is_invisible_until_approved(db: Database) -> None:
@@ -180,7 +179,7 @@ def _helpdesk_item(item_id: str) -> CanonicalKnowledgeItem:
 )
 def test_tc_15_09_approve_validation_fails_with_exit_1(db: Database, missing: list[str]) -> None:
     row_id = candidate(db)
-    assert saf_cli(kb("approve", "--id", str(row_id), *missing, db=db)) == 1  # EC-15-05
+    assert saf_cli(kb("approve", "--id", str(row_id), *missing, db=db)) == 1
     assert one(db, "SELECT status FROM knowledge_chunks") == "draft"
     assert search(db) == []
 
@@ -202,7 +201,7 @@ def test_tc_15_09_candidate_is_never_written_active(db: Database) -> None:
     assert one(db, "SELECT COUNT(*) FROM knowledge_chunks WHERE status <> 'draft'") == 0
 
 
-# --------------------------------------------------------------------------- TC-15-10
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_10_deprecated_and_rejected_are_excluded(
@@ -276,7 +275,7 @@ def test_tc_15_10_list_is_zero_pii(db: Database, capsys: pytest.CaptureFixture[s
 
 
 def test_tc_15_08_staging_export_only_on_approve(db: Database, tmp_path: Path) -> None:
-    """Review #6: a draft or a rejected candidate never reaches the golden staging file."""
+    """A draft or a rejected candidate never reaches the golden staging file."""
     staging = tmp_path / "golden_staging.jsonl"
     rejected = candidate(db, staging)
     assert not staging.exists()  # proposing exports nothing
@@ -294,7 +293,7 @@ def test_tc_15_08_staging_export_only_on_approve(db: Database, tmp_path: Path) -
 def test_tc_15_09_kb_show_lets_the_reviewer_read_the_masked_body(
     db: Database, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review #7: ``kb show`` prints the masked body, acl_scope and source of a candidate."""
+    """``kb show`` prints the masked body, acl_scope and source of a candidate."""
     q = queue(db)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}))
     body = f"Restart the agent, then mail {EMAIL}."
@@ -314,7 +313,7 @@ def test_tc_15_09_kb_show_lets_the_reviewer_read_the_masked_body(
 
 @pytest.mark.parametrize("scope", [None, "", "two words", "x" * 65])
 def test_tc_15_09_proposal_requires_an_explicit_acl_scope(db: Database, scope: object) -> None:
-    """Review #7: no implicit "visible to every scope" candidate."""
+    """No implicit "visible to every scope" candidate."""
     q = queue(db)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}))
     with pytest.raises(ReviewValidationError):
@@ -356,7 +355,7 @@ def test_tc_15_10_reject_reason_is_masked_before_the_length_check(db: Database) 
 
 
 def test_tc_15_11_prefilter_by_chunk_id_matches_search(db: Database) -> None:
-    """Review #11: the search pre-filter asked by chunk id (no query, no ranking)."""
+    """The search pre-filter asked by chunk id (no query, no ranking)."""
     items = [
         _helpdesk_item("faq_public"),
         _helpdesk_item("faq_finance").model_copy(update={"acl_scope": "finance"}),
@@ -380,7 +379,7 @@ def test_tc_15_11_prefilter_by_chunk_id_matches_search(db: Database) -> None:
 def test_tc_15_09_failed_staging_export_keeps_approval_and_audit(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 2 #2: the staging path (a .jsonl name) is a directory: the item is approved and
+    """The staging path (a .jsonl name) is a directory: the item is approved and
     audited, the API raises StagingExportError and the CLI exits 1 without a traceback."""
     staging = tmp_path / "staging_dir.jsonl"
     staging.mkdir()

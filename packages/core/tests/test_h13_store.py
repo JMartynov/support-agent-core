@@ -1,4 +1,4 @@
-"""H-13: what is stored, under which name, and what is refused."""
+"""What is stored, under which name, and what is refused."""
 
 from __future__ import annotations
 

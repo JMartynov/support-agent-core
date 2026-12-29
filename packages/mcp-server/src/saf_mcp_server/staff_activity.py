@@ -1,4 +1,4 @@
-"""Who owns the ticket and when staff last wrote (H-22), so that two people do not answer it.
+"""Who owns the ticket and when staff last wrote, so that two people do not answer it.
 
 No name and no id of a colleague is given to the model here. An entry that this agent wrote is no
 activity of a person, and a reply that a person approved here and this installation sent is none of

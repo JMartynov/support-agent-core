@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the tests of the connectors against this working copy of the core (ticket G-02).
+"""Run the tests of the connectors against this working copy of the core.
 
 Connectors are the folders ``adapter-*`` next to this repository. Before its tests run, each one
 must be free of uncommitted changes and must import the core from this working copy. Exit code 0

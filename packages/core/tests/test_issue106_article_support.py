@@ -1,5 +1,5 @@
 """A cited article supports a dangerous passage only with its whole sentence, and skipping the
-validation of documents is shown to a person (issue #106). The texts are made up."""
+validation of documents is shown to a person. The texts are made up."""
 
 from __future__ import annotations
 
@@ -295,6 +295,5 @@ def test_the_time_grows_with_the_text() -> None:
     ],
 )
 def test_single_words_of_an_article_excuse_nothing(text: str, article: str, label: str) -> None:
-    """Issue #108."""
     assert broken_rules(text, article) == broken_rules(text, "") == [label]
     assert broken_rules(text, text) == []

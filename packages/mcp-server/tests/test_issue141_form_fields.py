@@ -1,4 +1,4 @@
-"""Issue #141: the form fields that the customer filled in are shown, as untrusted text."""
+"""The form fields that the customer filled in are shown, as untrusted text."""
 
 from __future__ import annotations
 

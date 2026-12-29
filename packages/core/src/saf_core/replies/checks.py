@@ -1,4 +1,4 @@
-"""Deterministic checks of a reply text before a customer may see it (H-07, ADR-013 section 7).
+"""Deterministic checks of a reply text before a customer may see it (ADR-013 section 7).
 
 Pattern checks only: they cannot recognise a person's name or every wording of a promise. The
 approver remains the control for content. Problems are short labels; matched text is never returned.
@@ -63,7 +63,7 @@ class Source:
 class OwnWriting:
     """What this installation wrote on the ticket itself: its recorded notes, and the texts of its
     stored replies. Each reply was checked against every such note that the helpdesk listed at that
-    time, so its words do not come from a later one: both restate the request (issue #183). A note
+    time, so its words do not come from a later one: both restate the request. A note
     that the helpdesk lists late is not seen; the person who approves remains the control."""
 
     note_refs: frozenset[str] = frozenset()
@@ -177,9 +177,9 @@ class TextFindings:
     """What the checks say about a text. With ``problems`` it is refused."""
 
     problems: tuple[str, ...]
-    #: Passages a person must confirm (issue #73).
+    #: Passages a person must confirm.
     doubts: tuple[Finding, ...] = ()
-    #: Id -> ``article_hash`` of the cited articles, as they were checked (G-05).
+    #: Id -> ``article_hash`` of the cited articles, as they were checked.
     cited: Mapping[str, str] = field(default_factory=dict)
     #: Every doubt is a skipped validation of documents that a cited public article supports.
     only_supported_skips: bool = False

@@ -1,4 +1,4 @@
-"""Issue #103: state, due time and automatic mails, as the adapter tells them."""
+"""State, due time and automatic mails, as the adapter tells them."""
 
 from __future__ import annotations
 

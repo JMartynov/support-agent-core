@@ -1,4 +1,4 @@
-# Secret-scanning rules (T-02, FR-02-04). Default gitleaks rules plus project-specific ones.
+# Secret-scanning rules. Default gitleaks rules plus project-specific ones.
 title = "Support Agent Framework secret rules"
 
 [extend]

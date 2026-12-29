@@ -1,4 +1,4 @@
-"""Issue #57 (from the review of #61): when a run fails, one person request per ticket."""
+"""When a run fails, one person request per ticket."""
 
 from __future__ import annotations
 

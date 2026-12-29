@@ -1,4 +1,4 @@
-"""Placeholders in angle brackets, such as ``<port>`` or ``<server name>`` (issue #142).
+"""Placeholders in angle brackets, such as ``<port>`` or ``<server name>``.
 
 They are text, not markup, when the customer or a cited public article wrote the same words and a
 browser would not read them as an element: the first word is no element name, and nothing but plain

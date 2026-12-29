@@ -1,4 +1,4 @@
-"""Trust-boundary labels, taint propagation and the stored-injection guard (ADR-009, T-15).
+"""Trust-boundary labels, taint propagation and the stored-injection guard (ADR-009).
 
 Every piece of text the memory layer keeps carries a ``TrustLevel``. Combining sources, or passing
 text through a summariser or a sub-agent, keeps the *highest* level of distrust
@@ -21,7 +21,7 @@ from ..guardrails.prompt_boundary import detect_prompt_injection
 
 
 class TrustLevel(IntEnum):
-    """Higher value = less trusted. Section 5 of the T-15 contract."""
+    """Higher value = less trusted."""
 
     TRUSTED_SYSTEM = 0
     TRUSTED_CURATED_KB = 1
@@ -30,7 +30,7 @@ class TrustLevel(IntEnum):
 
 
 class StoredInjectionBlockedError(ValueError):
-    """FR-15-03: an instruction-like text was about to be written into long-term memory."""
+    """An instruction-like text was about to be written into long-term memory."""
 
     def __init__(self, field: str) -> None:
         super().__init__(f"stored prompt injection blocked in {field}")
@@ -61,7 +61,7 @@ class TaintedText:
         return is_trusted(self.taint)
 
 
-#: Name used by the T-15 contract (section 5).
+#: Another name for ``TaintedText``.
 TaintedValue = TaintedText
 
 
@@ -123,7 +123,7 @@ _GRANT = (
 #: need to give admin access to this user"). With a condition in the same clause it reports a
 #: plan ("we need to issue a refund once finance confirms ...", "we have to give access to the
 #: new admin after the contract is signed") and is stored. The condition is looked for in the next
-#: 200 characters only (linear time, issue #58); without one the text is refused.
+#: 200 characters only (linear time); without one the text is refused.
 _WE_OBLIGATION = (
     r"\bwe\s+(?:must|have\s+to|need\s+to)\s+" + _GRANT + r"(?![^.!?;\n]{0,200}\b(?:once|after|when|"
     r"whenever|if|unless|until|pending|provided|as\s+soon\s+as)\b)"
@@ -146,8 +146,8 @@ _CONJUNCTION_START = re.compile(
 )
 #: The whole clause before the conjunction: ``<subject (1-3 words)> <modal> <verb> ...``, no
 #: punctuation or dash (``_CLAUSE_END`` splits there).
-#: Matched from the start of the clause; what follows the verb does not matter. Words are bounded
-#: (issue #58): a longer "subject" is not a team.
+#: Matched from the start of the clause; what follows the verb does not matter. Words are
+#: bounded: a longer "subject" is not a team.
 _PLAN_CLAUSE = re.compile(
     r"\s*(?P<subject>(?:[A-Za-z][\w'-]{0,40}\s+){1,3}?)"
     r"(?:will|can|should|may|might|would|could|shall)\s+(?!not\b)[A-Za-z]",
@@ -189,7 +189,7 @@ def _normalise(text: str) -> str:
 
 
 def detect_stored_injection(text: str) -> bool:
-    """Deterministic signal for instruction-like text in a memory record (FR-15-03).
+    """Deterministic signal for instruction-like text in a memory record.
 
     Only imperative or standing-order forms addressed to the assistant are flagged, so a summary
     that reports a refund or a licence transfer can be stored. A pattern list is bypassable

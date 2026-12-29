@@ -1,4 +1,4 @@
-"""G-09 safe restore in the support chat: a note from after the backup is not written again."""
+"""Safe restore in the support chat: a note from after the backup is not written again."""
 
 from __future__ import annotations
 

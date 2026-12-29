@@ -1,4 +1,4 @@
-"""Issue #80 in the MCP server: typed references are shown, encoded values stay hidden."""
+"""In the MCP server: typed references are shown, encoded values stay hidden."""
 
 from __future__ import annotations
 

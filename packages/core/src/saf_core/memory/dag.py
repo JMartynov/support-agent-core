@@ -1,4 +1,4 @@
-"""Working memory: the ``message_dag`` of a conversation (T-15 FR-15-01).
+"""Working memory: the ``message_dag`` of a conversation.
 
 Messages are never overwritten. An edit appends a sibling (same ``parent_message_id``), so the old
 branch stays intact; ``reconstruct_linear_path`` walks from a leaf to the root and returns the

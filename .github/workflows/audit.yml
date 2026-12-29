@@ -1,6 +1,6 @@
 name: audit
 
-# Known holes in the locked packages (G-04). Weekly and not on pull requests: a new hole must not
+# Known holes in the locked packages. Weekly and not on pull requests: a new hole must not
 # stop a change that did not cause it. A red run means: holes found, or the audit did NOT run.
 on:
   schedule:

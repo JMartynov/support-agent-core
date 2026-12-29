@@ -1,4 +1,4 @@
-"""Generic circuit breaker (T-13 FR-13-05): CLOSED → OPEN → HALF_OPEN → CLOSED.
+"""Generic circuit breaker: CLOSED → OPEN → HALF_OPEN → CLOSED.
 
 - CLOSED: calls pass; failures inside a sliding ``window_sec`` are counted. ``failure_threshold``
   failures in the window open the circuit.
@@ -14,7 +14,7 @@ never turns an unknown write outcome into something else (ADR-005).
 
 Instances are independent: one per adapter/tenant (``egress_adapter_cb``) and one per
 (provider, model) (``llm_provider_cb``), so an LLM outage never blocks helpdesk reads. Time comes
-from an injectable monotonic clock (NFR-13-01).
+from an injectable monotonic clock.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class CircuitOpenError(Exception):
 
 @dataclass(frozen=True)
 class CircuitBreakerConfig:
-    """Defaults of FR-13-05: 5 failures in 60 s open the circuit for 30 s; 2 probes."""
+    """Defaults: 5 failures in 60 s open the circuit for 30 s; 2 probes."""
 
     failure_threshold: int = 5
     window_sec: float = 60.0

@@ -1,4 +1,4 @@
-"""G-09 safe restore: how the program knows that its database is an older copy."""
+"""Safe restore: how the program knows that its database is an older copy."""
 
 from __future__ import annotations
 

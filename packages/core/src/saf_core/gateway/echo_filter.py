@@ -1,4 +1,4 @@
-"""Echo suppression in INGEST (T-13 FR-13-02, ADR-008).
+"""Echo suppression in INGEST (ADR-008).
 
 The agent's own note changes the ticket (``updated_at`` / version), so the next ``pull_changes``
 returns the ticket again. That change is an echo and must not start a new run (0 LLM calls,
@@ -10,8 +10,8 @@ returns the ticket again. That change is an echo and must not start a new run (0
    that message's ledger step is in the bundle, or that step is SUCCEEDED in the ledger;
 3. no audit event by someone else (status, assignment, …) is newer than the agent's entry.
 
-An approved reply that this installation sent counts as the agent's own entry (issue #86,
-``reliability.sent_replies``), so the message it answers stays the newest one.
+An approved reply that this installation sent counts as the agent's own entry
+(``reliability.sent_replies``), so the message it answers stays the newest one.
 
 A new customer or staff message after the note breaks (1) and (2): it is processed normally.
 When in doubt the ticket is processed; the execution ledger still prevents a second note.

@@ -1,4 +1,4 @@
-"""Reading fixture cases (T-03 JSONL format). Only the fields the harness needs are read."""
+"""Reading fixture cases (JSONL fixture format). Only the fields the harness needs are read."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Made-up sentences for the rule about protections (issue #193). Written before the rule."""
+"""Made-up sentences for the rule about protections. Written before the rule."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ ORDINARY_2 = (
     "Turn on TLS and turn off the proxy.",
 )
 
-#: Known limits: harmless, but refused, as before #193. The rule prefers this to a missed advice.
+#: Known limits: harmless, but refused, as before. The rule prefers this to a missed advice.
 STILL_REFUSED = (
     "Our server refuses a connection without TLS because it was updated last year.",
     "You do not need to switch off the firewall.",

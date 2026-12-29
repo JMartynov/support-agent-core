@@ -1,4 +1,4 @@
-"""Issue #241: a person settles the note of an automatic run whose outcome stayed open."""
+"""A person settles the note of an automatic run whose outcome stayed open."""
 
 from __future__ import annotations
 

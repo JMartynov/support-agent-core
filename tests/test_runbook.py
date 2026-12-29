@@ -1,4 +1,4 @@
-"""G-09: the runbook describes only what exists, and its technical steps work."""
+"""The runbook describes only what exists, and its technical steps work."""
 
 from __future__ import annotations
 

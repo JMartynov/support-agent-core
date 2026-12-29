@@ -1,4 +1,4 @@
-"""Issue #209: e-mail addresses with letters of any script; the memory check stays fast."""
+"""E-mail addresses with letters of any script; the memory check stays fast."""
 
 from __future__ import annotations
 

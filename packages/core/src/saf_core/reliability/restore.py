@@ -1,4 +1,4 @@
-"""Is this database an older copy? (G-09, safe restore)
+"""Is this database an older copy? (safe restore)
 
 A restored backup does not know what was written after it was made, and it does not know that it is
 a backup. So each write that is about to be sent gets a new random mark, in the database and in a

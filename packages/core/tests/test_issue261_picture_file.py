@@ -1,4 +1,4 @@
-"""Issue #261: a picture is recognised by its content, limited, and freed of hidden data."""
+"""A picture is recognised by its content, limited, and freed of hidden data."""
 
 from __future__ import annotations
 

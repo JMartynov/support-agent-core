@@ -1,4 +1,4 @@
-"""Everyday sentences of support that the reply gate refused (issue #48), with the real requests
+"""Everyday sentences of support that the reply gate refused, with the real requests
 that look like them. The texts are made up."""
 
 from __future__ import annotations
@@ -220,7 +220,7 @@ def test_the_subject_is_the_customers_text(tmp_path: Path) -> None:
     assert "stop_topic:licensing_transfer" in found
 
 
-#: Issue #107: a wish to move the licence without saying so.
+#: A wish to move the licence without saying so.
 WISHES = [
     "Bob no longer works here.",
     "Bob retired last month.",

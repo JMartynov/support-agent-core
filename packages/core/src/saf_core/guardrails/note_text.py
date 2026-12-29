@@ -1,4 +1,4 @@
-"""Cleaning of every text that enters an internal note (issue #67).
+"""Cleaning of every text that enters an internal note.
 
 ``replies/checks.py`` reads the draft of a note back: the text after ``DRAFT_HEADING`` is the one
 part that a customer may see. So only the note renderer may write that heading. In a summary, a

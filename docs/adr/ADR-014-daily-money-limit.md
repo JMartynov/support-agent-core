@@ -3,7 +3,7 @@
 - **Status:** Proposed. The code exists; no configuration uses it.
 - **Date:** 2026-12-26
 - **Decided by the owner:** paid model calls are refused by default, and a limit comes before the first paid call
-  (issue #125, 2026-12-24).
+  (2026-12-24).
 - **Not decided by the owner:** the amount, the use of the new setting, and everything marked as proposed below, with a
   number from the list of open proposals.
 

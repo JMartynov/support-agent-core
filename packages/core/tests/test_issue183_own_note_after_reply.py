@@ -1,4 +1,4 @@
-"""Our own note, written after a reply, must not refuse that reply (issue #183). Reply and note may
+"""Our own note, written after a reply, must not refuse that reply. Reply and note may
 both restate the request; what the reply said first cannot come from the note. All data is made up.
 """
 

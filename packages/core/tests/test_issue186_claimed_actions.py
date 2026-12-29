@@ -1,4 +1,4 @@
-"""Claims about our own actions are questions for the engineer (issue #186)."""
+"""Claims about our own actions are questions for the engineer."""
 
 from __future__ import annotations
 

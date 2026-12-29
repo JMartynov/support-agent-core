@@ -1,4 +1,4 @@
-"""Where a line break ends a sentence that has no full stop (issue #230).
+"""Where a line break ends a sentence that has no full stop.
 
 The rules read a reply on one line, so that a wrapped line hides nothing from them. Their exceptions
 need to know that "Please confirm the dialog" in the next line is a sentence of its own.

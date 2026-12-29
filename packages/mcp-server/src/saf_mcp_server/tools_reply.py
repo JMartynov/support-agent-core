@@ -1,4 +1,4 @@
-"""Customer replies (H-07, ADR-013): prepare, and show status.
+"""Customer replies (ADR-013): prepare, and show status.
 
 Nothing here can approve or send, and this package never imports ``saf_core.replies.sender``. A
 ticket that must go to a person gets the existing warning note instead of a prepared reply.

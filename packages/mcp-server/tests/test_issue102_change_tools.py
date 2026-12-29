@@ -1,4 +1,4 @@
-"""Issue #102: the model may propose a ticket change; it can neither approve nor make one."""
+"""The model may propose a ticket change; it can neither approve nor make one."""
 
 from __future__ import annotations
 

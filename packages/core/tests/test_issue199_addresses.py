@@ -1,4 +1,4 @@
-"""Issue #199: an address with letters outside A-Z is seen at every place that looks for one."""
+"""An address with letters outside A-Z is seen at every place that looks for one."""
 
 from __future__ import annotations
 

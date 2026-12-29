@@ -1,4 +1,4 @@
-"""Issue #174: since when the customer's last messages have no public answer."""
+"""Since when the customer's last messages have no public answer."""
 
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ def test_messages_left_out() -> None:
     "messages", [[("client", 90, False)], [("client", 90, False), ("staff", 60, False)]]
 )
 def test_a_part_that_was_not_read_leaves_it_open(messages: list[Message]) -> None:
-    """Connector issue #51: the customer may have written, or got an answer, in that part."""
+    """The customer may have written, or got an answer, in that part."""
     assert result(bundle(*messages))[0] != "unknown"
     assert result(bundle(*messages, is_source_incomplete=True)) == ("unknown", None)
 
@@ -148,7 +148,7 @@ def test_a_hidden_ticket_may_hold_the_answer() -> None:
 
 
 def test_the_waiting_minutes_stay_unknown() -> None:
-    """The new value does not replace them, and never makes them 0 (issue #111)."""
+    """The new value does not replace them, and never makes them 0."""
     found = facts(bundle(NEW))
     assert found.waiting_staff_min is None and found.waiting_client_min is None
 

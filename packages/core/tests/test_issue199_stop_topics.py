@@ -1,4 +1,4 @@
-"""Issue #199: the default stop topics in German, in a customer's message and in our reply."""
+"""The default stop topics in German, in a customer's message and in our reply."""
 
 from __future__ import annotations
 

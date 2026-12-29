@@ -1,4 +1,4 @@
--- T-04 FR-04-06: the 11 tables of the v2.1 baseline (section 9.4), the knowledge FTS5 index,
+-- The 11 tables of the v2.1 baseline (section 9.4), the knowledge FTS5 index,
 -- and the append-only guard on audit_trail_decisions. Timestamps are ISO-8601 UTC text.
 
 CREATE TABLE ticket_shadow (

@@ -1,4 +1,4 @@
-"""Typed errors of the Tool Gateway (T-06, T-13). Each carries a stable ``code`` label."""
+"""Typed errors of the Tool Gateway. Each carries a stable ``code`` label."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ class ToolBudgetExceededError(GatewayError):
     code = "TOOL_BUDGET_EXCEEDED"
 
 
-#: The name T-13 (FR-13-06) uses for the hard loop cutoff.
+#: The name for the hard loop cutoff.
 BudgetExceededError = ToolBudgetExceededError
 
 

@@ -1,4 +1,4 @@
-"""Passwords that the model has seen in an attached file (H-13).
+"""Passwords that the model has seen in an attached file.
 
 By the owner's decision files are shown to the model as they are. A password from a file is replaced
 in every note, and a customer reply that contains one is refused. Work on a ticket is never stopped

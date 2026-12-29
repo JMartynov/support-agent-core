@@ -1,4 +1,4 @@
-"""Conformance Suite v1 (T-04 FR-04-08, ADR-012 CONF-01 ... CONF-15; H-07 CONF-16 ... CONF-18;
+"""Conformance Suite v1 (ADR-012 CONF-01 ... CONF-15; customer replies CONF-16 ... CONF-18;
 note text CONF-19 and CONF-20; attachments CONF-21; API 1.2 CONF-22 ... CONF-25;
 ticket search CONF-26; sending keys CONF-27; sent replies CONF-28).
 
@@ -92,11 +92,11 @@ class ConformanceTarget:
     large_ticket_id: str | None = None
     #: API 1.5: a ticket that the adapter cannot read completely, if it can have one (CONF-05).
     incomplete_ticket_id: str | None = None
-    #: H-07: a ticket with a customer thread; required when the adapter supports replies.
+    #: A ticket with a customer thread; required when the adapter supports replies.
     reply_ticket_id: str | None = None
     #: Reads a note as the helpdesk keeps it, by adapter, ticket id and note id (CONF-20).
     stored_note: Callable[[TicketSystemAdapter, str, str], Awaitable[StoredNote]] | None = None
-    #: H-13: id and content of an attachment; required when the adapter downloads attachments.
+    #: Id and content of an attachment; required when the adapter downloads attachments.
     attachment: tuple[str, bytes] | None = None
     #: API 1.2: a change that is possible on ``ticket_id`` and new to it (no tags); required
     #: when the adapter names ``metadata_apply_fields``.

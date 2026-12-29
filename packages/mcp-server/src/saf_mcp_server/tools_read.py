@@ -1,4 +1,4 @@
-"""What the read tools return (FR-10-01, read side); ``tools_ticket`` puts the parts together.
+"""What the read tools return (read side); ``tools_ticket`` puts the parts together.
 
 Each part is an allowlist DTO capped at ~2,000 estimated tokens, with PII masked and untrusted
 text inside XML boundaries. Every adapter read goes through the core's ``ToolGateway``.
@@ -108,7 +108,7 @@ def cut(text: str, limit: int) -> str:
 
 
 def tokens(model: Out) -> int:
-    """Estimate of what the client receives: JSON with every letter as it is (issue #206). The
+    """Estimate of what the client receives: JSON with every letter as it is. The
     rule of ``trim_bundle``; its spaces are not sent, so it is a little too high."""
     return json_tokens(model.model_dump(mode="json"))
 
@@ -129,7 +129,7 @@ def evidence_of(model: InvestigationBundle | HistoryPage) -> dict[str, object]:
 
 def checked(model: M) -> M:
     """Every result of a tool, and every part of ``read_ticket``, stays under the
-    ~2,000-token cap (FR-10-05), or it fails."""
+    ~2,000-token cap, or it fails."""
     if tokens(model) > MAX_OUTPUT_TOKENS:
         raise tool_error("RESULT_TOO_LARGE")
     return model
@@ -178,7 +178,7 @@ def newest_from_customer(
 
 def _protected(entries: Sequence[CanonicalTimelineEntry]) -> list[CanonicalTimelineEntry]:
     """The newest message of the customer, and the newest reply of the staff if it came later:
-    without it an answered question looks unanswered (#200)."""
+    without it an answered question looks unanswered."""
     customer = newest_from_customer(entries)
     if customer is None:
         return []

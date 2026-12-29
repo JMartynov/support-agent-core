@@ -1,4 +1,4 @@
-"""G-05: notes, replies and proposed changes of the chat say what led to them.
+"""Notes, replies and proposed changes of the chat say what led to them.
 
 ``golden/tool_list.json`` holds everything a client is told about the tools, with every option
 switched on, so a review sees each changed word. Write it again after a wanted change:

@@ -1,4 +1,4 @@
-"""Core #112: no sending key in the MCP server's process. Real start over stdio, own process."""
+"""No sending key in the MCP server's process. Real start over stdio, own process."""
 
 from __future__ import annotations
 

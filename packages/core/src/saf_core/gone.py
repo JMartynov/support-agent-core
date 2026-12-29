@@ -1,4 +1,4 @@
-"""Is a ticket really gone (issue #97)? One "not found" may be a fault of the helpdesk."""
+"""Is a ticket really gone? One "not found" may be a fault of the helpdesk."""
 
 from __future__ import annotations
 

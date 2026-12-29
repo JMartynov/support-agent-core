@@ -1,4 +1,4 @@
--- G-09: is this database an older copy? last_write is also in a file next to the database; after a
+-- Is this database an older copy? last_write is also in a file next to the database; after a
 -- restore the two differ. restored_at is the time when that was noticed last.
 CREATE TABLE restore_state (
     id          INTEGER PRIMARY KEY CHECK (id = 1),

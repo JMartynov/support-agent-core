@@ -1,4 +1,4 @@
-"""MCP server (T-10, Mode B, ADR-007): 6 grouped tools, stdio and Streamable HTTP.
+"""MCP server (Mode B, ADR-007): 6 grouped tools, stdio and Streamable HTTP.
 
 The external model (Claude, Antigravity …) is the brain; this server makes no LLM call. It is a
 deterministic gateway: ACL and tenant from the local configuration, PII masking, No LLM Math,
@@ -95,12 +95,12 @@ from .tools_write import NOTE_TOOL, WriteCall
 
 SERVER_NAME = "support-agent-framework"
 READ_TOOLS = (tools_ticket.TOOL_NAME, "search_knowledge")
-#: H-16: registered only when ``mcp.ticket_search.enabled`` and the adapter has the methods.
+#: Registered only when ``mcp.ticket_search.enabled`` and the adapter has the methods.
 SEARCH_TOOLS = ("find_tickets",)
-#: H-13: registered only when ``mcp.attachments.enabled``, with or without the chat (#110).
+#: Registered only when ``mcp.attachments.enabled``, with or without the chat.
 ATTACHMENT_TOOLS = (chat.ATTACHMENT_TOOL,)
 WRITE_TOOLS = (NOTE_TOOL,)
-#: H-07: registered only when ``customer_replies.enabled``. No tool approves or sends.
+#: Registered only when ``customer_replies.enabled``. No tool approves or sends.
 REPLY_TOOLS = (chat.REPLY_TOOL,)
 #: Clients that load tool descriptions only on demand keep these from the start.
 ALWAYS_LOADED = frozenset({*READ_TOOLS, *SEARCH_TOOLS})
@@ -122,7 +122,7 @@ REPLY_TEXT = (
     "Never confirm what only the customer "
     "says was agreed. Stop topics still get no reply."
 )
-#: Issue #183: only where customer replies are switched on. The chat guide has the short form.
+#: Only where customer replies are switched on. The chat guide has the short form.
 HANDOVER_REPLY_LINE = (
     " When you hand a ticket over, first call prepare_customer_reply with a short reply, then "
     "write_note, kind handover: its note then says that a draft is waiting. The reply says that a "
@@ -182,7 +182,7 @@ ExpectedVersion = Annotated[
 log = logging.getLogger(__name__)
 
 
-# ------------------------------------------------------------------ argument guard (FR-10-02)
+# ------------------------------------------------------------------ argument guard
 
 
 def _refusal(text: str) -> CallToolResult:
@@ -244,7 +244,7 @@ PART_TEXTS: Mapping[str, str] = {
 }
 
 
-#: The part ``guide`` where there is no chat (issue #250).
+#: The part ``guide`` where there is no chat.
 RULES_PART_TEXT = "the company's own rules for your work"
 
 
@@ -337,7 +337,7 @@ def _chat_prompt(backend: McpBackend, offered: Collection[str]) -> Prompt:
             checked_id = _ticket_id(ticket_id)
         except ValueError:
             raise MCPError(INVALID_PARAMS, "ticket_id must be one ticket number or id") from None
-        backend.type_ticket(checked_id)  # issue #164
+        backend.type_ticket(checked_id)
         return chat.prompt_text(checked_id, offered, backend.company_rules)
 
     return Prompt.from_function(
@@ -349,7 +349,7 @@ def _chat_prompt(backend: McpBackend, offered: Collection[str]) -> Prompt:
 
 
 #: When to use each kind of ``write_note``, in the description of ``kind``.
-#: Issue #102: only where ticket changes are switched on.
+#: Only where ticket changes are switched on.
 CHANGES_TEXT = (
     " Only the engineer can approve it, in a terminal. Propose it last: a later note or message "
     "ends it."
@@ -388,7 +388,7 @@ def _write_tools(backend: McpBackend) -> list[Callable[..., Awaitable[Any]]]:
         request = tools_note.NoteRequest(ticket_id, content, correlation_id, expected_version)
         return checked(await tools_note.write(backend, kind, request))
 
-    # Kinds and topics depend on the configuration (issue #62).
+    # Kinds and topics depend on the configuration.
     kinds = tools_note.offered_kinds(backend)
     texts = dict(KIND_TEXTS)
     if backend.changes is not None:
@@ -475,7 +475,7 @@ State = Literal["open", "closed", "archived"] | None
 
 
 def _search_tools(backend: McpBackend) -> list[Callable[..., Awaitable[Any]]]:
-    """None unless ticket search is switched on (H-16)."""
+    """None unless ticket search is switched on."""
     if backend.ticket_search is None:
         return []
 
@@ -559,7 +559,7 @@ def _source_tools(backend: McpBackend) -> list[Callable[..., Awaitable[Any]]]:
 
 def person_on_error(tool: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
     """An unexpected error reaches the client as a code and the request to ask a person. Without
-    this the SDK would send the exception's message, which may quote the ticket (issue #58)."""
+    this the SDK would send the exception's message, which may quote the ticket."""
 
     @functools.wraps(tool)
     async def call(*args: Any, **kwargs: Any) -> Any:
@@ -641,7 +641,7 @@ def _configure_logging() -> None:
 
 
 def serve_stdio(server: MCPServer[Any]) -> None:
-    """stdio: stdout carries only JSON-RPC; the banner and logs go to stderr (FR-10-07)."""
+    """stdio: stdout carries only JSON-RPC; the banner and logs go to stderr."""
     _configure_logging()
     print(BANNER, file=sys.stderr, flush=True)
     anyio.run(server.run_stdio_async)

@@ -1,4 +1,4 @@
-"""From the question to the sent reply without a model (core #117): the calls that Claude would make
+"""From the question to the sent reply without a model: the calls that Claude would make
 on one side, the approver's command on the other.
 
 The sides share only the files of the installation, as in real use: the MCP server is built from

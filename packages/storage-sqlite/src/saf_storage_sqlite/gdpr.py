@@ -1,4 +1,4 @@
-"""Cascading erasure of one data subject (T-04 FR-04-07, AC-04-04)."""
+"""Cascading erasure of one data subject."""
 
 from __future__ import annotations
 

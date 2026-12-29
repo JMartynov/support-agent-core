@@ -1,4 +1,4 @@
-"""Write reliability (T-12): Execution Ledger, Read-after-Timeout reconciler, audit hash chain.
+"""Write reliability: Execution Ledger, Read-after-Timeout reconciler, audit hash chain.
 
 ADR-005 (timeout ≠ error, PARTIAL_FAILURE instead of a saga) and ADR-010 (hash chain, Zero-PII).
 Adapter-agnostic: behaviour switches only on ``AdapterCapabilities``.

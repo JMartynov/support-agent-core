@@ -1,4 +1,4 @@
--- H-02: the trust label of a case summary was inside the text, as {"v": 1, "taint": ..., "text": ...}.
+-- The trust label of a case summary was inside the text, as {"v": 1, "taint": ..., "text": ...}.
 -- A row without a readable label counts as text of a customer, as before.
 ALTER TABLE case_summaries ADD COLUMN taint TEXT NOT NULL DEFAULT 'UNTRUSTED_EXTERNAL'
     CHECK (taint IN

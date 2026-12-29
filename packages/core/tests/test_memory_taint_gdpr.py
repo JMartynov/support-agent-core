@@ -1,4 +1,4 @@
-"""T-15 memory: Message DAG, customer_facts allowlist, taint, TTL purge, GDPR CLI (TC-15-01…07).
+"""Memory: Message DAG, customer_facts allowlist, taint, TTL purge, GDPR CLI.
 
 Deterministic: an injected clock, temporary SQLite files and blob directories, no network.
 """
@@ -56,7 +56,7 @@ def db(tmp_path: Path) -> Database:
     return make_db(tmp_path)
 
 
-# --------------------------------------------------------------------------- TC-15-01
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_01_edit_creates_branch_and_path_is_linear(db: Database) -> None:
@@ -92,7 +92,7 @@ def test_tc_15_01_sliding_ttl_renews_the_extended_path(db: Database) -> None:
     assert renewed == (NOW + timedelta(days=40)).isoformat()
 
 
-# --------------------------------------------------------------------------- TC-15-02
+# ---------------------------------------------------------------------------
 
 
 def _reconstruct_in_thread(mm: MemoryManager, leaf: str) -> BaseException | None:
@@ -126,7 +126,7 @@ def test_tc_15_02_broken_parent_and_self_loop_are_corruption(db: Database) -> No
     assert isinstance(_reconstruct_in_thread(mm, "Y"), CorruptedDAGError)
 
 
-# --------------------------------------------------------------------------- TC-15-03
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_03_fact_allowlist(db: Database) -> None:
@@ -159,7 +159,7 @@ def test_tc_15_03_fact_values_are_short_labels(db: Database) -> None:
     assert count(db, "customer_facts") == 0
 
 
-# --------------------------------------------------------------------------- TC-15-04
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_04_live_value_overrides_memory(db: Database) -> None:
@@ -175,7 +175,7 @@ def test_tc_15_04_live_value_overrides_memory(db: Database) -> None:
     )
 
 
-# --------------------------------------------------------------------------- TC-15-05
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_05_taint_is_never_laundered(db: Database) -> None:
@@ -234,7 +234,7 @@ def test_tc_15_05_summary_keeps_taint_and_is_pii_stripped(db: Database) -> None:
     assert legacy is not None and legacy.summary.taint is TrustLevel.UNTRUSTED_EXTERNAL
 
 
-# --------------------------------------------------------------------------- TC-15-06
+# ---------------------------------------------------------------------------
 
 
 def _seed_expiring(db: Database, blob_dir: Path) -> None:
@@ -288,7 +288,7 @@ def test_tc_15_06_purge_expired_cli(
     assert saf_cli([*argv, "--now", "2026-12-22T12:00:00"]) == 2  # no timezone
 
 
-# --------------------------------------------------------------------------- TC-15-07
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_07_gdpr_dry_run_then_confirm(
@@ -365,7 +365,7 @@ def test_tc_15_07_gdpr_api_evicts_caches(db: Database, tmp_path: Path) -> None:
     "ref", ["../outside.txt", "..\\outside.txt", "blob1.", "blob1 ", ".hidden", "a/b", "x" * 129]
 )
 def test_tc_15_07_unsafe_blob_refs_are_refused_on_write(db: Database, ref: str) -> None:
-    """Review #3: a blob reference is validated when it is stored, not first at erase time."""
+    """A blob reference is validated when it is stored, not first at erase time."""
     mm = manager(db)
     with pytest.raises(InvalidBlobRefError):
         mm.append_message(T, msg("m1", None, blob_ref=ref))
@@ -398,7 +398,7 @@ def test_tc_15_07_blob_refs_cannot_escape_the_blob_dir(
 
 
 def test_tc_15_07_aliased_blob_refs_keep_a_shared_file(db: Database, tmp_path: Path) -> None:
-    """Review #3: ``SUBJ_A.BIN`` and ``subj_A.bin.`` name the same file on Windows; a file
+    """``SUBJ_A.BIN`` and ``subj_A.bin.`` name the same file on Windows; a file
     another subject still references (in any spelling) is kept."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()

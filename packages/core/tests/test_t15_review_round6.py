@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR: tests added in review round 6 (follow the T-15 TC ids)."""
+"""Memory/GDPR: tests added after a review."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def db(tmp_path: Path) -> Database:
     ],
 )
 def test_tc_15_05_round6_third_party_plans_are_stored(text: str) -> None:
-    """Round 6 #1: "and/then/so/-" after a clause with a third-party subject and a modal
+    """A joining word ("and/then/so/-") after a clause with a third-party subject and a modal
     continues that plan; it does not open an imperative."""
     assert not detect_stored_injection(text)
 

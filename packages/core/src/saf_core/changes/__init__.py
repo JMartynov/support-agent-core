@@ -1,4 +1,4 @@
-"""Ticket changes, made only after a person approved exactly them (issue #102). Off by default.
+"""Ticket changes, made only after a person approved exactly them. Off by default.
 
 This package exports what the *proposing* side needs. Approving and applying live in
 ``saf_core.changes.applier`` and are deliberately not imported here: the MCP server must not load

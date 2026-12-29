@@ -1,4 +1,4 @@
-"""G-07: ``saf-cli health``: six numbers and an exit code, without a change of the database."""
+"""``saf-cli health``: six numbers and an exit code, without a change of the database."""
 
 from __future__ import annotations
 
@@ -313,7 +313,7 @@ def test_what_is_no_database_is_an_error_and_not_healthy(
 
 @pytest.mark.parametrize("version", [4, SCHEMA_VERSION])
 def test_it_names_the_schema_version_also_of_an_older_database(site: Site, version: int) -> None:
-    """H-02: a restored backup is older until the program has started once."""
+    """A restored backup is older until the program has started once."""
     site.searches(EMPTY)
     conn = site.db.connect()
     conn.execute(f"PRAGMA user_version={version}")

@@ -1,6 +1,6 @@
 # Connecting Claude or Google Antigravity to the helpdesk (MCP, Mode B)
 
-The `saf-mcp-server` package (T-10) lets an engineer's own Claude Code / Claude Desktop or Google
+The `saf-mcp-server` package lets an engineer's own Claude Code / Claude Desktop or Google
 Antigravity work on the helpdesk queue. **Your model is the brain** (your own subscription or key);
 the server makes no LLM calls. It is a deterministic gateway: tenant and ACL scopes from your local
 configuration, PII masking, SLA maths in code, a Grounding Verifier, a Policy Gate, optimistic
@@ -12,8 +12,8 @@ No Docker is needed. Everything runs on the engineer's laptop.
 
 > **Try it on the HubSpot emulator first.** The `saf-adapter-hs` repository has a ready quick-start for Claude
 > Code and Claude Desktop with synthetic tickets, no HubSpot account and a 5-step test script:
-> [`saf-adapter-hs/docs/claude-mcp-quickstart.md`](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/claude-mcp-quickstart.md)
-> (H-04). This page stays adapter-neutral (ADR-012).
+> [`saf-adapter-hs/docs/claude-mcp-quickstart.md`](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/claude-mcp-quickstart.md).
+> This page stays adapter-neutral (ADR-012).
 
 ## 1. Install
 
@@ -37,7 +37,7 @@ adapter:
 core:
   knowledge_visibility: internal  # what search_knowledge may return at most
   policy_files: [policy.yaml]     # topics, stop topics, mandatory fields, keyword signals
-  memory:                         # optional: short summaries of a customer's earlier tickets (H-02); see below
+  memory:                         # optional: short summaries of a customer's earlier tickets; see below
     enabled: false
     keep_days: 30                 # 1 to 365, counted from the last time that a summary was written
 mcp:
@@ -56,14 +56,14 @@ mcp:
                                   # At most 20 per ticket, but the first of a new ticket state is always written.
                                   # At a limit the text is not stored: the engineer adds it by hand
   # test_ticket_allowlist: ["101"]  # for test runs only: no other ticket can be opened; see below
-  ticket_search:                  # optional: find, list and count tickets (H-16)
+  ticket_search:                  # optional: find, list and count tickets
     enabled: false
     max_per_minute: 20            # searches and counts per minute of this server process
-    waiting_limit_min: 480        # optional: your own limit; who waits longer comes first with sort next (H-20)
+    waiting_limit_min: 480        # optional: your own limit; who waits longer comes first with sort next
   sources:                        # optional: internal sources of this computer; none by default
     <name>:                       # the name Claude sees, e.g. handbook
       plugin: <installed plugin>  # entry point group saf.sources; other keys go to the plugin
-  attachments:                  # optional: read attached logs (H-13), with or without support_chat; off unless enabled
+  attachments:                  # optional: read attached logs, with or without support_chat; off unless enabled
     enabled: false
     folder: saf_attachments     # on this computer
     keep_days: 7                # 1 to 30
@@ -74,8 +74,8 @@ mcp:
     - id: empty-form
       text: If the form is empty, ask the customer one open question.
       stages: [intake, first_response]   # optional; left out: every stage
-  support_chat:                   # optional: the staff support chat (H-10); leave out to switch it off; {} = no stages
-    write_only_to_open_ticket: true   # notes and replies only on the ticket that the chat is open for (issue #164)
+  support_chat:                   # optional: the staff support chat; leave out to switch it off; {} = no stages
+    write_only_to_open_ticket: true   # notes and replies only on the ticket that the chat is open for
     stages:                       # helpdesk status id -> stage; ids in quotes; other statuses: who wrote last
       "<status id>": intake       # first_response, waiting_on_us, technical_investigation,
                                   # waiting_on_customer, closing
@@ -167,7 +167,7 @@ into Antigravity's MCP configuration. It uses `serverUrl` and `headers.Authoriza
 `httpUrl` / `sseUrl`. The file holds your token in plain text, so **prefer the global (per-user)
 MCP configuration**, which lives outside every repository; its exact location depends on your
 Antigravity version (check its documentation - we have not verified it). If you use the workspace
-file `.agents/mcp_config.json` (the location named in the T-10 specification), keep it out of git
+file `.agents/mcp_config.json` (the location named in the specification), keep it out of git
 with this line in the workspace's `.gitignore`:
 
 ```gitignore
@@ -176,7 +176,7 @@ with this line in the workspace's `.gitignore`:
 ```
 
 Product skills go to `.agents/skills/<skill-name>/` (workspace) or `~/.gemini/config/skills/`
-(global). These paths are taken from the T-10 specification; check them against the documentation
+(global). These paths are taken from the specification; check them against the documentation
 of your Antigravity version.
 
 Replace every `REPLACE_WITH_…` value. Never commit a real token; if one was committed, create a new
@@ -206,7 +206,7 @@ remove the five old folders from your skills folder and copy the new ones; other
 | `osticket-sla-audit` | `ticket-sla-audit` |
 | `osticket-weekly-digest` | `ticket-weekly-digest` |
 
-Together they stay far below Antigravity's 20,000-token skill budget (checked by TC-10-13).
+Together they stay far below Antigravity's 20,000-token skill budget (checked by a test).
 
 ## 6. The tools
 
@@ -218,9 +218,9 @@ descriptions and inputs together stay below 10,000 characters (checked by a test
 | `read_ticket` | One ticket, from one read of the helpdesk. `parts` chooses: `messages`, `times`, `customer` (these three without `parts`), `history`, `values` (names and ids of groups, statuses, priorities, categories), `other_tickets` (at most 10 other tickets of the customer or the organisation, if the helpdesk can tell them), and, where switched on, `files`, `replies`, `stage`, `guide` | always |
 | `search_knowledge` | Approved help articles | always |
 | `write_note` | Internal notes only. `kind`: `draft` (triage, staff-only draft, handoff card), `handover` (gives the ticket to a person), `second_level` (always a plan; nothing in the ticket changes), and `note` with the support chat | always |
-| `find_tickets` | Find, list or, with `count_by: "status"`, count tickets; at most 10 per page | `mcp.ticket_search.enabled` and an adapter that offers it (H-16) |
-| `open_ticket_file` | Downloads one attached file and searches it. The client should ask before each use | `mcp.attachments.enabled` (H-13) |
-| `prepare_customer_reply` | Checks and stores a text for approval; sends nothing | `customer_replies.enabled` (H-07) |
+| `find_tickets` | Find, list or, with `count_by: "status"`, count tickets; at most 10 per page | `mcp.ticket_search.enabled` and an adapter that offers it |
+| `open_ticket_file` | Downloads one attached file and searches it. The client should ask before each use | `mcp.attachments.enabled` |
+| `prepare_customer_reply` | Checks and stores a text for approval; sends nothing | `customer_replies.enabled` |
 
 - **Each part and each kind keeps its own checks and its own size limit.** A part that cannot be read is named in
   `not_available`; the others are still complete.
@@ -247,7 +247,7 @@ this session; the server cannot check that, so **leave the section out where no 
 person can release one with `saf-cli picture release`, and `open_ticket_file` then returns it as an image. While this is on,
 the tool has no output schema and answers in text blocks: [Release one picture](../release-a-picture.md).
 
-**One ticket at a time** (issue #164). A ticket chat writes notes, hand-overs, plans and prepared replies only to the ticket
+**One ticket at a time**. A ticket chat writes notes, hand-overs, plans and prepared replies only to the ticket
 it is open for; every ticket can still be read. The prompt `discuss_ticket` opens a ticket by the number that people see;
 the first read that shows this number tells the id. Where a helpdesk has numbers of its own (osTicket), a typed text can
 be the id of another customer's ticket. Such a ticket is not opened: a write fails with `TICKET_NOT_CONFIRMED` until the
@@ -273,7 +273,7 @@ on, `prepare_customer_reply` refuses a text that repeats another ticket shown in
 After very many tickets the memory for this check is full; replies are then refused (`other_tickets_not_checked`) until the
 server is restarted. Failed and refused searches are in the audit trail too, without the search text.
 
-**Memory of earlier tickets** (`core.memory`, H-02). When switched on, the server keeps the summary of a hand-over, of a draft or
+**Memory of earlier tickets** (`core.memory`). When switched on, the server keeps the summary of a hand-over, of a draft or
 of a card for the second level, and of a finished automatic run in the same database: at most 400 characters, masked,
 with the helpdesk's id of the customer. The part `other_tickets` then shows up to three of them for the same customer.
 
@@ -297,7 +297,7 @@ Its answers are for staff: a note may use them, but `prepare_customer_reply` ref
 (`text_from_an_internal_source`). A retelling in other words is not recognised, so the approver checks for it. A source that
 is named but not installed stops the start. The audit trail records the source and the ticket, not the question.
 
-**What next?** `find_tickets` with `sort: next` answers "What should I take next?" (H-20). Code calculates the order, Claude
+**What next?** `find_tickets` with `sort: next` answers "What should I take next?". Code calculates the order, Claude
 only explains it. Tickets whose last word is our answer come last. The others are ordered: overdue (marked by the helpdesk,
 or the due time has passed), waiting longer than `waiting_limit_min`, waiting, not known. In each group the higher priority
 comes first, then the longer wait. Every place has its reason, and an unknown waiting time stays unknown. One call lists up
@@ -306,17 +306,17 @@ many were examined and how many could not be read. Known priority names: Emergen
 as normal, and the reason says so.
 
 **Colleagues.** `read_ticket` shows in `staff_activity` whether the ticket has an owner (you, a colleague, a team, none), and
-when staff last wrote a reply or a note (H-22), never a name. Our agent's own notes do not count. Nor do replies sent from
+when staff last wrote a reply or a note, never a name. Our agent's own notes do not count. Nor do replies sent from
 this installation. If that was in the last
 `mcp.colleague_recent_min` minutes (default 60) and not by the engineer of `mcp.staff_ref`, a hint asks Claude to say so
 first. It cannot show who is looking at the ticket now.
 
 **A ticket is not found, but you can open it in the helpdesk?** Every tool answers `NOT_FOUND` for a ticket that does not
-exist and for one outside `acl_scopes`, so nobody learns which hidden tickets exist (issue #131). The administrator finds
+exist and for one outside `acl_scopes`, so nobody learns which hidden tickets exist. The administrator finds
 the reason in the server's log (`ticket not shown: acl_scope_denied` or `not_found`) and in the audit trail
 (`ticket_access`). For `acl_scope_denied`, correct `mcp.acl_scopes` and restart the server.
 
-**Test runs** (issue #66). `mcp.test_ticket_allowlist` limits a server to the tickets of a test, so that a wrong id or an
+**Test runs**. `mcp.test_ticket_allowlist` limits a server to the tickets of a test, so that a wrong id or an
 instruction inside a ticket cannot reach another ticket of a shared test portal. Leave it out in normal use.
 
 - A list of exact ids, in quotes. `[]` refuses every ticket. `null` or an id that is not valid stops the start.

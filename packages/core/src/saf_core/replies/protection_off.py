@@ -1,4 +1,4 @@
-"""Advice to switch a protection off or to leave it out, also as "Encryption: none" (issue #193),
+"""Advice to switch a protection off or to leave it out, also as "Encryption: none",
 and the sentences that only explain: "sending without encryption does not work".
 
 The advice is read by its form, so that each protection is found in each form. What only describes

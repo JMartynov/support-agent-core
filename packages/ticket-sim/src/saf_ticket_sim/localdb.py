@@ -1,4 +1,4 @@
-"""Local SQLite state of a simulation run: seed past audit events, clean a test tenant (T-05)."""
+"""Local SQLite state of a simulation run: seed past audit events, clean a test tenant."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def seed_audit_events(
     tickets: dict[str, str],
     now: datetime | None = None,
 ) -> int:
-    """Past events from the fixtures, which the helpdesk cannot back-date (FR-05-06)."""
+    """Past events from the fixtures, which the helpdesk cannot back-date."""
     base = now or datetime.now(UTC)
     rows = [
         (

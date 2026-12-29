@@ -1,4 +1,4 @@
-"""The staff support chat (H-10): the guide the engineer's own Claude follows, the stage of a ticket
+"""The staff support chat: the guide the engineer's own Claude follows, the stage of a ticket
 and what changed since the chat last read it.
 
 There is no model here (ADR-007) and no conversation or ticket text is stored: the conversation
@@ -38,7 +38,7 @@ from .service import McpBackend, TicketView
 from .tools_read import Stage, audit_items, fit_text_first, json_tokens, timeline, without_oldest
 
 PROMPT_NAME = "discuss_ticket"
-#: The H-07 tool; the guide mentions it only when this server really offers it.
+#: The reply tool; the guide mentions it only when this server really offers it.
 REPLY_TOOL = "prepare_customer_reply"
 #: Opens a new chat in the Claude desktop app with the text filled in; the engineer sends it.
 LINK_PREFIX = "claude://claude.ai/new?q="
@@ -89,7 +89,7 @@ STAGE_TASKS: dict[TicketStage, str] = {
     ),
 }
 
-#: The H-13 tool; the guide mentions it only when this server really offers it.
+#: The attachment tool; the guide mentions it only when this server really offers it.
 ATTACHMENT_TOOL = "open_ticket_file"
 ATTACHMENT_STEP = (
     "\n- Attachments: only when the engineer asks. The part files lists them; repeat its note, "
@@ -197,7 +197,7 @@ def check_room(text: str, rules: Sequence[CompanyRule]) -> None:
 
 def prompt_text(ticket_id: str, tools: Collection[str], rules: Sequence[CompanyRule] = ()) -> str:
     """The message the MCP prompt puts into the conversation."""
-    # The number that people see can be the id of another ticket (issue #117): search first.
+    # The number that people see can be the id of another ticket: search first.
     first = (
         "Look up its ticket_id with find_tickets, in the row with this number (nothing found: take "
         "it as it is), read it with read_ticket"

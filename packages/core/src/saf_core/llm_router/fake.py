@@ -1,4 +1,4 @@
-"""Deterministic responder for ``FakeLLMClient`` in end-to-end runs (NFR-06-01).
+"""Deterministic responder for ``FakeLLMClient`` in end-to-end runs.
 
 It answers from the structured ``hints`` of the request (the topic guessed from configured
 keywords, the knowledge ids the gateway returned), never from a network model. Tests that need a

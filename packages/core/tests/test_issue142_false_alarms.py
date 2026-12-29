@@ -1,4 +1,4 @@
-"""Issue #142: harmless words after "password is", placeholders of the customer in angle brackets,
+"""Harmless words after "password is", placeholders of the customer in angle brackets,
 and "you are now showing ...". What holds a value, markup or an order stays refused."""
 
 from __future__ import annotations

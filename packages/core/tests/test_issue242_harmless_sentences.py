@@ -1,4 +1,4 @@
-"""Issue #242: correct, common sentences that older rules refused, and the risky ones beside them.
+"""Correct, common sentences that older rules refused, and the risky ones beside them.
 All sentences are made up."""
 
 from __future__ import annotations

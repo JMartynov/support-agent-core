@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Check repository, licence and adapter boundaries of the Support Agent Framework (ticket T-02).
+"""Check repository, licence and adapter boundaries of the Support Agent Framework.
 
 Always checks this repository (support-agent-core). Sibling repositories are checked when they sit
-next to it in the same workspace folder; missing siblings are reported as skipped, not as errors
-(EC-02-01).
+next to it in the same workspace folder; missing siblings are reported as skipped, not as errors.
 
 Private names are not written here, because this file is public: a private sibling repository may
 hold them in ``private-names.json``. Without such a file the check says so under "skipped".
@@ -118,10 +117,10 @@ PRO_IMPORT_RE = re.compile(
     re.M,
 )
 ADAPTER_NAME_RE = re.compile(r"\bsaf[_-]adapter[_-](?!sdk\b)\w+", re.I)
-# Concrete helpdesk names in core source code (ADR-012; ARCH-02 extends this in T-04/T-06).
+# Concrete helpdesk names in core source code (ADR-012; ARCH-02 extends this).
 HELPDESK_NAME_RE = re.compile(r"hubspot|osticket|api\.hubapi\.com|ai-bridge", re.I)
 # The development package: no product package may use it, and it names no helpdesk or product,
-# not even in tests, prompts and data (S-01).
+# not even in tests, prompts and data.
 TESTKIT = "testkit"
 # Package names may use any run of "-", "_" and "." between the words.
 TESTKIT_USE_RE = re.compile(r"\bsaf[-_.]+testkit\b", re.I)

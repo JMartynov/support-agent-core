@@ -1,4 +1,4 @@
-"""Semantic memory: ``customer_facts`` with a strict key allowlist (T-15 FR-15-02, ADR-009).
+"""Semantic memory: ``customer_facts`` with a strict key allowlist (ADR-009).
 
 A fact is a short label under an allowlisted key (``vip_tier = enterprise``), never a free-form
 customer instruction: unknown keys raise ``FactKeyNotAllowedError``, instruction-like values raise
@@ -24,7 +24,7 @@ from .clock import Clock, iso, opened, write_transaction
 from .errors import FactKeyNotAllowedError, FactValueRejectedError
 from .trust import guard_memory_write
 
-#: T-15 section 3: the only keys ``customer_facts`` accepts unless configured otherwise.
+#: The only keys ``customer_facts`` accepts unless configured otherwise.
 DEFAULT_FACT_ALLOWLIST = frozenset(
     {"preferred_language", "vip_tier", "product_edition", "os_platform", "contract_sla_tier"}
 )
@@ -53,7 +53,7 @@ class EffectiveFact:
 def resolve_effective_fact(
     live_value: str | None, memory_fact: CustomerFact | None
 ) -> EffectiveFact:
-    """The live system always wins over memory (EC-15-03); memory only fills a gap."""
+    """The live system always wins over memory; memory only fills a gap."""
     if live_value is not None:
         return EffectiveFact(live_value, "live")
     if memory_fact is not None:

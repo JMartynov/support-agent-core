@@ -1,4 +1,4 @@
-"""Approving and sending one prepared reply (H-07, ADR-013). Used by the approver's command and by
+"""Approving and sending one prepared reply (ADR-013). Used by the approver's command and by
 test runs; the MCP server never imports this module.
 
 ``send`` order: approval (signature, approver, unused, in its time, exact text) → switches →
@@ -70,7 +70,7 @@ _NOT_SUCCEEDED = frozenset(L) - {L.SUCCEEDED}
 
 @dataclass(frozen=True)
 class Confirmation:
-    """The approver answered one question about one display of a reply (issue #73)."""
+    """The approver answered one question about one display of a reply."""
 
     review_id: str
     #: Every place of the same doubtful words.
@@ -142,7 +142,7 @@ class ReplySender:
         return Review(draft, context, shown_at, found.doubts, found.only_supported_skips, *counts)
 
     async def _context(self, draft: Draft) -> ReplyContext:
-        """The conversation now. The reply is cancelled if the ticket is gone (issue #97), not if
+        """The conversation now. The reply is cancelled if the ticket is gone, not if
         only something else, such as its thread, was not found."""
         own = self.records.own_notes(draft.ticket_id)
         try:

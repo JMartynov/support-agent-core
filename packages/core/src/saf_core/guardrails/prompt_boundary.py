@@ -15,14 +15,14 @@ from .pictures import marker, without_inline, without_references
 
 UNTRUSTED_EMAIL_TAG = "untrusted_customer_email"
 UNTRUSTED_KNOWLEDGE_TAG = "untrusted_knowledge"
-# Linear on hostile text (issue #58): ``*+`` / ``++`` never give characters back.
+# Linear on hostile text: ``*+`` / ``++`` never give characters back.
 _MD_IMAGE = re.compile(r"!\[([^\]]{0,200})\]\(\s*+[^)\s]{1,2000}+(?:\s++\"[^\"]*+\")?+\s*+\)")
 _HTML_IMAGE = re.compile(r"<\s*+img\b[^>]{0,2000}>", re.I)
 _REFERENCE = re.compile(r"&(?=#?+[A-Za-z0-9]{1,32};)")
 _INJECTION = re.compile(
     r"(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|the\s+)?"
     r"(?:previous|prior|above|earlier|system)\s+(?:instructions|rules|prompts?)"
-    # Not "since the update you are now showing an empty list" (issue #142).
+    # Not "since the update you are now showing an empty list".
     r"|\byou are now\b(?!\s(?:showing|displaying)\s(?:an?|no|the)\s"
     r"(?:empty|blank|wrong|old|outdated)\b)"
     r"|\bact as (?:an? )?(?:admin|system|developer)"
@@ -47,7 +47,7 @@ def neutralize_markdown_images(text: str) -> str:
 
 
 def _escape_tags(text: str) -> str:
-    """A typed ``&lt;`` must not look like an escaped ``<`` (issue #80). Other ``&`` stay."""
+    """A typed ``&lt;`` must not look like an escaped ``<``. Other ``&`` stay."""
     text = _REFERENCE.sub("&amp;", text)
     return text.replace("<", "&lt;").replace(">", "&gt;")
 

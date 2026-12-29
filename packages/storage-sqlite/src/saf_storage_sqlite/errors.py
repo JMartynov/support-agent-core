@@ -1,4 +1,4 @@
-"""Storage errors (T-04)."""
+"""Storage errors."""
 
 from __future__ import annotations
 

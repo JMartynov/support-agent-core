@@ -1,4 +1,4 @@
-"""H07-TC-01 … 03: the optional customer-reply port and its conformance checks."""
+"""The optional customer-reply port and its conformance checks."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ class _OtherNoteIds(FakeReplyAdapter):
 
 
 class _HidesTheNumber(FakeReplyAdapter):
-    """The ticket has a number, and the approver would see only its id (core #117)."""
+    """The ticket has a number, and the approver would see only its id."""
 
     async def get_ticket_bundle(self, *args: Any, **values: Any) -> CanonicalTicketBundle:
         bundle = await super().get_ticket_bundle(*args, **values)

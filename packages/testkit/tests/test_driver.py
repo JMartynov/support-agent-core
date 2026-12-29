@@ -157,7 +157,7 @@ def test_h05_tc_23_mcp_config_is_deleted_once_connected_and_not_needed_again(
     assert seen and not any(seen), seen  # gone before the first model request
     calls = trace.calls("read_ticket:times")
     assert calls and calls[0].result is not None, calls  # the MCP server still answered
-    # Its answer about this ticket; the waiting minutes can be unknown (issue #111).
+    # Its answer about this ticket; the waiting minutes can be unknown.
     assert (calls[0].result.get("ticket_id"), calls[0].is_error) == (ticket, False)
 
 

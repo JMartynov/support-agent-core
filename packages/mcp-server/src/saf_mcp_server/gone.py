@@ -1,5 +1,5 @@
 """A ticket that this engineer worked on is no longer available: deleted, moved, or the access
-ended (issue #97). What was open for it here ends in a defined state, with one audit record each.
+ended. What was open for it here ends in a defined state, with one audit record each.
 Nothing is written to the helpdesk or sent.
 """
 

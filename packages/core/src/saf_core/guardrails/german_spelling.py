@@ -1,4 +1,4 @@
-"""German patterns that match every spelling (issue #199): "ä", "ae" and, in folded text, "a"."""
+"""German patterns that match every spelling: "ä", "ae" and, in folded text, "a"."""
 
 from __future__ import annotations
 

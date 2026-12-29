@@ -1,4 +1,4 @@
-"""``saf-cli reply …``: the approver's side of customer replies (H-07, docs/customer-replies.md).
+"""``saf-cli reply …``: the approver's side of customer replies (docs/customer-replies.md).
 
 ``register``, ``approve`` and ``resolve`` need a person: an interactive terminal and a passphrase.
 There is no option, variable or file to pass the passphrase, and no "yes" flag. ``test-approve`` is

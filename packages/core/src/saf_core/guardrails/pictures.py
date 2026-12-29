@@ -1,4 +1,4 @@
-"""Addresses of Markdown pictures in customer text (issue #145).
+"""Addresses of Markdown pictures in customer text.
 
 A program that shows Markdown loads a picture at once, so its address can carry data out. In
 reference style the address stands apart from the picture: ``![a][r]`` and ``[r]: address``.
@@ -7,7 +7,7 @@ Only an address that a picture of the same text uses is removed. So log lines, `
 indexes stay as they are. The rules are wider than Markdown: a connector may have joined the lines,
 and programs differ in what they accept.
 
-Every step is linear on hostile text (issue #58): ``*+`` never gives characters back.
+Every step is linear on hostile text: ``*+`` never gives characters back.
 """
 
 from __future__ import annotations

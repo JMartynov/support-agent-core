@@ -1,1 +1,1 @@
-"""knowledge (T-06)."""
+"""knowledge."""

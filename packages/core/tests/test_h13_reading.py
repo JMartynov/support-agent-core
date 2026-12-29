@@ -1,4 +1,4 @@
-"""H-13: what the chat gets to see of a file, and how much of it was read."""
+"""What the chat gets to see of a file, and how much of it was read."""
 
 from __future__ import annotations
 

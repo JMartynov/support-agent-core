@@ -1,4 +1,4 @@
-"""The ``picture_release`` section of ``saf.yaml`` (issue #261). Without it no picture is shown."""
+"""The ``picture_release`` section of ``saf.yaml``. Without it no picture is shown."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from saf_adapter_sdk import AdapterConfigError
 
 from ..config import SafConfig
 
-#: Owner decision of 2026-12-27 (issues #238 and #261): nobody has signed the privacy check, so no
+#: Owner decision of 2026-12-27: nobody has signed the privacy check, so no
 #: picture of a real customer goes to Claude. It has its own constant: approving replies or ticket
 #: changes does not open this. Change it only after a decision of the owner about customers'
 #: pictures, with a link to it, and a security review.

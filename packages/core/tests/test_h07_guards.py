@@ -1,4 +1,4 @@
-"""H07-TC-30 … 35: every approval guard on its own, where another layer would also refuse."""
+"""Every approval guard on its own, where another layer would also refuse."""
 
 from __future__ import annotations
 

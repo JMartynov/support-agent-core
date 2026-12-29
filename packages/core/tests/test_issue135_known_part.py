@@ -1,4 +1,4 @@
-"""Issue #135: the certain part of a waiting time whose total is not known."""
+"""The certain part of a waiting time whose total is not known."""
 
 from __future__ import annotations
 

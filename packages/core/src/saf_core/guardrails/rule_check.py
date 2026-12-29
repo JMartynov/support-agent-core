@@ -1,4 +1,4 @@
-"""Load-time check of the tenant's regular expressions (issue #58).
+"""Load-time check of the tenant's regular expressions.
 
 Refused are patterns that do not compile and patterns with a *nested unbounded repeat*, such as
 ``(a+)+`` or ``(\\w+\\s*)*``: when everything else inside the outer repeat may be empty, a run of n

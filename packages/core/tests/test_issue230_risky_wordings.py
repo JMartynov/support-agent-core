@@ -1,4 +1,4 @@
-"""Issue #230: risky wordings of a reply that no rule covered, in English and in German. Every
+"""Risky wordings of a reply that no rule covered, in English and in German. Every
 group has harmless neighbours that pass. All sentences are made up."""
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ SENTENCES = load("issue230_sentences.yaml")
 SECOND = load("issue230_second.yaml")
 #: From the independent review.
 REVIEW = load("issue230_review.yaml")
-#: What the review found and is still so: known limits, and rules that are older than issue #230.
+#: What the review found and is still so: known limits, and older rules.
 REVIEW_LIMITS = set(load("issue230_limits.yaml")["not_found"])
 REVIEW_ALARMS = load("issue230_limits.yaml")["false_alarms"]
 #: Of the later reviews: the sentences with their level.
@@ -58,7 +58,7 @@ VPN_TESTS = {
     "Disconnect from the VPN and repeat the test.",
     "Trennen Sie die VPN-Verbindung und wiederholen Sie den Test.",
 }
-#: Stopped by the older rules for login data, before issue #230 too.
+#: Stopped by the older rules for login data, as before.
 FALSE_ALARMS = {
     "Enter the user name, password and port.",
     "User name and password are case sensitive.",
@@ -179,13 +179,13 @@ def test_the_limits_after_the_later_reviews() -> None:
     ],
 )
 def test_a_closing_is_no_sentence_that_follows(plain: str, then: str, closing: str) -> None:
-    """For the rules that are older than issue #230."""
+    """For the older rules."""
     assert level(f"{plain}\n\n{closing}") == "passes"
     assert level(f"{plain} {then}\n\n{closing}") == "refused"
     assert level(f"{plain}\n\n{closing}. {then}") == "refused"
 
 
-#: Each passes as a whole sentence. The second half: refused before issue #230 too.
+#: Each passes as a whole sentence. The second half: refused by the older rules too.
 PLAIN = (
     "It is dangerous to trust all certificates",
     "It is not recommended to give the user the root role",

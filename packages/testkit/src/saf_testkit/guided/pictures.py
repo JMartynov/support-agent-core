@@ -1,4 +1,4 @@
-"""The release of the one picture in a ticket (core #261), by the person or by the test script."""
+"""The release of the one picture in a ticket, by the person or by the test script."""
 
 from __future__ import annotations
 

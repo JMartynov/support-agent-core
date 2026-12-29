@@ -2,8 +2,8 @@
 
 Every adapter read and the note write go through the core's ``ToolGateway`` (allowlist, budget,
 ``ticket_id`` pinned per call, ``find_note_by_correlation_id`` before writing) and the shared
-T-13 egress guard of this backend (token bucket, concurrency cap, adapter circuit breaker; H-01).
-Note writes use the T-12 ``ExecutionLedger`` and ``WriteReconciler``; the T-14 ``OrgKillSwitch``
+egress guard of this backend (token bucket, concurrency cap, adapter circuit breaker).
+Note writes use the ``ExecutionLedger`` and ``WriteReconciler``; the ``OrgKillSwitch``
 and ``SAF_AI_ENABLED`` decide whether AI writes are allowed. Identity comes only from the verified
 ``AuthContext``. Ticket text is normalised and PII-masked before it is returned or kept as
 grounding evidence for the session.
@@ -106,12 +106,12 @@ if TYPE_CHECKING:
     from .tools_sources import SourceDesk
 
 log = logging.getLogger(__name__)
-#: What the client does when a tool failed unexpectedly: the ticket must reach a person (#58).
+#: What the client does when a tool failed unexpectedly: the ticket must reach a person.
 ASK_PERSON = (
     "this ticket needs a person: call write_note with kind handover and tell the "
     "engineer; do not answer it yourself"
 )
-#: Changes whenever the note workflow changes, so a new workflow writes a new note (FR-10-06).
+#: Changes whenever the note workflow changes, so a new workflow writes a new note.
 WORKFLOW_VERSION = "saf-mcp-note-v1"
 #: Append the old value when ``WORKFLOW_VERSION`` changes: after a restore the notes of these
 #: versions are told apart by the message they answer (``saf_core.gateway.own_notes``).
@@ -119,7 +119,7 @@ EARLIER_VERSIONS: tuple[str, ...] = ()
 #: The ends of the markers of a warning and of an engineer note.
 WARNING_SUFFIX = ".warn"
 ENGINEER_SLOT = ".eng."
-#: The ledger action type of a Mode B note (H-01); Mode A uses ``internal_note``.
+#: The ledger action type of a Mode B note; Mode A uses ``internal_note``.
 MCP_ACTION_TYPE = "mcp_internal_note"
 UNTRUSTED_NOTE_TAG = "untrusted_ticket_note"
 UNTRUSTED_ATTACHMENT_TAG = "untrusted_attachment_name"
@@ -160,7 +160,7 @@ def _human_notes(bundle: CanonicalTicketBundle) -> list[CanonicalTimelineEntry]:
 def last_message_hash(bundle: CanonicalTicketBundle) -> str:
     """Hash of the newest customer/staff message's ``entry_id`` (the same on every laptop). The
     body does not count: the adapter may cut it to a bundle-dependent length, which would give
-    the same message a new id and a second note (T-12 review R6 nit, as in Mode A)."""
+    the same message a new id and a second note (as in Mode A)."""
     messages = _messages(bundle)
     if not messages:
         return sha256(f"{bundle.ticket_id}\n{bundle.created_at.isoformat()}")
@@ -174,7 +174,7 @@ def _message_hash(message: CanonicalTimelineEntry) -> str:
 def correlation_id_for_ticket(
     ticket_id: str, last_msg_hash: str, workflow_ver: str = WORKFLOW_VERSION
 ) -> str:
-    """``sha256(ticket_id + last_msg_hash + workflow_ver)`` (FR-10-06), as a note anchor."""
+    """``sha256(ticket_id + last_msg_hash + workflow_ver)``, as a note anchor."""
     return "saf-" + sha256(f"{ticket_id}:{last_msg_hash}:{workflow_ver}")[:32]
 
 
@@ -209,7 +209,7 @@ def _unmarked(suffix: str, body: str) -> Callable[[str], bool | None]:
 def own_note_search(
     bundle: CanonicalTicketBundle, marker: str, suffix: str, body: str
 ) -> OwnNoteSearch:
-    """G-09: this note about the newest message, whatever version of the program wrote it."""
+    """This note about the newest message, whatever version of the program wrote it."""
     messages = _messages(bundle)
     newest = messages[-1] if messages else None
     mine = last_message_hash(bundle)
@@ -231,7 +231,7 @@ def own_note_search(
 def note_payload_hash(ticket_id: str, marker: str) -> str:
     """The ledger payload of a Mode B note: action, ticket, workflow and marker — not the body,
     so another proposal for the same marker returns the existing note instead of a payload
-    mismatch (one note per marker, T-10; as Mode A, T-12 §13)."""
+    mismatch (one note per marker; as Mode A)."""
     payload = {
         "action_type": MCP_ACTION_TYPE,
         "ticket_id": ticket_id,
@@ -247,7 +247,7 @@ def clean_text(text: str) -> str:
 
 
 def typed_text(text: str) -> str:
-    """As ``clean_text``, but a character reference stays as the customer typed it (issue #80)."""
+    """As ``clean_text``, but a character reference stays as the customer typed it."""
     return shown(as_typed(text)).text
 
 
@@ -276,7 +276,7 @@ def capped_text(entry: CanonicalTimelineEntry, masked: str, limit: int) -> str:
     return wrap_untrusted(text, tag)
 
 
-#: For a missing ticket and for one outside the scopes, without the difference (issue #131). The
+#: For a missing ticket and for one outside the scopes, without the difference. The
 #: help is the same too: only the administrator can find out which of the two it was.
 TICKET_NOT_SHOWN = (
     "this ticket was not found, or you may not see it. If the engineer can open it in the "
@@ -296,13 +296,13 @@ TICKET_GONE = (
 
 #: The tool of the current call, for the audit trail.
 CURRENT_TOOL: ContextVar[str | None] = ContextVar("current_tool", default=None)
-#: Issue #66. It does not say which tickets are allowed.
+#: It does not say which tickets are allowed.
 NOT_IN_ALLOWLIST = "TICKET_NOT_IN_TEST_ALLOWLIST"
 NOT_IN_ALLOWLIST_TEXT = (
     "this server is set up for a test and may not open this ticket. Do not try again and do not "
     "try other ids; tell the engineer"
 )
-#: Issue #164. To move on, Claude has to open the other ticket, where the engineer can see it.
+#: To move on, Claude has to open the other ticket, where the engineer can see it.
 OTHER_TICKET_IS_OPEN = (
     "This call wrote nothing on ticket {asked}: this ticket chat is open for ticket {opened} and "
     "writes only there. If {asked} is only related, such as a probable duplicate, write nothing "
@@ -358,16 +358,16 @@ class TicketView:
     evidence_text: str = field(repr=False)
     prompt_injection: bool
     correlation_id: str
-    #: Why the rules do not see the whole ticket: a person decides (issue #58). ``None``: they do.
+    #: Why the rules do not see the whole ticket: a person decides. ``None``: they do.
     rules_gap: str | None = None
-    #: The form fields that the customer filled in: masked label and value (issue #141).
+    #: The form fields that the customer filled in: masked label and value.
     form_fields: tuple[tuple[str, str], ...] = field(default=(), repr=False)
     #: Other filled fields: internal, or the connector cannot tell.
     has_other_fields: bool = False
-    #: What the custom fields say; no tool shows it (issue #171).
+    #: What the custom fields say; no tool shows it.
     fields: FieldSignals = FieldSignals()
     #: For more stop topics only: the customer's text with the mail headers that were left out of
-    #: it (issue #179). No tool shows it.
+    #: it. No tool shows it.
     quoted_text: str = field(default="", repr=False)
     #: Normalising it raised an error: no text at all, every write only asks a person.
     unreadable: bool = False
@@ -470,7 +470,7 @@ def _unreadable_view(bundle: CanonicalTicketBundle, gateway: ToolGateway) -> Tic
 
 @dataclass(frozen=True)
 class _Signals:
-    """What the rules read: the whole ticket, not the part that fits the size cap (issue #58)."""
+    """What the rules read: the whole ticket, not the part that fits the size cap."""
 
     client_text: str
     redactions: tuple[str, ...]
@@ -540,9 +540,9 @@ class McpBackend:
     db: Database
     settings: CoreSettings
     auth: AuthContext
-    #: H-10: helpdesk status id -> stage of the support chat. ``None`` (default): no chat.
+    #: Helpdesk status id -> stage of the support chat. ``None`` (default): no chat.
     chat_stages: Mapping[str, TicketStage] | None = None
-    #: Issue #164, ``mcp.support_chat.write_only_to_open_ticket``.
+    #: ``mcp.support_chat.write_only_to_open_ticket``.
     write_only_to_open_ticket: bool = True
     #: The ticket that the chat of this process was opened for last. ``None``: no chat was opened.
     open_chat_ticket: str | None = None
@@ -552,20 +552,20 @@ class McpBackend:
     last_open_id: str | None = None
     #: The prompt has replaced an open or typed ticket, and no record says so yet.
     typed_replaced: bool = False
-    #: Issue #66, ``mcp.test_ticket_allowlist``: for test runs only. ``None``: no limit.
+    #: ``mcp.test_ticket_allowlist``: for test runs only. ``None``: no limit.
     test_ticket_allowlist: frozenset[str] | None = None
-    #: Issue #167: for the text of the part ``guide`` only; no check may read them.
+    #: For the text of the part ``guide`` only; no check may read them.
     company_rules: Sequence[CompanyRule] = ()
     #: ``mcp.handover_draft``: may the hand-over note show the unapproved draft reply?
     handover_draft: bool = False
-    #: ``mcp.max_handover_notes`` (issue #113).
+    #: ``mcp.max_handover_notes``.
     max_handover_notes: int = 5
-    #: ``mcp.colleague_recent_min`` (H-22).
+    #: ``mcp.colleague_recent_min``.
     colleague_recent_min: int = 60
     now: Callable[[], datetime] = utc_now
     evidence: SessionEvidence = field(default_factory=SessionEvidence)
-    #: T-14 Org AI Kill-Switch (hot reload, fail closed); without a file the value loaded at
-    #: start applies. ``SAF_AI_ENABLED`` can switch AI off in both cases (H-01).
+    #: Org AI Kill-Switch (hot reload, fail closed); without a file the value loaded at
+    #: start applies. ``SAF_AI_ENABLED`` can switch AI off in both cases.
     kill_switch: OrgKillSwitch | None = None
     environ: Callable[[], Mapping[str, str]] = lambda: os.environ
     #: The local knowledge index is re-synced from the helpdesk after this many seconds.
@@ -573,35 +573,35 @@ class McpBackend:
     monotonic: Callable[[], float] = time.monotonic
     #: Before the second read that confirms that a ticket is gone.
     confirm_gone_sec: float = CONFIRM_AFTER_SEC
-    #: T-13 egress guards (H-01): replace before the first tool call; default: the in-process
+    #: Egress guards: replace before the first tool call; default: the in-process
     #: token bucket from the adapter's ``rate_limit_profile`` and a private breaker registry.
     rate_limiter: RateLimiter | None = None
     egress_breakers: CircuitBreakerRegistry[str] | None = None
-    #: H-07: preparing customer replies. ``None`` (default): the reply tools do not exist.
+    #: Preparing customer replies. ``None`` (default): the reply tools do not exist.
     replies: ReplyDesk | None = None
-    #: Issue #102: proposing ticket changes. ``None`` (default): only the plan is noted.
+    #: Proposing ticket changes. ``None`` (default): only the plan is noted.
     changes: ChangeDesk | None = None
-    #: H-13: customer attachments. ``None`` (default): the attachment tools do not exist.
+    #: Customer attachments. ``None`` (default): the attachment tools do not exist.
     attachments: AttachmentDesk | None = None
-    #: Issue #261: single released pictures. ``None`` (default): every picture is refused.
+    #: Single released pictures. ``None`` (default): every picture is refused.
     pictures: PictureDesk | None = None
-    #: H-16: ticket search. ``None`` (default): its tools do not exist.
+    #: Ticket search. ``None`` (default): its tools do not exist.
     ticket_search: SearchDesk | None = None
     #: Internal sources of this computer. ``None`` (default): their tool does not exist.
     sources: SourceDesk | None = None
-    #: H-16: text of tickets this server showed, which must not get into another ticket's reply.
+    #: Text of tickets this server showed, which must not get into another ticket's reply.
     other_tickets: OtherTickets = field(default_factory=OtherTickets)
-    #: Issue #155: what the ids of groups, statuses, priorities and categories mean.
+    #: What the ids of groups, statuses, priorities and categories mean.
     name_cache: NameCache = field(default_factory=NameCache)
-    #: G-05: what is recorded with each note, reply and proposed change.
+    #: What is recorded with each note, reply and proposed change.
     identity: ChatIdentity = field(default_factory=ChatIdentity)
 
     def __post_init__(self) -> None:
         self.store = RunStore(self.db)
         self.dedup = DedupEngine(self.db, self.settings.policy.cluster_rule)
-        #: H-02, ``core.memory``. ``None`` (default): nothing is kept or shown.
+        #: ``core.memory``. ``None`` (default): nothing is kept or shown.
         self.memory = EarlierCases.of(self.db, self.settings.memory, lambda: self.now())
-        #: T-12 ledger; its clock is this backend's ``now`` (injected in tests).
+        #: The ledger; its clock is this backend's ``now`` (injected in tests).
         self.ledger = ExecutionLedger(self.db, clock=lambda: self.now())
         self._egress: EgressGuards | None = None
         self._knowledge_synced_at: float | None = None
@@ -628,7 +628,7 @@ class McpBackend:
 
     # ------------------------------------------------------------------ ledger
     def note_step_key(self, ticket_id: str, marker: str) -> StepKey:
-        """The T-12 ledger step of one note marker (H-01)."""
+        """The ledger step of one note marker."""
         tenant = self.auth.tenant_id
         parts = KeyParts(tenant, ticket_id, marker, WORKFLOW_VERSION, MCP_ACTION_TYPE)
         return StepKey(tenant, idempotency_key(parts), 0)
@@ -637,13 +637,13 @@ class McpBackend:
         self, caps: AdapterCapabilities, human_queue: HumanQueue | None = None
     ) -> WriteReconciler:
         """The shared read-after-timeout rules with the adapter's window and abort support.
-        Mode B never sleeps through the backoff: it calls ``reconcile_once`` (H-01)."""
+        Mode B never sleeps through the backoff: it calls ``reconcile_once``."""
         settings = ReconcileSettings.from_capabilities(caps)
         return WriteReconciler(self.ledger, settings, human_queue=human_queue)
 
     # ------------------------------------------------------------------ gateway
     async def egress(self) -> EgressGuard:
-        """The adapter/tenant limits shared by every tool call of this backend (T-13)."""
+        """The adapter/tenant limits shared by every tool call of this backend."""
         if self._egress is None:
             caps = await self.adapter.get_capabilities()
             if self._egress is None:  # re-checked after the await: concurrent first calls share
@@ -726,7 +726,7 @@ class McpBackend:
 
     async def open_for_write(self, ticket_id: str) -> TicketView:
         """For the write tools: the view of such a ticket has no text and lets the Policy Gate
-        write a warning for a person (issue #58)."""
+        write a warning for a person."""
         self._require_test_ticket(ticket_id)
         gateway = await self.gateway(ticket_id)
         bundle = await self._visible_bundle(ticket_id, gateway)
@@ -757,7 +757,7 @@ class McpBackend:
         self._open_chat(bundle.ticket_id)
 
     def move_chat(self, ticket_id: str, reason: str) -> None:
-        """``ticket_id`` is the open ticket from now on (issue #164)."""
+        """``ticket_id`` is the open ticket from now on."""
         if self.typed_ticket is not None or self.open_chat_ticket not in (None, ticket_id):
             self._record_move(reason, ticket_id)
         self._open_chat(ticket_id)
@@ -774,7 +774,7 @@ class McpBackend:
     @property
     def usual_extras(self) -> tuple[str, ...]:
         """Parts that every plain ``read_ticket`` also shows here. Without the chat nobody asks for
-        a guide, so the company's rules come with the ticket (issue #250)."""
+        a guide, so the company's rules come with the ticket."""
         if self.chat_stages is not None:
             return ("stage",)
         return ("guide",) if self.company_rules else ()
@@ -787,7 +787,7 @@ class McpBackend:
         return NOT_CONFIRMED.format(typed=typed, number=bundle.number)
 
     async def open_to_write(self, ticket_id: str) -> TicketView:
-        """``open_for_write`` for the open ticket only (issue #164)."""
+        """``open_for_write`` for the open ticket only."""
         self.require_open_ticket(ticket_id)
         view = await self.open_for_write(ticket_id)
         self._recognise_typed(view.bundle)
@@ -812,7 +812,7 @@ class McpBackend:
         raise tool_error(NOT_IN_ALLOWLIST, NOT_IN_ALLOWLIST_TEXT)
 
     def require_open_ticket(self, ticket_id: str) -> None:
-        """Before a write reads anything (issue #164): the ticket chat writes only to its ticket."""
+        """Before a write reads anything: the ticket chat writes only to its ticket."""
         self._require_test_ticket(ticket_id)
         opened = self.open_chat_ticket
         if not self.write_only_to_open_ticket or opened is None or opened == ticket_id:
@@ -944,7 +944,7 @@ class McpBackend:
         topic = guess_topic(text, policy.topic_keywords)
         stop = detect_stop_topics(text, policy.topic_keywords, policy.stop_topics_high)
         if not text_rules_complete(text, self.settings.sla_rules()):
-            stop = (*stop, TEXT_RULE_LIMIT)  # issue #58: a person decides
+            stop = (*stop, TEXT_RULE_LIMIT)  # A person decides
         return topic, sorted(set(stop))
 
     def stop_signals(self, view: TicketView) -> tuple[str | None, list[str]]:
@@ -958,7 +958,7 @@ class McpBackend:
         return topic, sorted({*stop, *in_fields, *in_quotes, *gap})
 
     async def sla(self, view: TicketView, topic: str | None) -> SlaFacts:
-        """No LLM Math (FR-06-03), computed by the core's ``calculate_sla_and_rules``."""
+        """No LLM Math, computed by the core's ``calculate_sla_and_rules``."""
         data = SlaInput(
             bundle=view.bundle,
             events=await self.audit_events(view),
@@ -970,8 +970,8 @@ class McpBackend:
         return calculate_sla_and_rules(data, self.settings.sla_rules())
 
     def ai_enabled(self) -> bool:
-        """The T-14 rules (as ``AgentRunner``): the hot-reloaded file when configured, else the
-        value loaded at start; ``SAF_AI_ENABLED`` can only switch AI off."""
+        """The kill-switch rules (as ``AgentRunner``): the hot-reloaded file when configured, else
+        the value loaded at start; ``SAF_AI_ENABLED`` can only switch AI off."""
         tenant = self.auth.tenant_id
         if self.kill_switch is not None:
             return self.kill_switch.is_ai_enabled(tenant)

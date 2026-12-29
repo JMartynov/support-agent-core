@@ -1,4 +1,4 @@
-"""T-10 transport tests: TC-10-11 (Streamable HTTP security) and TC-10-12 (stdio integrity)."""
+"""Transport tests: Streamable HTTP security and stdio integrity."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def http_server(tmp_path: Path) -> Iterator[str]:
     thread.join(timeout=10)
 
 
-# ------------------------------------------------------------------ TC-10-11
+# ------------------------------------------------------------------
 
 
 def test_tc_10_11_evil_origin_is_forbidden(http_server: str) -> None:
@@ -121,7 +121,7 @@ def test_tc_10_11_token_is_compared_in_constant_time_and_has_a_minimum() -> None
     assert "hmac.compare_digest" in source
 
 
-# ------------------------------------------------------------------ TC-10-12
+# ------------------------------------------------------------------
 
 
 def _rpc(message: dict[str, Any]) -> bytes:

@@ -1,4 +1,4 @@
-"""The tools and a ticket that the connector could not read completely (adapter-osticket #28)."""
+"""The tools and a ticket that the connector could not read completely."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Issue #173: the model sees where a forwarded mail begins; a customer's own "Date:" line stays."""
+"""The model sees where a forwarded mail begins; a customer's own "Date:" line stays."""
 
 from __future__ import annotations
 

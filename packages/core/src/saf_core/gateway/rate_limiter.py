@@ -1,7 +1,7 @@
-"""Client-side rate limiting of adapter calls (T-13 FR-13-04).
+"""Client-side rate limiting of adapter calls.
 
 - ``RateLimiter`` is the port; ``InProcessTokenBucketLimiter`` is the single-process
-  implementation (a distributed one, e.g. Redis, can replace it in T-22 without touching the
+  implementation (a distributed one, e.g. Redis, can replace it without touching the
   gateway).
 - The token bucket holds ``requests_per_window`` tokens and refills them over ``window_sec``.
   Without a token a caller waits (backpressure, FIFO per key) up to ``max_wait_sec``; a longer wait
@@ -10,7 +10,7 @@
   ``DailyQuotaExceededError`` (a pause, not a retry storm).
 - ``ConcurrencyGuard`` caps simultaneously running calls per key with an ``asyncio.Semaphore``.
 
-All time comes from injectable clocks and an injectable ``sleep`` (NFR-13-01). asyncio
+All time comes from injectable clocks and an injectable ``sleep``. asyncio
 primitives are bound to one event loop: the lock/semaphore of a key is created for the running
 loop and re-created only after that loop has stopped (e.g. sequential ``asyncio.run`` calls).
 Using one limiter or guard from two event loops that run at the same time is refused with

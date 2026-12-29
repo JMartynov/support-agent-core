@@ -1,4 +1,4 @@
-"""H-16: nothing the model saw of one ticket gets into the reply to another ticket."""
+"""Nothing the model saw of one ticket gets into the reply to another ticket."""
 
 from __future__ import annotations
 
@@ -524,7 +524,7 @@ def test_a_full_memory_refuses_instead_of_forgetting(
     assert any(LABEL_FULL in row["decision_json"] for row in rows)
 
 
-# ------------------------------------------------------------------ free notes (H-21)
+# ------------------------------------------------------------------ free notes
 
 
 def _note(h: SearchHarness, ticket_id: str, text: str, *facts: str) -> tuple[str, list[str]]:

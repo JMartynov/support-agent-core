@@ -1,4 +1,4 @@
-"""Issue #223: a ticket outside the scopes, already in the database, changes no answer."""
+"""A ticket outside the scopes, already in the database, changes no answer."""
 
 from __future__ import annotations
 

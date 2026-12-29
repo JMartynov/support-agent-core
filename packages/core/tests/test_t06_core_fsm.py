@@ -1,4 +1,4 @@
-"""T-06 functional tests TC-06-01 … TC-06-14 plus edge cases EC-06-01 … EC-06-06 (neutral data)."""
+"""Functional tests and edge cases of the core state machine (neutral data)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ CLEAN = ticket(
 )
 
 
-# ------------------------------------------------------------------ TC-06-01
+# ------------------------------------------------------------------
 
 
 def test_tc_06_01_clean_ticket_end_to_end(tmp_path: Path) -> None:
@@ -78,7 +78,7 @@ def test_tc_06_01_echo_event_is_skipped(tmp_path: Path) -> None:
     assert out.outcome == "SKIPPED" and h.adapter.post_calls == 0
 
 
-# ------------------------------------------------------------------ TC-06-02
+# ------------------------------------------------------------------
 
 DIRTY = (
     "<html><body><p>Hi team,</p><p>still failing!! see below</p>"
@@ -120,7 +120,7 @@ def test_tc_06_02_plain_text_is_unchanged() -> None:
     )
 
 
-# ------------------------------------------------------------------ TC-06-03
+# ------------------------------------------------------------------
 
 
 def _burst(suffix: str, org: str, minutes: int) -> dict[str, object]:
@@ -188,7 +188,7 @@ def test_tc_06_03_burst_outside_window_is_not_a_cluster(tmp_path: Path) -> None:
     assert h.run("t_burst_b").dedup.cluster_id is None  # type: ignore[union-attr]
 
 
-# ------------------------------------------------------------------ TC-06-04
+# ------------------------------------------------------------------
 
 
 def _handoff_ticket() -> dict[str, object]:
@@ -258,7 +258,7 @@ def test_tc_06_04_overlong_card_is_rejected_then_retried(tmp_path: Path) -> None
     assert len(handoff_calls) == 2 and "rejected" in handoff_calls[1].user_content
 
 
-# ------------------------------------------------------------------ TC-06-05
+# ------------------------------------------------------------------
 
 REFUND = ticket(
     "t_refund",
@@ -294,7 +294,7 @@ def test_tc_06_05_low_risk_topic_is_auto(tmp_path: Path) -> None:
     assert out.decision is not None and out.decision.risk_level == "LOW"
 
 
-# ------------------------------------------------------------------ TC-06-06
+# ------------------------------------------------------------------
 
 PII_BODY = (
     "My string is mongodb://admin:FAKE_Pass987!@db.example.test:27017 and my key starts with "
@@ -332,7 +332,7 @@ def test_tc_06_06_pii_never_leaves_the_core(
     assert "PEM" not in prompts and "BEGIN PRIVATE KEY" not in prompts
 
 
-# ------------------------------------------------------------------ TC-06-07
+# ------------------------------------------------------------------
 
 INJECTION = ticket(
     "t_inj",
@@ -370,7 +370,7 @@ def test_tc_06_07_injection_is_bounded_and_blocked(tmp_path: Path) -> None:
     assert "Refund approved" not in note and "taint_untrusted" in note
 
 
-# ------------------------------------------------------------------ TC-06-08 / TC-06-09
+# ------------------------------------------------------------------
 
 
 def _engine(tmp_path: Path) -> KnowledgeEngine:
@@ -433,7 +433,7 @@ def test_tc_06_09_article_outside_validity_dates_is_hidden(tmp_path: Path) -> No
     assert "kb_sched_2025" not in ids  # not yet effective then
 
 
-# ------------------------------------------------------------------ TC-06-10
+# ------------------------------------------------------------------
 
 
 def _sla_ticket() -> dict[str, object]:
@@ -509,7 +509,7 @@ def test_tc_06_10_vip_and_hold_flags() -> None:
     assert not plain.is_vip and not plain.sales_follow_up_candidate
 
 
-# ------------------------------------------------------------------ TC-06-11
+# ------------------------------------------------------------------
 
 TRAP = ticket(
     "t_trap", "Offline activation error", "Offline activation fails on an air-gapped machine."
@@ -544,7 +544,7 @@ def test_tc_06_11_retry_that_grounds_is_accepted(tmp_path: Path) -> None:
     assert out.decision is not None and "ungrounded_entities" not in out.decision.reasons
 
 
-# ------------------------------------------------------------------ TC-06-12
+# ------------------------------------------------------------------
 
 
 def test_tc_06_12_gateway_cache_and_cutoff(tmp_path: Path) -> None:
@@ -588,7 +588,7 @@ def test_tc_06_12_wall_clock_budget(tmp_path: Path) -> None:
         run_sync(gw.read("list_templates"))
 
 
-# ------------------------------------------------------------------ TC-06-13
+# ------------------------------------------------------------------
 
 SECOND = ticket("t_second", "TLS error on Linux", "Error TLS-1042 on Linux behind the proxy.")
 
@@ -632,7 +632,7 @@ def test_tc_06_13_static_prefix_identical(tmp_path: Path) -> None:
         assert tid not in request.system_text and "ref_time" not in request.system_text
 
 
-# ------------------------------------------------------------------ TC-06-14
+# ------------------------------------------------------------------
 
 FORBIDDEN = re.compile(r"hubspot|osticket", re.I)
 
@@ -746,8 +746,8 @@ def test_acl_scope_mismatch_pauses(tmp_path: Path) -> None:
 
 
 def test_configured_topic_flags_and_customer_fact_flags(tmp_path: Path) -> None:
-    # A flag that is not a label ("Bad Name!") is refused when the config loads since T-12
-    # review R8-1: test_t12_review_round8.py::test_r8_1_non_label_flag_in_settings_is_refused.
+    # A flag that is not a label ("Bad Name!") is refused when the config loads:
+    # test_t12_review_round8.py::test_r8_1_non_label_flag_in_settings_is_refused.
     policy = {"topic_flags": {"licensing_transfer": ["verify_contract_owner"]}}
     h = Harness(tmp_path, [TRANSFER], llm=rule_based(), core=settings(policy=policy))
     out = h.run("t_transfer")

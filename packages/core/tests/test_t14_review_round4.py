@@ -1,9 +1,9 @@
-"""T-14 review round 4: regression tests (they fail on 423ccd5).
+"""Regression tests.
 
 R4-1 (explicit default ports) is covered in ``test_t14_review_round3.py``. Minors here: the
 single-client OpenAI-compatible block passes ``key_header``; a base URL with a query, fragment or
 port 0 is refused; the kill switch sees a same-size edit within one mtime tick; every inline
-credential is an auth-mode error (FR-14-01).
+credential is an auth-mode error.
 """
 
 from __future__ import annotations

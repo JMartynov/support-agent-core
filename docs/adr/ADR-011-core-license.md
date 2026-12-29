@@ -2,7 +2,6 @@
 
 - **Status:** Accepted by the owner on 2026-12-27.
 - **Date:** 2026-12-21
-- **Ticket:** T-02
 
 ## Context
 

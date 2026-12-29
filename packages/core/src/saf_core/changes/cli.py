@@ -1,4 +1,4 @@
-"""``saf-cli change ...``: the approver's side of ticket changes (issue #102).
+"""``saf-cli change ...``: the approver's side of ticket changes.
 
 ``approve`` and ``resolve`` need a person: an interactive terminal and the passphrase of an approver
 (registered with ``saf-cli reply register`` or ``saf-cli change register``). There is no option to

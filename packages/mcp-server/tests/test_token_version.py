@@ -1,4 +1,4 @@
-"""S-02: a chat token from before the generic names answers "cannot be told", not "changed"."""
+"""A chat token from before the generic names answers "cannot be told", not "changed"."""
 
 from __future__ import annotations
 

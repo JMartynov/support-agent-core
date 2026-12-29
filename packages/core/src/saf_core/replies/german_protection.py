@@ -1,4 +1,4 @@
-"""Advice against a protection in a German reply (issue #199): the German side of
+"""Advice against a protection in a German reply: the German side of
 ``weakens_security`` and ``skips_data_validation``. As in English, "do not switch it off" is refused
 too: a false refusal costs a new wording. Only whole sentences that say what fails without the
 protection are let through.
@@ -32,7 +32,7 @@ _GUARD = (
     r"sicherheits(?!kopie|sicherung|frage|abfrage|hinweis)\w{0,25}|sicherheit|"
     r"(?:[\w-]{1,20})?validierung)"
 )
-#: No protection of a system: skipping it is a question (issue #106).
+#: No protection of a system: skipping it is a question.
 _DATA_CHECK = german(r"(?:(?:dokument|dokumenten|schema|json|json-schema)-?)validierung")
 #: Anything in the neighbouring sentences that could be a protection after all.
 _PROTECTION = re.compile(

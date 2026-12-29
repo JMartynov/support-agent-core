@@ -1,4 +1,4 @@
-"""The reply says that an AI wrote it: "I am an AI" (issue #230) [proposed], in English and in
+"""The reply says that an AI wrote it: "I am an AI" [proposed], in English and in
 German. An engineer approves and sends the reply, so the engineer decides whether that is right: a
 question, no refusal.
 

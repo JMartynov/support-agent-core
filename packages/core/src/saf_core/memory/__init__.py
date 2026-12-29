@@ -1,4 +1,4 @@
-"""3-layer memory with trust labels, TTL and GDPR erasure (T-15, ADR-009, ADR-010)."""
+"""3-layer memory with trust labels, TTL and GDPR erasure (ADR-009, ADR-010)."""
 
 from .blobs import BlobDeletion, BlobStore, InvalidBlobRefError, check_blob_ref
 from .dag import DagMessage, NewMessage

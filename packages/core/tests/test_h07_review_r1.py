@@ -1,4 +1,4 @@
-"""H07-TC-90 … 99: review round 1. Each test names the finding it proves."""
+"""Each test names the finding it proves."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def test_h2_screen_shows_the_target_but_nothing_logs_it(
 
 @pytest.fixture
 def live_customers_approved(monkeypatch: pytest.MonkeyPatch) -> None:
-    """As if the owner had approved them (issue #133), to test the checks behind that block."""
+    """As if the owner had approved them, to test the checks behind that block."""
     monkeypatch.setattr("saf_core.replies.config.LIVE_CUSTOMERS_APPROVED", True)
 
 

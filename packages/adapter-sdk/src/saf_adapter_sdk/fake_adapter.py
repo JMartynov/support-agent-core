@@ -1,4 +1,4 @@
-"""In-memory adapter for core unit tests and as the reference for Conformance Suite v1 (T-04).
+"""In-memory adapter for core unit tests and as the reference for Conformance Suite v1.
 
 Not registered through the core's entry points: tests register it themselves (ADR-012 rule 6).
 ``fault_injection`` names one-shot faults: ``write_timeout_after_commit``,

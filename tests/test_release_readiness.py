@@ -1,8 +1,8 @@
-"""T-11: what must be true before a release (TC-11-01, 03 to 05 and 07).
+"""What must be true before a release.
 
-TC-11-02 (archive of the PHP plugin) is ``tests/release_test.sh`` in osticket-ai-bridge, TC-11-06
-``packages/mcp-server/tests/test_t10_skills_configs.py``. The clean installation itself builds every
-package and takes a while: ``scripts/check_clean_install.py``.
+The archive of the PHP plugin is tested by ``tests/release_test.sh`` in osticket-ai-bridge, the
+skills and client configs by ``packages/mcp-server/tests/test_t10_skills_configs.py``. The clean
+installation itself builds every package and takes a while: ``scripts/check_clean_install.py``.
 """
 
 from __future__ import annotations

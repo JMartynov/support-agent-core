@@ -1,4 +1,4 @@
-"""Typed errors of the adapter interface (T-04 FR-04-04) and the plugin registry (ADR-012).
+"""Typed errors of the adapter interface and the plugin registry (ADR-012).
 
 Adapters map every helpdesk failure to exactly one of these classes; the core never sees
 ``httpx`` or helpdesk-specific exceptions.

@@ -1,6 +1,6 @@
 """Core architecture tests ARCH-01 ... ARCH-03 (ADR-012): the core knows no adapter.
 
-ARCH-04 ... ARCH-08 need the core start-up path and arrive with T-06.
+ARCH-04 ... ARCH-08 need the core start-up path and are tested in ``packages/core``.
 """
 
 from __future__ import annotations
@@ -74,8 +74,8 @@ def test_arch_02_no_helpdesk_names(package: str) -> None:
 
 
 SHARED = ("skills", "fixtures", "examples", "schemas")
-#: Names that carried the concept of one platform or of one sales process (S-02).
-#: "departments?" is the English word in a pattern for replies (#186), not a name.
+#: Names that carried the concept of one platform or of one sales process.
+#: "departments?" is the English word in a pattern for replies, not a name.
 OLD_CONCEPTS = re.compile(
     r"\b(?:departments?_ref|departments(?!\?)|department_transfer|topic_ref|sla_plans|company_ref"
     r"|company_known|open_deal_(?:refs|count)|discovery_call_candidate|(?:supports_)?customer_graph"

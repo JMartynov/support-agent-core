@@ -1,4 +1,4 @@
-"""TTL purge and GDPR subject erasure (T-15 FR-15-04, AC-15-02, ADR-010).
+"""TTL purge and GDPR subject erasure (ADR-010).
 
 - ``purge_expired`` deletes ``message_dag`` and ``case_summaries`` rows with
   ``expires_at <= now`` and hands the blob references of those rows to a clean-up hook.
@@ -159,7 +159,7 @@ def purge_expired(
     now: datetime,
     cleanup: BlobCleanupHook | BlobStore | None = None,
 ) -> PurgeReport:
-    """Delete the tenant's expired working and episodic memory (TC-15-06). With a ``BlobStore``
+    """Delete the tenant's expired working and episodic memory. With a ``BlobStore``
     the blob names are recorded as pending in the same transaction (``clean_blobs`` removes
     them); a hook gets the unreferenced names after the commit."""
     at = iso(now)

@@ -1,4 +1,4 @@
-"""Optional customer-reply port (H-07, ADR-013). Adapters without it are unaffected.
+"""Optional customer-reply port (ADR-013). Adapters without it are unaffected.
 
 An adapter that sets ``AdapterCapabilities.supports_customer_replies`` also implements
 :class:`CustomerReplyAdapter`. The core sends only a text a person approved; the adapter re-checks

@@ -1,4 +1,4 @@
-"""T-14 review round 1: regression tests (they fail on f276406).
+"""Regression tests.
 
 R1-1 the kill switch hot-reloads and ``SAF_AI_ENABLED`` applies through the real construction path
 (``load_core_settings`` → ``AgentRunner``), with no attribute set by hand;

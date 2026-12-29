@@ -1,4 +1,4 @@
-"""What an adapter can do (T-04 FR-04-01). The core switches behaviour only on these flags."""
+"""What an adapter can do. The core switches behaviour only on these flags."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class AdapterCapabilities(BaseModel):
     reconcile_window_sec: int = Field(gt=0)
     bot_actor_ref: str | None
     rate_limit_profile: RateLimitProfile
-    #: H-07 (API 1.1): the adapter implements ``CustomerReplyAdapter`` (docs/adr/ADR-013).
+    #: API 1.1: the adapter implements ``CustomerReplyAdapter`` (docs/adr/ADR-013).
     supports_customer_replies: bool = False
     #: API 1.2: the fields ``MetadataChangeAdapter`` can change now. Empty: none can be changed.
     metadata_apply_fields: frozenset[MetadataField] = frozenset()

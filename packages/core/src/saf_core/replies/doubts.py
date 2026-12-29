@@ -1,4 +1,4 @@
-"""Doubtful findings: wording that a person must confirm, passage by passage (issue #73, ADR-013
+"""Doubtful findings: wording that a person must confirm, passage by passage (ADR-013
 section 7). Everything that is not listed in ``DOUBTFUL`` is certain and refuses the text; the
 levels are fixed here and cannot be configured.
 """
@@ -22,7 +22,7 @@ from .text_shape import fold
 from .unfit_wording import DELETES_WITH_ARTICLE
 from .vpn_advice import TEST as VPN_TEST
 
-#: The reply is in a language without wording rules (issue #199) [proposed].
+#: The reply is in a language without wording rules [proposed].
 NOT_CHECKED = "wording_not_checked"
 #: Label and what the person is told. An unknown label is certain.
 DOUBTFUL: Mapping[str, str] = MappingProxyType(

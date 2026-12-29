@@ -1,4 +1,4 @@
-"""H-13: ``gdpr delete-subject`` and downloaded attachments."""
+"""``gdpr delete-subject`` and downloaded attachments."""
 
 from __future__ import annotations
 

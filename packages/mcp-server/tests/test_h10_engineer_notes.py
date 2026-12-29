@@ -1,4 +1,4 @@
-"""H-10: notes saved from the support chat - own slot, limits, labelled facts, existing checks."""
+"""Notes saved from the support chat - own slot, limits, labelled facts, existing checks."""
 
 from __future__ import annotations
 
@@ -342,7 +342,7 @@ def test_h10_every_call_is_audited_without_its_text(tmp_path: Path) -> None:
     assert len(rows) == 2 and "Proxy" not in str(rows) and "Cause" not in str(rows)
 
 
-# ------------------------------------------------------------------ tickets for a person (#58)
+# ------------------------------------------------------------------ tickets for a person
 
 
 def _broken(*_args: Any) -> str:
@@ -392,7 +392,7 @@ def test_h10_filler_cannot_hide_a_signal(tmp_path: Path, body: str, reason: str)
     assert reason in note and "A finding" not in note
 
 
-# ------------------------------------------------------------------ review of #65
+# ------------------------------------------------------------------ found by a review
 
 
 @pytest.mark.parametrize("gap", ["\n", "\r\n", " \n ", "\u2028", "&#10;", " \u200b "])
@@ -459,7 +459,7 @@ def test_h10_a_deleted_note_can_be_saved_again_in_a_new_context(tmp_path: Path) 
     assert len(h.notes("t_clean")) == 1
 
 
-# ------------------------------------------------------------------ customer replies (H-07)
+# ------------------------------------------------------------------ customer replies
 
 FACT = "The hosting team moved the node behind the old proxy last week"
 

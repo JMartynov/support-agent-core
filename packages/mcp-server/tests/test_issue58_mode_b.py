@@ -1,4 +1,4 @@
-"""Issue #58 in Mode B: a text that cannot be checked in time goes to a person."""
+"""In Mode B: a text that cannot be checked in time goes to a person."""
 
 from __future__ import annotations
 

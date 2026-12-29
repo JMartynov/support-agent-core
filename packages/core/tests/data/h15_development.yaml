@@ -1,4 +1,4 @@
-# H-15 (issue #57): wordings the rules were developed with. New misses and false alarms go here.
+# Wordings the rules were developed with. New misses and false alarms go here.
 # Neutral, made-up product language. "|" separates subject and message.
 sensitive_requests:
   gdpr_delete:

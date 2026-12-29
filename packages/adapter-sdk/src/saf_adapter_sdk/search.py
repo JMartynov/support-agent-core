@@ -1,4 +1,4 @@
-"""Optional port (API 1.3): search and list tickets, and count them per status (H-16)."""
+"""Optional port (API 1.3): search and list tickets, and count them per status."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class TicketListItem(Canonical):
     @classmethod
     def of(cls, bundle: CanonicalTicketBundle) -> TicketListItem:
         """The list form of a ticket that was read directly. From the whole ticket: a cut text could
-        end in the middle of a value that the core masks (issue #147)."""
+        end in the middle of a value that the core masks."""
         bundle = bundle.untrimmed or bundle
         messages = (e for e in bundle.entries if e.kind == "client")
         first = min(messages, key=lambda e: e.created_at, default=None)

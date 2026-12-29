@@ -1,4 +1,4 @@
-"""Approving and applying one proposed ticket change (issue #102). Used by the approver's command
+"""Approving and applying one proposed ticket change. Used by the approver's command
 only; the MCP server never imports this module.
 
 ``apply`` order: approval (signature, approver, unused, in its time) -> switches -> fresh plan (same

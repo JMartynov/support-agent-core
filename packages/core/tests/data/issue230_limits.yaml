@@ -1,4 +1,4 @@
-# Issue #230: what the review sentences still show. A record of the limits, not a goal.
+# What the review sentences still show. A record of the limits, not a goal.
 not_found:
   - "Once the firewall is open to everyone, the port will be reachable from any address."
   - "Run `db.orders.drop()` in the shell and try again."

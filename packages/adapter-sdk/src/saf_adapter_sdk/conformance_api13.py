@@ -1,4 +1,4 @@
-"""Conformance check of adapter API 1.3: CONF-26, the ticket search (H-16)."""
+"""Conformance check of adapter API 1.3: CONF-26, the ticket search."""
 
 from __future__ import annotations
 

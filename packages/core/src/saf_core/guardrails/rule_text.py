@@ -1,4 +1,4 @@
-"""The text the deterministic rules read (issue #58).
+"""The text the deterministic rules read.
 
 Adapters cut a ticket to a size cap (``trim_bundle``). A model and a tool result get the cut text;
 the rules read the whole one, so filler before a request cannot hide it from a person.
@@ -84,7 +84,7 @@ def for_rules(bundle: CanonicalTicketBundle) -> tuple[CanonicalTicketBundle, str
 
 @dataclass(frozen=True)
 class FieldSignals:
-    """What the custom fields of a ticket say (issue #171). The caller looks for stop topics in
+    """What the custom fields of a ticket say. The caller looks for stop topics in
     ``text``. It is no part of the customer's text: staff can fill in fields too."""
 
     #: The values, masked as in a message. A secret that only the field's name shows is still in it,

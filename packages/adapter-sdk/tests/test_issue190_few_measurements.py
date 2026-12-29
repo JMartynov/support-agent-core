@@ -1,4 +1,4 @@
-"""Issue #190: a very long ticket is trimmed with few measurements, and the result is the same."""
+"""A very long ticket is trimmed with few measurements, and the result is the same."""
 
 from __future__ import annotations
 

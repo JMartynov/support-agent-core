@@ -1,4 +1,4 @@
-"""Words near login data that look like a value, but are none (issue #88): names the tenant has
+"""Words near login data that look like a value, but are none: names the tenant has
 listed, and the number after "port".
 
 A name counts only as exactly these words, standing alone, and only where no password can stand:

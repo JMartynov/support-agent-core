@@ -1,5 +1,5 @@
-"""T-14 FSM integration: AI_UNAVAILABLE degradation, Org AI Kill-Switch (per tenant, hot reload),
-cost columns in ``workflow_runs`` and breaker independence (TC-14-06, 07, 08, 10, 14).
+"""FSM integration: AI_UNAVAILABLE degradation, Org AI Kill-Switch (per tenant, hot reload),
+cost columns in ``workflow_runs`` and breaker independence.
 
 The model is a chain of ``FakeLLMUpstream``s behind an ``LLMRouter``; no network, injected clocks.
 """
@@ -71,7 +71,7 @@ def assert_deterministic_note(h: Harness, out: RunOutcome, ticket_id: str) -> st
     return note
 
 
-# ------------------------------------------------------------------ TC-14-06
+# ------------------------------------------------------------------
 def test_tc_14_06_all_upstreams_down_degrades_to_a_human(tmp_path: Path) -> None:
     chain = [down("model-eu"), down("model-eu", "eu2"), down("model-other")]
     h = harness(tmp_path, chain)
@@ -152,7 +152,7 @@ def test_tc_14_06_partner_failure_in_the_grounding_retry_drops_the_draft(tmp_pat
     assert "KB-9999" not in note and "Draft reply" not in note
 
 
-# ------------------------------------------------------------------ TC-14-07
+# ------------------------------------------------------------------
 def write_switch(path: Path, tenants: dict[str, bool], default: bool = True) -> None:
     data = {
         "version": 1,
@@ -204,7 +204,7 @@ def test_tc_14_07_partner_bad_or_missing_file_fails_closed(tmp_path: Path, conte
     assert not OrgKillSwitch(switch, env=dict).is_ai_enabled("tenant_a")
 
 
-# ------------------------------------------------------------------ TC-14-08
+# ------------------------------------------------------------------
 def test_tc_14_08_hot_reload_applies_to_the_next_ticket(tmp_path: Path) -> None:
     switch = tmp_path / "kill_switch.yaml"
     write_switch(switch, {})
@@ -222,7 +222,7 @@ def test_tc_14_08_hot_reload_applies_to_the_next_ticket(tmp_path: Path) -> None:
     assert h.run("t_x0").llm_calls > 0  # and back on
 
 
-# ------------------------------------------------------------------ TC-14-10 (workflow_runs)
+# ------------------------------------------------------------------ workflow_runs
 PRICING = PricingRegistry.from_mapping(
     {
         "pricing_version": "test-2026-12",
@@ -257,7 +257,7 @@ def test_tc_14_10_partner_ollama_cost_is_null_without_errors(tmp_path: Path) -> 
     }
 
 
-# ------------------------------------------------------------------ TC-14-14
+# ------------------------------------------------------------------
 def test_tc_14_14_open_llm_breakers_leave_the_adapter_breaker_closed(tmp_path: Path) -> None:
     chain = [down("model-eu"), down("model-other")]
     egress = egress_adapter_breakers(clock=lambda: 0.0)

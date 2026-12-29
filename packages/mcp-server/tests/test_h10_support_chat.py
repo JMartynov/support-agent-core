@@ -1,4 +1,4 @@
-"""H-10: the staff support chat - prompt, guide, stages, refresh, scopes, nothing written."""
+"""The staff support chat - prompt, guide, stages, refresh, scopes, nothing written."""
 
 from __future__ import annotations
 

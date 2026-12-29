@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR and review queue: tests added in review round 4 (follow the T-15 TC ids)."""
+"""Memory/GDPR and review queue: tests added after a review."""
 
 from __future__ import annotations
 
@@ -52,13 +52,13 @@ def _locked(*_args: object, **_kwargs: object) -> None:
     raise sqlite3.OperationalError("database is locked")
 
 
-# --------------------------------------------------------------------------- #1 queue ids
+# --------------------------------------------------------------------------- queue ids
 
 
 def test_tc_15_09_decision_cannot_reach_a_draft_that_reused_the_row_id(
     db: Database, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 4 #1 (the probe): show item 1 -> reject it -> a new proposal reuses row id 1 ->
+    """Show item 1 -> reject it -> a new proposal reuses row id 1 ->
     ``approve`` with what the reviewer saw must not approve the unseen draft."""
     q = ReviewQueue(db, clock=lambda: NOW)
     seen = q.propose(
@@ -87,7 +87,7 @@ def test_tc_15_09_decision_cannot_reach_a_draft_that_reused_the_row_id(
 
 
 def test_tc_15_09_reproposal_at_the_same_instant_gets_a_new_chunk_id(db: Database) -> None:
-    """Round 4 #1: even with a frozen clock a rejected candidate's chunk id is not reissued."""
+    """Even with a frozen clock a rejected candidate's chunk id is not reissued."""
     q = ReviewQueue(db, clock=lambda: NOW)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}))
     first = q.propose(T, fid, Proposal(title="A", body="B.", acl_scope="support")).chunk_id
@@ -98,7 +98,7 @@ def test_tc_15_09_reproposal_at_the_same_instant_gets_a_new_chunk_id(db: Databas
         q.approve(T, first, Approval("lead_support", NOW))
 
 
-# --------------------------------------------------------------------------- #2 guard
+# --------------------------------------------------------------------------- guard
 
 
 @pytest.mark.parametrize(
@@ -131,13 +131,13 @@ def test_tc_15_05_round4_obligations_and_agent_directives_are_blocked(text: str)
     assert detect_stored_injection(text)
 
 
-# --------------------------------------------------------------------------- #3 summary blob
+# --------------------------------------------------------------------------- summary blob
 
 
 def test_tc_15_07_summary_rewrite_records_the_dropped_blob_in_its_transaction(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Round 4 #3: the blob a rewrite drops is queued in the rewrite's own transaction, so a
+    """The blob a rewrite drops is queued in the rewrite's own transaction, so a
     failure in the step after the commit loses nothing; a later clean-up removes the file."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -160,7 +160,7 @@ def test_tc_15_07_summary_rewrite_records_the_dropped_blob_in_its_transaction(
     assert not (blobs / "old.bin").exists() and pending_count(db, store) == 0
 
 
-# --------------------------------------------------------------------------- #4 audit after commit
+# --------------------------------------------------------------------------- audit after commit
 
 
 def test_tc_15_07_audit_failure_after_erasure_is_reported_not_hidden(
@@ -169,7 +169,7 @@ def test_tc_15_07_audit_failure_after_erasure_is_reported_not_hidden(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Round 4 #4: the rows are erased, then the audit append fails: the CLI prints the report
+    """The rows are erased, then the audit append fails: the CLI prints the report
     with ``audit_write_failed`` and exits 1 — never "nothing was changed"."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -186,7 +186,7 @@ def test_tc_15_07_audit_failure_after_erasure_is_reported_not_hidden(
 def test_tc_15_09_kb_cli_lock_and_audit_failures(
     db: Database, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 4 #4: a locked database is not "not initialised" (exit 1, nothing changed); an
+    """A locked database is not "not initialised" (exit 1, nothing changed); an
     audit failure after an approval says the approval was committed (exit 1)."""
     q = ReviewQueue(db, clock=lambda: NOW)
     item = q.propose(
@@ -264,6 +264,6 @@ def test_tc_15_06_names_queued_under_another_blob_dir_are_reported(
 
 
 def test_tc_15_09_review_queue_module_has_no_row_id_decisions() -> None:
-    """Round 4 #1: decisions take the chunk id; a numeric row id is refused by validation."""
+    """Decisions take the chunk id; a numeric row id is refused by validation."""
     with pytest.raises(review_queue_module.ReviewValidationError):
         review_queue_module.check_chunk_id("1")

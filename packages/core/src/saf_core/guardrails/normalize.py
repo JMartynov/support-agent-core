@@ -1,4 +1,4 @@
-"""NORMALIZE step (FR-06-02): drop HTML, quoted e-mail levels, forward headers and signatures.
+"""NORMALIZE step: drop HTML, quoted e-mail levels, forward headers and signatures.
 
 The result keeps the customer's own words (error codes, OS names) and removes the noise that
 costs tokens: ``>`` quote lines of any depth, ``<blockquote>`` sections, forward/reply headers and
@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-# These run on customer text, so they must stay linear on hostile text (issue #58). ``*+`` marks a
+# These run on customer text, so they must stay linear on hostile text. ``*+`` marks a
 # repeat that never needs to give characters back; blocks that may never be closed are handled in
 # ``_drop_blocks``, not with ``.*?``.
 _BLOCK_BREAK = re.compile(r"<\s*+(?:br|/p|/div|/li|/tr|/h\d)\s*+(?:/\s*+)?>", re.I)
@@ -42,7 +42,7 @@ _HEADER_LINE = re.compile(
 )
 #: In a header, but also in many web forms: alone they do not make one.
 _FORM_LINE = re.compile(r"^(?:importance|priority)\s*:", re.I)
-#: Only in the text for the model (issue #173). The rules never read it.
+#: Only in the text for the model. The rules never read it.
 #: It says where they are: "left out" alone was read as "not in the ticket" by a real model.
 HEADER_LEFT_OUT = (
     "[A forwarded or quoted mail starts here. Its sender and header lines are in the ticket but "
@@ -65,7 +65,7 @@ _NO_CODE_POINT = re.compile(r"&#[0-9]{8,}+;?+")
 def _kind(mark: re.Match[str]) -> str:
     """What must be equal in the opening and the closing mark of a block ("" for no block).
 
-    ``re.I`` also accepts letters such as the long s for "s" (issue #58, B1), so this is any text,
+    ``re.I`` also accepts letters such as the long s for "s", so this is any text,
     not one of a fixed list. As with a back reference, only the case is ignored: a browser shows
     the text behind such a tag, so ``</style>`` must not end it and hide the text from the rules.
     (Lower case of the dotted capital I is "i" and a combining dot.)"""
@@ -128,7 +128,7 @@ def normalize(text: str) -> str:
     text after the disclaimer block is kept.
 
     A line that is dropped only because of the decoding (``&gt;`` or ``&#45;&#45;`` as typed) is no
-    quote and no signature: staff see it as text. It is kept, at the end (issue #80).
+    quote and no signature: staff see it as text. It is kept, at the end.
     """
     typed = _without_markup(text)
     decoded = decode(typed)

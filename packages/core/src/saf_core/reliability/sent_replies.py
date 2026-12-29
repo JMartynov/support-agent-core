@@ -1,6 +1,6 @@
 """Customer replies in the execution ledger: their step, and which messages are such replies.
 
-Used by the sender (``replies.sender``) and by the echo check of an unattended run (issue #86),
+Used by the sender (``replies.sender``) and by the echo check of an unattended run,
 which must recognise a reply that this installation sent. Only ids are compared, never texts: a
 colleague may send the same words. Only a step that is SUCCEEDED counts.
 """

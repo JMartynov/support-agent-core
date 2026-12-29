@@ -1,4 +1,4 @@
-"""T-13 review round 2: regression tests (they fail on e15c370).
+"""Regression tests.
 
 R2-1 an open adapter breaker during a model read is a refused tool call (HITL), not a FAILED run;
 R2-2 a human change in the same second as the bot's note is not an echo; R2-3 a bug in our own

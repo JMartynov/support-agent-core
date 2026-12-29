@@ -1,4 +1,4 @@
-"""LLM router (API keys only, no network in CI), prefix layout and Zero-PII telemetry (T-06)."""
+"""LLM router (API keys only, no network in CI), prefix layout and Zero-PII telemetry."""
 
 from __future__ import annotations
 

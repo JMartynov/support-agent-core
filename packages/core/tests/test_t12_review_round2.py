@@ -1,4 +1,4 @@
-"""T-12 review round 2: regression tests (each failed on 2e1d782)."""
+"""Regression tests."""
 
 from __future__ import annotations
 

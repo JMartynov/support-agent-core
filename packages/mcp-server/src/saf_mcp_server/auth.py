@@ -1,4 +1,4 @@
-"""Verified identity for Mode B (FR-10-02).
+"""Verified identity for Mode B.
 
 ``tenant_id``, ``acl_scopes`` and ``staff_ref`` come only from the local configuration (the
 ``mcp`` section of ``saf.yaml``); no tool accepts them as an argument. Streamable HTTP adds a
@@ -52,7 +52,7 @@ StatusId = Annotated[
 
 
 class AttachmentsSection(BaseModel):
-    """``mcp.attachments`` (H-13), with or without the support chat. Missing or ``enabled: false``:
+    """``mcp.attachments``, with or without the support chat. Missing or ``enabled: false``:
     the tool does not exist and nothing is ever downloaded."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -76,30 +76,30 @@ class AttachmentsSection(BaseModel):
 
 
 class SupportChatSection(BaseModel):
-    """``mcp.support_chat`` (H-10): its presence switches the staff chat on."""
+    """``mcp.support_chat``: its presence switches the staff chat on."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     #: The helpdesk's status id (as the tools show it in ``status_ref``) -> stage of the workflow.
     #: A status that is not listed gets its stage from who wrote last.
     stages: dict[str, TicketStage] = Field(default_factory=dict)
-    #: The older place of ``mcp.attachments`` (issue #110); only one of the two may be there.
+    #: The older place of ``mcp.attachments``; only one of the two may be there.
     attachments: AttachmentsSection = AttachmentsSection()
-    #: Notes, hand-overs and replies only on the ticket the chat is open for (issue #164).
+    #: Notes, hand-overs and replies only on the ticket the chat is open for.
     write_only_to_open_ticket: StrictBool = True
-    #: The older place of ``mcp.company_rules`` (issue #250); only one of the two may be there.
+    #: The older place of ``mcp.company_rules``; only one of the two may be there.
     company_rules: CompanyRules = ()
 
 
 class TicketSearchSection(BaseModel):
-    """``mcp.ticket_search`` (H-16). Off by default: then its tools do not exist."""
+    """``mcp.ticket_search``. Off by default: then its tools do not exist."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     enabled: bool = False
     #: Searches and counts per minute of this server process.
     max_per_minute: int = Field(default=20, ge=1, le=120)
-    #: Our own limit for the order of the work (H-20): who waits longer comes before the others.
+    #: Our own limit for the order of the work: who waits longer comes before the others.
     waiting_limit_min: int | None = Field(default=None, ge=1, le=525_600)
 
 
@@ -142,23 +142,23 @@ class McpSection(BaseModel):
     allowed_hosts: tuple[Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]:]{1,255}$")], ...] = ()
 
     #: Write the unapproved draft reply into the hand-over note.
-    #: Off by default: a paused ticket's note then holds no draft (T-10, issue #57).
+    #: Off by default: a paused ticket's note then holds no draft.
     handover_draft: bool = False
-    #: [proposed] Hand-over notes for one state of a ticket and one reason (issue #113).
+    #: [proposed] Hand-over notes for one state of a ticket and one reason.
     max_handover_notes: int = Field(default=5, ge=1, le=20)
-    #: For test runs only (issue #66): no other ticket can be opened. Absent: no limit; an empty
+    #: For test runs only: no other ticket can be opened. Absent: no limit; an empty
     #: list: no ticket at all.
     test_ticket_allowlist: tuple[AllowedTicket, ...] | None = None
-    #: Reading customer attachments (H-13). Use ``attachment_settings``: it knows the older place.
+    #: Reading customer attachments. Use ``attachment_settings``: it knows the older place.
     attachments: AttachmentsSection = AttachmentsSection()
-    #: The staff support chat (H-10); absent: neither its tool nor its prompt exists.
+    #: The staff support chat; absent: neither its tool nor its prompt exists.
     support_chat: SupportChatSection | None = None
-    #: The company's own working rules for Claude, with and without the chat (issues #167, #250).
+    #: The company's own working rules for Claude, with and without the chat.
     #: They only add text. Use ``rules``: it knows the older place.
     company_rules: CompanyRules = ()
-    #: An opened ticket gets a hint if a colleague wrote on it in these minutes (H-22).
+    #: An opened ticket gets a hint if a colleague wrote on it in these minutes.
     colleague_recent_min: int = Field(default=60, ge=1, le=10_080)
-    #: Finding, listing and counting tickets (H-16).
+    #: Finding, listing and counting tickets.
     ticket_search: TicketSearchSection = TicketSearchSection()
     #: Internal sources of this computer, by the name that the model sees. None by default.
     sources: dict[SourceName, SourceSection] = Field(default_factory=dict)

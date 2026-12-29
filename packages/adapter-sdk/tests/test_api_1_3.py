@@ -1,4 +1,4 @@
-"""Adapter API 1.3: ticket search (H-16); CONF-26 must find adapters that break its promises."""
+"""Adapter API 1.3: ticket search; CONF-26 must find adapters that break its promises."""
 
 from __future__ import annotations
 

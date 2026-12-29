@@ -29,11 +29,11 @@ def _attachment_names(view: TicketView) -> str:
 
 def known_stops(backend: McpBackend, view: TicketView) -> list[str]:
     """What the whole ticket shows: stop topics in the messages, fields and attachment names, and a
-    ticket that was cut or is too long for the rules (issue #58). The desk checks the conversation
+    ticket that was cut or is too long for the rules. The desk checks the conversation
     as well."""
     _, stops = backend.stop_signals(view)
     _, in_names = backend.topic_and_stop_topics(_attachment_names(view))
-    # As the desk reads the conversation: with disguised letters folded (issue #171).
+    # As the desk reads the conversation: with disguised letters folded.
     folded = fold(view.fields.text)
     _, in_fields = backend.topic_and_stop_topics(folded)
     stops = sorted({*stops, *in_names, *in_fields})
@@ -46,7 +46,7 @@ def known_stops(backend: McpBackend, view: TicketView) -> list[str]:
 
 
 def other_ticket_problem(backend: McpBackend, view: TicketView, text: str) -> str | None:
-    """H-16: only what this ticket or the knowledge says may be repeated."""
+    """Only what this ticket or the knowledge says may be repeated."""
     ticket_id = view.bundle.ticket_id
     known = [view.evidence_text, backend.evidence.for_ticket(ticket_id)]
     return backend.other_tickets.problem(text, ticket_id, "\n".join(known), view.client_text)

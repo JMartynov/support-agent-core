@@ -1,4 +1,4 @@
-"""Sentences that clearly promise nothing (issue #71): "I can't promise a refund", "we cannot tell
+"""Sentences that clearly promise nothing: "I can't promise a refund", "we cannot tell
 when a corrected version will be available".
 
 A closed list, like the other harmless wordings. A negation can stand next to the promise itself

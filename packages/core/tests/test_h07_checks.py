@@ -1,4 +1,4 @@
-"""H07-TC-30 … 34: the deterministic checks of a reply text."""
+"""The deterministic checks of a reply text."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ BAD = {
 @pytest.mark.parametrize(("text", "label"), BAD.items())
 def test_h07_tc_30_bad_text_is_rejected(bench: ReplyBench, text: str, label: str) -> None:
     result = bench.propose(text)
-    if label == "unsupported_promise":  # doubtful since issue #73: a person must confirm it
+    if label == "unsupported_promise":  # doubtful: a person must confirm it
         assert result.draft is not None and result.draft.doubts == (label,)
         return
     assert label in [*result.problems, *result.stop_reasons]

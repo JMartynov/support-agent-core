@@ -1,10 +1,10 @@
-"""A card number next to other digits, and the security number that belongs to it (issue #161).
+"""A card number next to other digits, and the security number that belongs to it.
 
 "4111 1111 1111 1111 123" has 19 digits, and read as one number it is no card. So the shapes in
 which people write a card are also read alone, whatever digits stand beside them. The first digits
 of the card schemes and the check sum keep most rows of numbers out.
 
-Every pattern looks at a bounded number of characters, so it stays linear on hostile text (#58).
+Every pattern looks at a bounded number of characters, so it stays linear on hostile text.
 """
 
 from __future__ import annotations
