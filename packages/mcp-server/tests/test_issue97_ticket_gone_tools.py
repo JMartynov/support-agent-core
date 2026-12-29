@@ -1,4 +1,4 @@
-"""Issue #97: a ticket that this engineer worked on is gone. Open work ends, the answer is clear."""
+"""A ticket that this engineer worked on is gone. Open work ends, the answer is clear."""
 
 from __future__ import annotations
 

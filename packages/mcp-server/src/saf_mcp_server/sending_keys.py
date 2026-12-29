@@ -1,4 +1,4 @@
-"""No key that can act on tickets in the process a model works with (ADR-013, core #112)."""
+"""No key that can act on tickets in the process a model works with (ADR-013)."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _sending_key_names(adapter: TicketSystemAdapter) -> tuple[str, ...]:
 
 def refuse_sending_keys(adapter: TicketSystemAdapter, environ: Mapping[str, str]) -> None:
     """The key for approved replies and changes stays out of the process a model works with
-    (ADR-013, core #112). Only the adapter knows the variables' names: its settings rename them."""
+    (ADR-013). Only the adapter knows the variables' names: its settings rename them."""
     if found := [name for name in _sending_key_names(adapter) if environ.get(name)]:
         raise McpConfigError(
             f"not started: {', '.join(found)} is set in this server's environment. It holds a key "

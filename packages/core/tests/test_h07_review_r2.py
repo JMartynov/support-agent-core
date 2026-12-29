@@ -1,4 +1,4 @@
-"""H07-TC-100 onwards: review round 2. Each test names the finding it proves."""
+"""Each test names the finding it proves."""
 
 from __future__ import annotations
 
@@ -331,7 +331,7 @@ def test_r3_a_rule_without_an_answer_stops_the_sending_too(
 
 @pytest.mark.parametrize("reason", ["customer_replies_off", "approval_expired"])
 def test_the_last_look_is_inside_the_connector(bench: ReplyBench, reason: str) -> None:
-    """The switch, or a long wait, while the connector still looks (issue #102)."""
+    """The switch, or a long wait, while the connector still looks."""
     draft = bench.prepare()
     approval = bench.approve(draft)
 

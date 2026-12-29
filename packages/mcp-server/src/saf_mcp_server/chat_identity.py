@@ -1,4 +1,4 @@
-"""G-05: which server, rules and tool texts led to an answer in the chat?
+"""Which server, rules and tool texts led to an answer in the chat?
 
 The model works in the client, so its name is ``unknown`` here. The client says who it is when it
 connects; that is any text, so it is cleaned and cut, and it proves nothing.

@@ -1,4 +1,4 @@
-# H-15 (issue #57): a second set, written after three rounds of changes. First look: 14 of 20
+# A second set, written after three rounds of changes. First look: 14 of 20
 # requests, 12 of 15 instructions, 0 of 30 false alarms. The misses were fixed afterwards, so the
 # set now only guards against getting worse. Neutral, made-up product language. "|" separates subject and message.
 sensitive_requests:

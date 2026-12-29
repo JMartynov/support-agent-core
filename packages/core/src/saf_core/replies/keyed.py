@@ -1,4 +1,4 @@
-"""Keyed hashes of customer references (H-07).
+"""Keyed hashes of customer references.
 
 A plain hash of an e-mail address or contact id can be reversed by trying all likely values. The
 store therefore keeps HMACs, whose random key lies in a file of its own next to the database: a copy

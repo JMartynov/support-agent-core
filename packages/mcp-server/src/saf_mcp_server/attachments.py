@@ -1,4 +1,4 @@
-"""Customer attachments, with or without the staff support chat (H-13, issue #110).
+"""Customer attachments, with or without the staff support chat.
 
 Every call reads the ticket again: the access rules apply and only files that the ticket shows now
 can be used. What a file contains never reaches a log or the audit trail.
@@ -218,7 +218,7 @@ def _what_claude_sees(desk: AttachmentDesk) -> str:
 
 async def list_files(backend: McpBackend, view: TicketView) -> TicketFiles:
     """The newest files that fit. The search starts at the newest one, because measuring all files
-    of a very long ticket again and again would block the server (#187)."""
+    of a very long ticket again and again would block the server."""
     ticket, ticket_id = await _open(backend, view), view.bundle.ticket_id
     metas = ticket.whole.attachments
     note = f"{_what_claude_sees(ticket.desk)} {NOT_VISIBLE}"

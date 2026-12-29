@@ -1,4 +1,4 @@
-"""Whole replies about cancelling a subscription (issue #172), written before the rule."""
+"""Whole replies about cancelling a subscription, written before the rule."""
 
 from __future__ import annotations
 
@@ -242,7 +242,7 @@ NEW_MUST_STOP = [
     )
 ]
 
-#: Issue #188: we announce a deletion, with or without a cancellation.
+#: We announce a deletion, with or without a cancellation.
 ANNOUNCED = [
     THANKS + text + END
     for text in (

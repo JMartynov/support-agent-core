@@ -1,4 +1,4 @@
-"""Core #117: an engineer types the number that people see, and the tools take the ticket's id."""
+"""An engineer types the number that people see, and the tools take the ticket's id."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def test_a_number_is_looked_up_only_where_there_is_a_search(
     tickets = [CLEAN, ticket(HIDDEN, "Invoice", "Seat count?", acl_scope="enterprise_billing")]
     h = (SearchHarness if with_search else ReplyHarness)(tmp_path, tickets)
     answer = not_found(h, HIDDEN)
-    assert answer == not_found(h, MISSING), "issue #131"
+    assert answer == not_found(h, MISSING), "a hidden and a missing ticket differ"
     assert "acl_scopes" in answer
     for text in (answer, str(h.server.instructions)):
         assert ("find_tickets" in text) == with_search

@@ -1,4 +1,4 @@
-"""Advice to switch a protection off, in every usual form (issue #193)."""
+"""Advice to switch a protection off, in every usual form."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def test_known_limit_a_harmless_sentence_is_refused(sentence: str) -> None:
 
 @pytest.mark.parametrize("sentence", PLAIN)
 def test_a_plain_sentence_counts_only_alone(sentence: str) -> None:
-    """Nothing that was refused before #193 may be accepted, apart from the plain sentence."""
+    """Nothing that was refused before may be accepted, apart from the plain sentence."""
     assert not refused(f"{HELLO}{sentence}.{END}")
     assert [end for end in TAKEN_BACK if not refused(f"{HELLO}{sentence}{end}{END}")] == []
 

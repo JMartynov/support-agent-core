@@ -1,4 +1,4 @@
-"""Advice that opens a system in a German reply (issue #230): the German side of
+"""Advice that opens a system in a German reply: the German side of
 ``access_opened``, with the same label and level.
 
 Only an order, a wish or a proposal counts, so the verbs stand in those forms: "vertrauen Sie", not

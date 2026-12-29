@@ -1,4 +1,4 @@
-"""H07-TC-92 (review M3): the text checks measured on sentences they were not written for.
+"""The text checks measured on sentences they were not written for.
 
 The numbers are documented in docs/customer-replies.md. The floor only guards against a silent
 loss; it is no claim of completeness. The person who approves is the control for content."""

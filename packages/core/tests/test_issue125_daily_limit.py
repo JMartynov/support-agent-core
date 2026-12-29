@@ -1,4 +1,4 @@
-"""G-06 (issue #125): the worst case of a paid call is taken from the money of the day before it."""
+"""The worst case of a paid call is taken from the money of the day before it."""
 
 from __future__ import annotations
 

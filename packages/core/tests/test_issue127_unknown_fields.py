@@ -1,4 +1,4 @@
-"""Issue #127: what a newer program wrote is kept or refused, never ignored and never lost."""
+"""What a newer program wrote is kept or refused, never ignored and never lost."""
 
 from __future__ import annotations
 

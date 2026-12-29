@@ -1,8 +1,8 @@
-"""Graceful degradation of a run (T-14 FR-14-05, FR-14-06).
+"""Graceful degradation of a run.
 
 ``kill_switch``: AI is off for the tenant (0 model calls). ``ai_unavailable``: every LLM upstream
 failed or its breaker is OPEN. ``prompt_guard``: per-ticket data was found in the static prompt
-prefix, so the request was not sent (review R1-3). ``paid_calls_refused``: every model of the chain
+prefix, so the request was not sent. ``paid_calls_refused``: every model of the chain
 may cost money and ``llm.paid_calls`` does not allow that. ``daily_limit_reached``: the
 money of the day is used up. ``daily_limit_not_checked``: the limit could not be checked. In every
 case the run keeps its deterministic enrichment (SLA timers, FTS5 knowledge links, the missing-field
@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 KILL_SWITCH_MODE = "kill_switch"
 AI_UNAVAILABLE_MODE = "ai_unavailable"
 PROMPT_GUARD_MODE = "prompt_guard"
-#: G-06. Like the switch: AI is off on purpose, so it is no reason for a human decision.
+#: Like the switch: AI is off on purpose, so it is no reason for a human decision.
 PAID_CALLS_MODE = "paid_calls_refused"
 DAILY_LIMIT_MODE = "daily_limit_reached"
 #: Something is broken here, unlike with the two above: a person must know.

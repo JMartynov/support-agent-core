@@ -1,4 +1,4 @@
-"""Local out-of-band blob store clean-up (T-15 FR-15-04).
+"""Local out-of-band blob store clean-up.
 
 ``message_dag`` and ``case_summaries`` keep only a ``blob_ref`` (attachments and long bodies live
 outside SQLite). A blob reference is a plain file name inside one configured directory: anything

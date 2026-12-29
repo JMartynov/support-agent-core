@@ -1,4 +1,4 @@
-"""Issue #88: more values in a reply are noticed, repeated wording has a limit, and names the
+"""More values in a reply are noticed, repeated wording has a limit, and names the
 tenant has listed (and ports) are not taken for values. All values are made up."""
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def test_a_name_may_end_a_sentence(name: str, end: str) -> None:
     assert broken_rules(text, "", NAMES) == ["asks_for_credentials"]
 
 
-#: Numbers after a login word that are no value (review of #92).
+#: Numbers after a login word that are no value.
 NUMBERS = [
     "The token 401 error means that the session ended.",
     "The login 404 page is a known problem.",
@@ -148,7 +148,7 @@ LENGTHS = [
     "A password of the server is 256 bytes at most, the token is 512 bytes.",
     "The app sends a token 512 bytes long.",
 ]
-#: Review of #98: a real value beside the number.
+#: A real value beside the number.
 VALUE_BESIDE_NUMBER = [
     "The password is 128 characters. It is Winter2026.",
     "The password is 128 characters: Winter2026",

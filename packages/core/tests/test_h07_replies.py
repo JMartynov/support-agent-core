@@ -1,4 +1,4 @@
-"""H07-TC-10 … 29: approval, sending, exactly-once and switches of customer replies."""
+"""Approval, sending, exactly-once and switches of customer replies."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def test_h07_tc_17_version_change_alone_cancels(bench: ReplyBench) -> None:
 
 
 class Recalculating(FakeReplyAdapter):
-    """A helpdesk that sometimes moves the version by itself (connector issue #61)."""
+    """A helpdesk that sometimes moves the version by itself."""
 
     by_itself: frozenset[tuple[str, str]] = frozenset()
 

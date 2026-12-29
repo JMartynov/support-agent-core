@@ -1,4 +1,4 @@
-"""Notes of automatic runs with an open outcome (issue #241): list them, and record what a person
+"""Notes of automatic runs with an open outcome: list them, and record what a person
 saw in the ticket.
 
 ``saf-cli note open`` shows them. ``saf-cli note settle --found`` or ``--missing`` closes one after

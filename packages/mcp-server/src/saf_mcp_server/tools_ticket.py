@@ -31,7 +31,7 @@ class Asked:
     page: int | None = None
     #: The text of the part ``guide``: the chat guide or, without the chat, the company rules.
     guide: str | None = None
-    #: The engineer has asked to work on this ticket (issue #164).
+    #: The engineer has asked to work on this ticket.
     open_for_writing: bool = False
 
     def names(self, extras: Sequence[str]) -> list[str]:
@@ -42,7 +42,7 @@ class Asked:
         return list(dict.fromkeys(names))
 
     def starts_chat(self) -> bool:
-        """Issue #164: the guide, the stage by name, or a refresh opens the first ticket. They never
+        """The guide, the stage by name, or a refresh opens the first ticket. They never
         move the chat to another one: Claude also reads them of a possible duplicate."""
         return self.since is not None or bool({"guide", "stage"} & set(self.parts or ()))
 

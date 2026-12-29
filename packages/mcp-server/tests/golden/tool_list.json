@@ -394,7 +394,7 @@
      },
      "TicketRow": {
       "additionalProperties": false,
-      "description": "One ticket in a list (H-16). The texts are masked, inside an XML boundary, and only data.",
+      "description": "One ticket in a list. The texts are masked, inside an XML boundary, and only data.",
       "properties": {
        "assigned_staff_ref": {
         "anyOf": [
@@ -485,7 +485,7 @@
      },
      "WorkItem": {
       "additionalProperties": false,
-      "description": "One place of the work list (H-20). The order and the reason come from code.",
+      "description": "One place of the work list. The order and the reason come from code.",
       "properties": {
        "is_legal_or_billing_hold": {
         "type": "boolean"
@@ -1010,7 +1010,7 @@
      },
      "ReplyItem": {
       "additionalProperties": false,
-      "description": "A customer reply as the client may see it; the text is never returned (H-07).",
+      "description": "A customer reply as the client may see it; the text is never returned.",
       "properties": {
        "channel": {
         "type": "string"
@@ -1429,7 +1429,7 @@
      },
      "ChangeItem": {
       "additionalProperties": false,
-      "description": "A proposed ticket change as the client may see it: field names, no values (issue #102).",
+      "description": "A proposed ticket change as the client may see it: field names, no values.",
       "properties": {
        "change_id": {
         "type": "string"
@@ -1489,7 +1489,7 @@
      },
      "ChatBrief": {
       "additionalProperties": false,
-      "description": "The part ``stage`` (H-10): where the ticket stands and what changed since ``since``.",
+      "description": "The part ``stage``: where the ticket stands and what changed since ``since``.",
       "properties": {
        "changed": {
         "anyOf": [
@@ -1743,7 +1743,7 @@
      },
      "EarlierSummary": {
       "additionalProperties": false,
-      "description": "From the memory of this program (H-02), not from the helpdesk.",
+      "description": "From the memory of this program, not from the helpdesk.",
       "properties": {
        "as_of": {
         "format": "date-time",
@@ -2269,7 +2269,7 @@
      },
      "ReplyItem": {
       "additionalProperties": false,
-      "description": "A customer reply as the client may see it; the text is never returned (H-07).",
+      "description": "A customer reply as the client may see it; the text is never returned.",
       "properties": {
        "channel": {
         "type": "string"
@@ -2510,7 +2510,7 @@
      },
      "StaffActivity": {
       "additionalProperties": false,
-      "description": "The owner and the last entry of a person of the staff (H-22), never with a name. Notes of\nthis agent do not count. It cannot show who is looking at the ticket now.",
+      "description": "The owner and the last entry of a person of the staff, never with a name. Notes of\nthis agent do not count. It cannot show who is looking at the ticket now.",
       "properties": {
        "hint": {
         "anyOf": [

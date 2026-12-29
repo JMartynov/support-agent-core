@@ -1,4 +1,4 @@
-"""One released picture for Claude (issue #261). Off by default.
+"""One released picture for Claude. Off by default.
 
 A person releases a picture with ``saf-cli picture release``, outside the chat; nothing here can
 release one. The picture is loaded again for every answer, only into memory, and must still be the

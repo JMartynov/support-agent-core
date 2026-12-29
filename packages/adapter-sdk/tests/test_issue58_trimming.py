@@ -1,4 +1,4 @@
-"""Issue #58: trimming bounds the subject and keeps the whole text for rules, never in a dump."""
+"""Trimming bounds the subject and keeps the whole text for rules, never in a dump."""
 
 from __future__ import annotations
 

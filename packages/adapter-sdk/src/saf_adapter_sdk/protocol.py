@@ -1,4 +1,4 @@
-"""The adapter ports (T-04 FR-04-02) and the simulation backend port (ADR-012).
+"""The adapter ports and the simulation backend port (ADR-012).
 
 V1 has no destructive methods: no ``delete_*``, no ``update_permissions``.
 """
@@ -111,7 +111,7 @@ class RunManifest(_Canonical):
 
 @runtime_checkable
 class NoteMarkerSource(Protocol):
-    """Optional for an adapter (H-10): the markers of a ticket's notes."""
+    """Optional for an adapter: the markers of a ticket's notes."""
 
     async def list_note_correlation_ids(self, ticket_id: str) -> list[str]:
         """The ``correlation_id`` of every note on the ticket that has one, not only of those in

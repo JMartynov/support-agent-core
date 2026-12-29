@@ -1,4 +1,4 @@
-"""Issue #67: numbers split over two lines, and the heading of the draft in other parts."""
+"""Numbers split over two lines, and the heading of the draft in other parts."""
 
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ def test_random_tables_are_not_taken_for_numbers(
     """Upper limits for 2000 tables. An empty line between the rows turns the split rules off.
 
     ``allowed``: tables of which more digits are hidden without the empty lines. With them, a lone
-    small number behind a card can be its security number (issue #161), so less may be hidden.
+    small number behind a card can be its security number, so less may be hidden.
     ``other`` counts both, just above the measured number, to notice when the rules get wider.
     """
     _RANDOM.seed(67)

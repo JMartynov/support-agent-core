@@ -1,4 +1,4 @@
-"""Tool Gateway (FR-06-09): the single barrier for every adapter read and write of a run.
+"""Tool Gateway: the single barrier for every adapter read and write of a run.
 
 - Read tools are an allowlist; unknown tools fail closed.
 - ``tenant_id`` / ``acl_scopes`` are injected from ``AuthContext``; arguments carrying them are
@@ -6,16 +6,16 @@
 - Session read cache: an identical read is served from memory, not from the helpdesk.
 - Per-ticket hard budget: at most ``max_reads`` read requests (cached or not — this is the loop
   cutoff), ``max_writes`` note writes and ``wall_clock_sec`` seconds.
-- LoopCutoff (T-13 FR-13-06): the ``max_repeated_identical``-th identical read in a row is served
+- LoopCutoff: the ``max_repeated_identical``-th identical read in a row is served
   from the cache with ``loop_warning`` set (the caller adds a system hint); the budget still ends
   the loop with ``BudgetExceededError``.
-- Every adapter call passes the run's ``EgressGuard`` (T-13): adapter circuit breaker, token
+- Every adapter call passes the run's ``EgressGuard``: adapter circuit breaker, token
   bucket / daily quota and the concurrency cap of the adapter/tenant.
-- OCC (T-13 FR-13-01): ``assert_version`` compares the version captured in NORMALIZE with the
+- OCC: ``assert_version`` compares the version captured in NORMALIZE with the
   ticket's current version before a write; a mismatch raises ``StaleContextError``.
 - Before writing, ``find_note_by_correlation_id`` is asked; an existing note is returned
   (no second POST). An unknown write outcome is reconciled the same way, never retried blindly.
-- Mode A writes go through the T-12 execution ledger (``write_note_with_ledger``): PENDING is
+- Mode A writes go through the execution ledger (``write_note_with_ledger``): PENDING is
   committed before the POST and a step in RECONCILING / AMBIGUOUS is never re-sent.
 """
 
@@ -170,7 +170,7 @@ class ToolGateway:
         return await self._fetch(tool, args)
 
     def readable_articles(self) -> int:
-        """How many articles ``search_verified_knowledge`` looks through (G-07). A local count, no
+        """How many articles ``search_verified_knowledge`` looks through. A local count, no
         read of the helpdesk, so it takes nothing from the budget."""
         return self._knowledge.count_readable(self._auth, self._visibility, self._ref)
 
@@ -215,7 +215,7 @@ class ToolGateway:
 
     # ------------------------------------------------------------------ OCC
     async def assert_version(self, ticket_id: str, expected_version: str) -> None:
-        """FR-13-01: the ticket's current version must still be the one read in NORMALIZE;
+        """The ticket's current version must still be the one read in NORMALIZE;
         otherwise ``StaleContextError`` (the run ends in STALE_CONTEXT_ABORT, nothing is sent)."""
         self._check_ticket(ticket_id)
         adapter = self._adapter
@@ -234,7 +234,7 @@ class ToolGateway:
         return await self._find_note(ticket_id, correlation_id)
 
     async def note_markers(self, ticket_id: str) -> list[str] | None:
-        """The markers of all notes on the run's ticket, for limits on notes (H-10); ``None``
+        """The markers of all notes on the run's ticket, for limits on notes; ``None``
         when the adapter does not offer this optional read."""
         self._check_ticket(ticket_id)
         adapter = self._adapter
@@ -330,14 +330,14 @@ class ToolGateway:
         reconcile_window_sec: float,
         on_write: Callable[[WriteResult], None] | None = None,
     ) -> ExecutionResult:
-        """EXECUTE_WITH_LEDGER (T-12): PENDING committed (``synchronous=FULL``) before the POST,
+        """EXECUTE_WITH_LEDGER: PENDING committed (``synchronous=FULL``) before the POST,
         no POST for a SUCCEEDED / RECONCILING / AMBIGUOUS step, and an unknown outcome returned
         as RECONCILING for the caller's ``WriteReconciler`` — never a blind retry. ``on_write``
         sees the adapter's answer to the POST (e.g. its ``already_existed``: the adapter's own
-        lookup found a note another writer stored after ours missed it; MCP Mode B, H-01)."""
+        lookup found a note another writer stored after ours missed it; MCP Mode B)."""
         self._check_ticket(request.ticket_id)
 
-        async def post(correlation_id: str) -> str:  # the ledger row's id (FR-12-04)
+        async def post(correlation_id: str) -> str:  # the ledger row's id
             self._admit_write(request.ticket_id)
             result = await self._add_note(
                 request.ticket_id, request.body, correlation_id, request.expected_version
@@ -364,7 +364,7 @@ class ToolGateway:
         )
 
     async def _forgotten_note(self, request: NoteRequest, ledger: ExecutionLedger) -> str | None:
-        """G-09: the note that a restored database does not know. An error stops the write."""
+        """The note that a restored database does not know. An error stops the write."""
         try:
             return await forgotten_note(self, request, ledger)
         except CircuitOpenError:
@@ -382,7 +382,7 @@ class NoteRequest:
     body: str
     correlation_id: str
     expected_version: str | None
-    #: G-09: how to recognise this note after a restore, whatever version wrote it.
+    #: How to recognise this note after a restore, whatever version wrote it.
     own_note: OwnNoteSearch | None = None
 
 

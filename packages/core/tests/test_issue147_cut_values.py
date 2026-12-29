@@ -1,4 +1,4 @@
-"""Issue #147: a text that was cut before it was masked shows no part of a masked value.
+"""A text that was cut before it was masked shows no part of a masked value.
 
 The cut goes through every position of every kind of value. What is shown must be the beginning of
 the masked whole text, so nothing of a value can be left. All values are made up.

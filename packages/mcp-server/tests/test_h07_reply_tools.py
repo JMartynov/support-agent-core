@@ -1,4 +1,4 @@
-"""H07-TC-50 … 56: the MCP side of customer replies can prepare and show status, nothing else."""
+"""The MCP side of customer replies can prepare and show status, nothing else."""
 
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ def test_h07_tc_56_clock_is_the_backends(h: ReplyHarness) -> None:
     assert h.backend.replies.status("t_clean")[0].created_at == REF
 
 
-# ------------------------------------------------------------------ with issue #58
+# ------------------------------------------------------------------ texts that cannot be checked
 
 SECRET_TEXT = "MARKER_TEXT of the customer"  # noqa: S105 - a text to look for
 
@@ -358,7 +358,7 @@ def test_the_model_is_told_how_to_word_a_reply(h: ReplyHarness) -> None:
 
 
 def test_the_chat_guide_says_the_same_in_short() -> None:
-    """The guide has a limit of 1,000 tokens (H-10), so the full wording is in the tool only."""
+    """The guide has a limit of 1,000 tokens, so the full wording is in the tool only."""
     text = " ".join(chat.guide(REPLY_TOOLS).split())
     assert "Otherwise mention one only if they must use it." in text
     assert "deletion, date or result." in text

@@ -1,4 +1,4 @@
-"""Is there a real terminal? (H-07)
+"""Is there a real terminal?
 
 On Windows ``isatty()`` is also true for the ``NUL`` device, so the console itself is asked. This
 protects against accidents (a script, a pipe, a scheduled task). It does not prove that a person is

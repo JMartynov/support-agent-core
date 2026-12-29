@@ -1,4 +1,4 @@
-"""The one way to read a text that was shortened before it was masked (issue #147).
+"""The one way to read a text that was shortened before it was masked.
 
 A cut can fall inside a card number or an address. The rest no longer has the shape that the masking
 knows, so it would be shown. Therefore the whole text is masked first and shortened afterwards.

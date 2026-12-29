@@ -1,8 +1,8 @@
-"""DEDUP_BASIC (FR-06-04): probable duplicates and incident clusters from ``ticket_shadow``.
+"""DEDUP_BASIC: probable duplicates and incident clusters from ``ticket_shadow``.
 
 The shadow row keeps only hashes (Zero-PII): ``bucket`` = hashed contact and company refs,
 ``last_msg_hash`` = hash of the normalized subject + first message plus hashed keywords. Of a web
-form only the longer values count: labels and master data repeat in every form (issue #57).
+form only the longer values count: labels and master data repeat in every form.
 
 - probable duplicate: the same contact opened an earlier ticket within the duplicate window about
   the same problem (flag only, never an auto-close). The same text, or enough of the same
@@ -193,7 +193,7 @@ def _subject_line(subject: str) -> str:
     return one_line(clean_subject(subject))
 
 
-#: Readers of a subject that may be cut (issue #147).
+#: Readers of a subject that may be cut.
 SUBJECT = Reader(_subject_line, TYPED.mask, _subject_line)
 RULE_SUBJECT = Reader(lambda text: rule_text(clean_subject(text)), in_order=_subject_line)
 
@@ -343,7 +343,7 @@ class DedupEngine:
             conn.close()
 
     def _rows(self, tenant_id: str, acl_scopes: tuple[str, ...]) -> list[ShadowRow]:
-        """Only what ``acl_scopes`` may see: a hidden ticket must change no answer (issue #223)."""
+        """Only what ``acl_scopes`` may see: a hidden ticket must change no answer."""
         conn = self._db.connect("default")
         try:
             rows = conn.execute(

@@ -1,4 +1,4 @@
-"""Issue #200: the first view of a ticket always shows the newest message of the customer."""
+"""The first view of a ticket always shows the newest message of the customer."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def test_texts_are_shortened_before_entries_are_left_out(tmp_path: Path) -> None
 
 @pytest.fixture
 def small_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Since #206 ten shortened messages always fit; leaving some out is the last resort."""
+    """Ten shortened messages always fit; leaving some out is the last resort."""
     monkeypatch.setattr(tools_read, "MAX_OUTPUT_TOKENS", 700)
 
 

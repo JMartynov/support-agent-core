@@ -1,4 +1,4 @@
-"""Canonical allowlist DTOs (T-04 FR-04-03, docs/adapter-interface.md section 4).
+"""Canonical allowlist DTOs (docs/adapter-interface.md section 4).
 
 Every model ignores unknown fields (``extra="ignore"``) and is frozen, so whatever a helpdesk
 returns beyond the allowlist (``DEBUG_BLOB``, ``CUST_IBAN`` ...) is dropped at the boundary.
@@ -177,7 +177,7 @@ class CanonicalTicketBundle(Canonical):
     #: fixed words: never text of the ticket or its customer. ``None``: only the mark is known.
     unread_note: str | None = Field(default=None, max_length=300)
     #: The bundle before ``trim_bundle`` cut it (``None``: nothing was cut). Only for deterministic
-    #: rules in this process, so that a long text cannot hide a stop topic (issue #58). It is in no
+    #: rules in this process, so that a long text cannot hide a stop topic. It is in no
     #: dump and no ``repr``; a model or a tool result never gets it.
     untrimmed: CanonicalTicketBundle | None = Field(default=None, exclude=True, repr=False)
 

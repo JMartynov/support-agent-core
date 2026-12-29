@@ -1,4 +1,4 @@
-"""T-12 audit_trail_decisions: hash chain, Zero-PII guard, verify CLI (TC-12-10…12, FR-12-08)."""
+"""``audit_trail_decisions``: hash chain, Zero-PII guard, verify CLI."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def write_five(tmp_path: Path) -> tuple[AuditTrailWriter, list[str]]:
     return trail, hashes
 
 
-# ------------------------------------------------------------------ TC-12-10 / EC-12-03
+# ------------------------------------------------------------------
 def test_tc_12_10_chain_verifies_then_reports_tampered_row(tmp_path: Path) -> None:
     trail, hashes = write_five(tmp_path)
     assert len(set(hashes)) == 5
@@ -65,10 +65,10 @@ def test_first_entry_links_to_genesis(tmp_path: Path) -> None:
         first = conn.execute("SELECT prev_hash FROM audit_trail_decisions ORDER BY seq").fetchone()
     finally:
         conn.close()
-    assert first[0] == "0" * 64  # the storage layer's genesis marker (see T-12 notes)
+    assert first[0] == "0" * 64  # the storage layer's genesis marker
 
 
-# ------------------------------------------------------------------ TC-12-11 / EC-12-06
+# ------------------------------------------------------------------
 @pytest.mark.parametrize("use_queue", [True, False])
 def test_tc_12_11_parallel_appends_form_one_linear_chain(tmp_path: Path, use_queue: bool) -> None:
     db = make_db(tmp_path)
@@ -100,7 +100,7 @@ def test_tc_12_11_parallel_appends_form_one_linear_chain(tmp_path: Path, use_que
     assert len(set(prevs)) == 10  # no two entries share a predecessor: no fork
 
 
-# ------------------------------------------------------------------ TC-12-12 / EC-12-04
+# ------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -108,7 +108,7 @@ def test_tc_12_11_parallel_appends_form_one_linear_chain(tmp_path: Path, use_que
         ("tool_trace_ref", PRIVATE_APP_TOKEN),
         ("tool_trace_ref", DB_URI),
         ("subject_ref", "https://" + "FAKE_user:FAKE_pw" + "@host.example.test/x"),
-        ("model_id", "sk-" + "FAKE0123abcdefghijklmnop"),  # token-like: has a digit (R7-3)
+        ("model_id", "sk-" + "FAKE0123abcdefghijklmnop"),  # token-like: has a digit
         ("tool_trace_ref", "4111 1111 1111 1111"),
         ("approved_by", "-" * 5 + "BEGIN PRIVATE KEY" + "-" * 5),
         ("tool_trace_ref", "Bearer " + "FAKEtokenvalue123456"),
@@ -153,7 +153,7 @@ def test_ordinary_ids_hashes_and_codes_pass(tmp_path: Path) -> None:
     assert trail.verify_chain(TENANT).ok
 
 
-# ------------------------------------------------------------------ FR-12-08 / AC-12-04 CLI
+# ------------------------------------------------------------------ CLI
 def test_cli_audit_verify_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     trail, _ = write_five(tmp_path)
     db_path = str(trail.db.path)

@@ -1,4 +1,4 @@
-"""What was already found out for the same person (H-02): one short summary for each earlier ticket.
+"""What was already found out for the same person: one short summary for each earlier ticket.
 
 Off unless ``core.memory.enabled`` is set. A summary is written after a hand-over in the chat or a
 finished automatic run, and the chat shows it on another ticket of the same person.

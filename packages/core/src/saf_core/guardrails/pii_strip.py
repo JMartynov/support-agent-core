@@ -1,10 +1,10 @@
-"""PII and secret masking before text reaches an LLM or a log line (FR-06-02, ADR-010).
+"""PII and secret masking before text reaches an LLM or a log line (ADR-010).
 
 Masks: MongoDB URI credentials, private keys, payment card numbers (Luhn-checked), IBANs (check
 digits), phone numbers, API tokens and e-mail addresses. Masking is deliberately greedy: a false
 positive costs a few characters of context, a false negative leaks a secret.
 
-The rules run on every customer text, so each must stay linear on hostile text (issue #58): a run
+The rules run on every customer text, so each must stay linear on hostile text: a run
 of characters is read once, not again from every position in it. No length limit is used for that,
 since a longer secret would then pass unmasked.
 """

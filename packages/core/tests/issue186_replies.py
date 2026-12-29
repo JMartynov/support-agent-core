@@ -1,4 +1,4 @@
-"""Made-up sentences and whole replies about actions of ours (issue #186)."""
+"""Made-up sentences and whole replies about actions of ours."""
 
 from __future__ import annotations
 

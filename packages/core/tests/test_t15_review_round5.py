@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR and review queue: tests added in review round 5 (follow the T-15 TC ids)."""
+"""Memory/GDPR and review queue: tests added after a review."""
 
 from __future__ import annotations
 
@@ -55,13 +55,13 @@ def _exports(db: Database) -> int:
     return int(str(rows(db, "SELECT COUNT(*) FROM saf_staging_exports")[0][0]))
 
 
-# --------------------------------------------------------------------------- #1 BOM, fail closed
+# --------------------------------------------------------------------------- BOM, fail closed
 
 
 def test_tc_15_07_staging_file_with_a_bom_loses_the_subjects_first_line(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 5 #1 (probe): the subject's line is the first line of a file that starts with a
+    """The subject's line is the first line of a file that starts with a
     UTF-8 BOM; erasure removes it, keeps the BOM and the other line byte for byte."""
     staging = tmp_path / "golden_staging.jsonl"
     _, line = _approved_export(db, staging)
@@ -76,7 +76,7 @@ def test_tc_15_07_staging_file_with_a_bom_loses_the_subjects_first_line(
 def test_tc_15_07_unparseable_line_with_the_candidate_id_fails_closed(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 5 #1: a damaged line that still names the erased candidate is never kept silently:
+    """A damaged line that still names the erased candidate is never kept silently:
     the file stays unchanged, ``cleanup_io_error`` is reported (exit 1) and the export record is
     kept, so a rerun retries."""
     staging = tmp_path / "golden_staging.jsonl"
@@ -92,7 +92,7 @@ def test_tc_15_07_unparseable_line_with_the_candidate_id_fails_closed(
     assert remove_staging_lines(staging, {"kbq-77-unrelated"}) == 0  # other ids: kept as is
 
 
-# --------------------------------------------------------------------------- #2 tenant scope
+# --------------------------------------------------------------------------- tenant scope
 
 
 def _purge(db: Database, tenant: str, blobs: Path) -> list[str]:
@@ -114,7 +114,7 @@ def test_tc_15_06_another_tenants_queued_blob_does_not_fail_this_tenant(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Round 5 #2 (probe): tenant B's locked blob stays queued (in another directory and in the
+    """Tenant B's locked blob stays queued (in another directory and in the
     shared one); tenant A's purge is not failed by it, tenant B's own run still reports it."""
     shared, other = tmp_path / "blobs", tmp_path / "blobs_b"
     shared.mkdir()
@@ -178,7 +178,7 @@ def test_tc_15_07_failing_host_cache_is_reported_and_audited(db: Database) -> No
 def test_tc_15_07_pending_rows_carry_the_tenant(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Round 5 #2: the retry list records the tenant whose rows referenced the name."""
+    """The retry list records the tenant whose rows referenced the name."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
     (blobs / "a.bin").write_bytes(b"FAKE_attachment")

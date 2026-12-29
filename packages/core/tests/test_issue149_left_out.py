@@ -1,4 +1,4 @@
-"""Issue #149: the model and the reader of the note learn that older messages were left out."""
+"""The model and the reader of the note learn that older messages were left out."""
 
 from __future__ import annotations
 

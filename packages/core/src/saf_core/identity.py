@@ -1,4 +1,4 @@
-"""G-05: which program, rules, settings, prompt and model led to an answer?
+"""Which program, rules, settings, prompt and model led to an answer?
 
 Two parts of an audit record, kept apart. ``config_identity``: what is the same for every run until
 somebody changes something. ``run_details``: what this one run read and called. Only ids, labels,

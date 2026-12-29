@@ -1,4 +1,4 @@
-"""SQLite storage: WAL engine, migrations, execution ledger, audit trail, FTS5 (T-04)."""
+"""SQLite storage: WAL engine, migrations, execution ledger, audit trail, FTS5."""
 
 from .engine import TABLES, Database, detect_fs_type, init_db
 from .errors import (

@@ -1,4 +1,4 @@
-"""Labels of a web form inside a ticket text (issue #57, points 3 to 5).
+"""Labels of a web form inside a ticket text.
 
 A form arrives as "Label: value" lines; some helpdesks join the lines with spaces. Its labels are
 the same in every ticket, so they say nothing about the problem: they must not fill the knowledge

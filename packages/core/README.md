@@ -1,6 +1,6 @@
 # saf-core
 
-Headless agent core (T-06): a thin FSM over the adapter SDK. It has no knowledge of any helpdesk; the adapter is
+Headless agent core: a thin FSM over the adapter SDK. It has no knowledge of any helpdesk; the adapter is
 loaded by name from `saf.yaml` (`adapter.plugin` + opaque `adapter.settings`, ADR-012).
 
 | Module | What it does |
@@ -8,11 +8,11 @@ loaded by name from `saf.yaml` (`adapter.plugin` + opaque `adapter.settings`, AD
 | `fsm/` | `AgentRunner`: INGEST → NORMALIZE → DEDUP_BASIC → CHECK_KILL_SWITCH → INVESTIGATE → PROPOSE → GROUNDING_VERIFY → POLICY_GATE → EXECUTE_WITH_LEDGER (→ RECONCILE) → AUDIT_LOG |
 | `guardrails/` | normalisation, PII stripping, prompt boundaries / injection signal, SLA math (no LLM math), grounding |
 | `policy/` | deterministic gate: AUTO_INTERNAL_NOTE, HITL_PAUSE or BLOCK |
-| `knowledge/` | FTS5 search with tenant/status/date/visibility/ACL pre-filter; T-15: Curated KB Review Queue (`review_queue.py`: PII-masked `feedback_events`, candidates only as `draft` `approved_solution`, manual approve/reject/deprecate) |
-| `memory/` | T-15: `trust.py` (`TrustLevel`, `merge_taint`, stored-injection guard), `MemoryManager` over `message_dag` (branching, cycle-safe path), `case_summaries` (PII-stripped, taint-labelled) and `customer_facts` (key allowlist, live data wins), sliding TTL, purge and GDPR erasure |
-| `gateway/` | read allowlist, session cache, hard budget (8 reads, 1 write, 60 s), idempotent note write; T-13: LoopCutoff (`loop_warning` on the 3rd identical read), OCC version check before the write (`STALE_CONTEXT_ABORT`), echo suppression (`echo_filter.py`), dead-letter queue (`dlq.py`), `RateLimiter` port + `InProcessTokenBucketLimiter` (backpressure, `daily_quota`) + `ConcurrencyGuard`, `CircuitBreaker` (`egress_adapter_cb` per adapter/tenant) |
-| `reliability/` | T-12: `ExecutionLedger` (PENDING before every write, lease, `payload_hash`, checkpoints), `WriteReconciler` (Read-after-Timeout, branch A/B), `AuditTrailWriter` (hash chain, Zero-PII guard); G-09: `restore.py` notices that the database is an older copy (mark in `<database>.last-write`). Then the first note about an older message is preceded by a search for an earlier note of any workflow version (`gateway/own_notes.py`); an error of the search stops the write |
-| `llm_router/` | `LLMClient` protocol, OpenAI-compatible, Anthropic, Ollama, `FakeLLMClient`; API keys only; T-13: `llm_provider_cb` per (provider, model) around every configured client; T-14: `LLMRouter` (tiers, fallback chain, `AI_UNAVAILABLE`), `ChatUpstream`s (Anthropic, OpenAI-compatible, Gemini, Ollama, fake), `pricing.py`, `prompt_layout.py` (prefix caching), `kill_switch.py` (`OrgKillSwitch`, hot reload) |
+| `knowledge/` | FTS5 search with tenant/status/date/visibility/ACL pre-filter; Curated KB Review Queue (`review_queue.py`: PII-masked `feedback_events`, candidates only as `draft` `approved_solution`, manual approve/reject/deprecate) |
+| `memory/` | `trust.py` (`TrustLevel`, `merge_taint`, stored-injection guard), `MemoryManager` over `message_dag` (branching, cycle-safe path), `case_summaries` (PII-stripped, taint-labelled) and `customer_facts` (key allowlist, live data wins), sliding TTL, purge and GDPR erasure |
+| `gateway/` | read allowlist, session cache, hard budget (8 reads, 1 write, 60 s), idempotent note write; LoopCutoff (`loop_warning` on the 3rd identical read), OCC version check before the write (`STALE_CONTEXT_ABORT`), echo suppression (`echo_filter.py`), dead-letter queue (`dlq.py`), `RateLimiter` port + `InProcessTokenBucketLimiter` (backpressure, `daily_quota`) + `ConcurrencyGuard`, `CircuitBreaker` (`egress_adapter_cb` per adapter/tenant) |
+| `reliability/` | `ExecutionLedger` (PENDING before every write, lease, `payload_hash`, checkpoints), `WriteReconciler` (Read-after-Timeout, branch A/B), `AuditTrailWriter` (hash chain, Zero-PII guard); `restore.py` notices that the database is an older copy (mark in `<database>.last-write`). Then the first note about an older message is preceded by a search for an earlier note of any workflow version (`gateway/own_notes.py`); an error of the search stops the write |
+| `llm_router/` | `LLMClient` protocol, OpenAI-compatible, Anthropic, Ollama, `FakeLLMClient`; API keys only; `llm_provider_cb` per (provider, model) around every configured client; `LLMRouter` (tiers, fallback chain, `AI_UNAVAILABLE`), `ChatUpstream`s (Anthropic, OpenAI-compatible, Gemini, Ollama, fake), `pricing.py`, `prompt_layout.py` (prefix caching), `kill_switch.py` (`OrgKillSwitch`, hot reload) |
 | `telemetry/` | Zero-PII span recorder with GenAI attribute names |
 
 Minimal configuration:
@@ -29,12 +29,12 @@ core:
 llm: {provider: ollama, model: <local model>}   # on this computer; a paid model needs paid_calls, see below
 ```
 
-LLM router (T-14) — an `llm` block with `tiers` builds an `LLMRouter` instead of a single client:
+LLM router — an `llm` block with `tiers` builds an `LLMRouter` instead of a single client:
 
 ```yaml
 llm:
-  paid_calls: refused                   # default (G-06): only this computer and local_hosts are called
-  enforce_eu_or_local_only: true        # FR-14-07: only eu_hosts, loopback and local_hosts
+  paid_calls: refused                   # default: only this computer and local_hosts are called
+  enforce_eu_or_local_only: true        # only eu_hosts, loopback and local_hosts
   eu_hosts: [llm-eu.example.test]       # explicit allowlist; nothing is inferred from a URL
   local_hosts: [ollama]                 # e.g. the Docker service name of Ollama; never a proxy to a paid model
   retry_after_budget_sec: 2             # Retry-After of a 429 honoured once per upstream within this
@@ -53,7 +53,7 @@ llm:
       openai_compatible/<model>: {input_per_1m: <rate>, output_per_1m: <rate>, cached_input_per_1m: <rate>}
 ```
 
-**Paid calls are blocked** (G-06). A model that is neither on this computer nor on a host
+**Paid calls are blocked**. A model that is neither on this computer nor on a host
 in `local_hosts` counts as paid: it is never called, not as a fallback either, and the program says so at start. In the
 example above only Ollama is called. If no other model is left, notes are written without AI (`paid_calls_refused`), as
 with the kill switch. Only another value of `paid_calls` opens it; that is a decision of the owner. `local_hosts` is
@@ -97,7 +97,7 @@ knowledge links and the missing-field checklist still go into an internal note m
 Costs (`estimated_cost_usd`, `currency`, `pricing_version`) are written to `workflow_runs` and the `saf.llm` span; they
 stay `NULL` for local or unpriced models.
 
-Kill switch (T-14): an `AgentRunner` built from `load_core_settings` re-reads `core.kill_switch_file` (an
+Kill switch: an `AgentRunner` built from `load_core_settings` re-reads `core.kill_switch_file` (an
 `OrgKillSwitch`) whenever the file changes, so the next ticket sees an edit without a restart. A missing or invalid
 file means AI off. `SAF_AI_ENABLED=false` (anything but `1/true/yes/on`) switches AI off for every tenant, with or
 without a file, and can never switch it on. Without a file the value loaded at start-up applies (AI on).
@@ -106,10 +106,10 @@ The MCP server keeps its own watcher and does not read `SAF_AI_ENABLED` yet (fol
 Run the core over a simulator suite: `ticket-sim all --adapter <name> --fixtures … --agent core --agent-config saf.yaml`
 (`--llm fake` is the default; `--llm config` uses the `llm` block).
 
-Verify a tenant's audit trail (T-12): `saf-cli audit verify --tenant <tenant_id> --db <path>` — exit 0 when the hash
+Verify a tenant's audit trail: `saf-cli audit verify --tenant <tenant_id> --db <path>` — exit 0 when the hash
 chain is intact and no stored record holds raw PII, 1 with the first broken `decision_id` otherwise.
 
-What led to an answer (G-05): `saf-cli audit show --tenant <tenant_id> --ticket <id> --db <path>` prints the records of
+What led to an answer: `saf-cli audit show --tenant <tenant_id> --ticket <id> --db <path>` prints the records of
 one ticket. `config_identity`: version and commit of the core, hashes of rules, settings and fixed prompt, models.
 `run_details`: hash of ticket id and version, articles with the hash of their text, model calls in order, fallback,
 failed attempts. `not recorded` is shown for older records, for steps that no model wrote (such as an approval by
@@ -130,17 +130,17 @@ it yourself. Engineer notes from the chat have `saf-cli note absent`, customer r
 command settles an open note with a proposal of the agent, or a hand-over note, that was written from the chat (its marker
 has 32 characters after `saf-`, maybe with an ending).
 
-Dead-letter queue (T-13): a ticket event whose data cannot be parsed or normalised is dead-lettered after 3 failed
+Dead-letter queue: a ticket event whose data cannot be parsed or normalised is dead-lettered after 3 failed
 runs (`workflow_runs.fsm_state = DEAD_LETTER`, a human is asked through `AgentRunner.human_queue`).
 `saf-cli dlq list --tenant <tenant_id> --db <path>` lists metadata only (`run_id`, `external_ticket_id`, `error_code`,
 `attempts`, `created_at`); `saf-cli dlq replay --tenant <tenant_id> --run-id <id> --db <path>` resets the counter
 (audited) so the next delivery processes the ticket again.
 
-Memory of earlier tickets (H-02): `core.memory.enabled: true` keeps a short summary of each finished run (`keep_days`, 30 by
+Memory of earlier tickets: `core.memory.enabled: true` keeps a short summary of each finished run (`keep_days`, 30 by
 default), without a request to the helpdesk. Only the chat of the MCP server shows it, with the customer's other tickets. Off by
 default; a missing or damaged memory stops no ticket.
 
-Memory and GDPR (T-15, all output is counts only):
+Memory and GDPR (all output is counts only):
 
 ```bash
 saf-cli memory purge-expired --tenant t1 --db agent.db [--now 2026-12-22T00:00:00Z] [--blob-dir ./blobs]
@@ -165,7 +165,7 @@ retried on the next run, unless a live row references the name again) or was ref
 names are still queued under another blob directory (`blobs_queued_other_dirs`). Staging files that approvals
 exported a subject's candidates to are recorded and cleaned without `--staging-file`.
 
-Curated knowledge (T-15): `saf-cli kb list --status draft|active|deprecated|all`, `saf-cli kb show --id <chunk id>` (masked
+Curated knowledge: `saf-cli kb list --status draft|active|deprecated|all`, `saf-cli kb show --id <chunk id>` (masked
 body, `acl_scope`, source), `saf-cli kb approve --id <chunk id> --reviewer <role> --effective-from <iso> [--effective-to <iso>]
 [--product-version <v>] [--staging-file <jsonl>]`, `saf-cli kb reject --id <chunk id> --reason <text>`, `saf-cli kb deprecate
 --id <chunk id>` — each with `--tenant` and `--db`; a validation failure exits 1. Approved solutions only are exported to the
@@ -173,6 +173,6 @@ golden staging file.
 `--id` is the item's chunk id as `kb list` prints it (`kbq-<feedback id>-<timestamp>-<suffix>`), never the
 reused numeric row id. Only queue items are touched, and the helpdesk sync never overwrites or deprecates them.
 
-Client-side limits (T-13) come from the adapter's `rate_limit_profile` (`requests_per_window`, `window_sec`,
+Client-side limits come from the adapter's `rate_limit_profile` (`requests_per_window`, `window_sec`,
 `max_concurrent_requests`, `daily_quota`); a distributed limiter can replace the in-process one through
 `AgentRunner.rate_limiter` (any object with `async acquire(key)`).

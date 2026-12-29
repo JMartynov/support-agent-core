@@ -1,4 +1,4 @@
-"""T-12 review round 6 nit: Mode B keys a message by its entry_id, not its (cut) body."""
+"""Nit: Mode B keys a message by its entry_id, not its (cut) body."""
 
 from __future__ import annotations
 

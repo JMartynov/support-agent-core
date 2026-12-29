@@ -1,4 +1,4 @@
-"""Issue #164: a ticket chat writes only to the ticket it is open for. Reading stays free."""
+"""A ticket chat writes only to the ticket it is open for. Reading stays free."""
 
 from __future__ import annotations
 
@@ -384,7 +384,7 @@ def test_the_setting(h: ReplyHarness, tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_the_prompt_looks_a_number_up_before_it_reads() -> None:
-    """Issue #117: what the engineer typed can be the id of another ticket."""
+    """What the engineer typed can be the id of another ticket."""
     opening = chat.prompt_text("4711", ["find_tickets", "read_ticket"]).split("\n")[0]
     assert opening.index("find_tickets") < opening.index("read_ticket")
     assert "find_tickets" not in chat.prompt_text("4711", ["read_ticket"]).split("\n")[0]

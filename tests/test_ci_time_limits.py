@@ -1,4 +1,4 @@
-"""Every CI job needs a time limit: without one a job that hangs costs six hours (ticket G-04)."""
+"""Every CI job needs a time limit: without one a job that hangs costs six hours."""
 
 from __future__ import annotations
 

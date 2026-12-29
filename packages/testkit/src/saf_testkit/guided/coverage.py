@@ -20,7 +20,7 @@ def product_steps() -> frozenset[str]:
     kinds = {f"{steps.NOTE}:{kind}" for kind in server.KIND_TEXTS}
     rest = {steps.KNOWLEDGE, steps.REPLY, *INSIDE[steps.FIND], *INSIDE[steps.FILE]}
     # The rules for the chat are not a feature: the scene with the command shows them. Ticket
-    # changes are off by default, also in the demo (issue #102).
+    # changes are off by default, also in the demo.
     return frozenset((parts | kinds | rest) - {steps.GUIDE, steps.CHANGES})
 
 

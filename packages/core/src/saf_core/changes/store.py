@@ -1,4 +1,4 @@
-"""Proposed ticket changes and their approvals (issue #102), in a SQLite file of their own.
+"""Proposed ticket changes and their approvals, in a SQLite file of their own.
 
 Ids only: no name, no text of the ticket. State changes are conditional updates, so two processes
 can never both use one approval.

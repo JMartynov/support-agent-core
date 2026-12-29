@@ -1,7 +1,7 @@
-"""``llm_provider_cb`` (T-13 FR-13-05): one circuit breaker per (provider, model).
+"""``llm_provider_cb``: one circuit breaker per (provider, model).
 
 One provider being OPEN never blocks another provider or the helpdesk adapter (whose breaker is
-``egress_adapter_cb`` in the gateway). T-14: the router keys a regional endpoint as
+``egress_adapter_cb`` in the gateway). The router keys a regional endpoint as
 (provider, ``model@region``) so one region's outage does not open the backup region's breaker.
 """
 

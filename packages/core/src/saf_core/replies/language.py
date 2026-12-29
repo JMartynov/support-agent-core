@@ -1,4 +1,4 @@
-"""Which language a message is written in, as far as the stop-topic keywords need it (H-07).
+"""Which language a message is written in, as far as the stop-topic keywords need it.
 
 Keywords cannot find a refund request in a language they were not written for. A message that is
 not recognisably in a configured language therefore goes to a person. Function words only; this
@@ -117,7 +117,7 @@ def _other_script(text: str) -> bool:
 
 
 def unchecked_parts(text: str, configured: Collection[str]) -> list[tuple[int, int]]:
-    """Where a reply is written in a language without wording rules (issue #199).
+    """Where a reply is written in a language without wording rules.
 
     The whole text, if such a language is switched on and the text is not recognisably English or
     German (otherwise that reply is refused as ``unsupported_language``). In every other text,

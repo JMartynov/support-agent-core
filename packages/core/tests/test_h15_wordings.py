@@ -1,4 +1,4 @@
-"""Issue #57, points 1 and 2: sensitive requests and hidden instructions in ordinary words.
+"""Sensitive requests and hidden instructions in ordinary words.
 
 ``h15_development.yaml`` holds the wordings the rules were written with; every one must pass.
 ``h15_heldout.yaml`` was committed before the rules, ``h15_heldout_second.yaml`` was written after

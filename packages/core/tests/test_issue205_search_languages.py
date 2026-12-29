@@ -1,4 +1,4 @@
-"""Issue #205: the knowledge search finds words in every script that separates its words."""
+"""The knowledge search finds words in every script that separates its words."""
 
 from __future__ import annotations
 

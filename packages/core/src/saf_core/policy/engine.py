@@ -1,11 +1,11 @@
-"""Stage 1A Blast-Radius Policy Engine (FR-06-08, ADR-002).
+"""Stage 1A Blast-Radius Policy Engine (ADR-002).
 
 Deterministic: Impact (topic risk from configuration) × Reversibility (Stage 1A writes only
 internal notes) + stop signals. The model's self-assessed confidence is never an input.
 
 - stop topic (proposed by the model or detected in the text), prompt injection, legal/billing
   hold, foreign ACL scope, failed grounding, an invalid proposal or a text that
-  could not be checked against every configured rule in time (``text_rule_limit``, issue #58),
+  could not be checked against every configured rule in time (``text_rule_limit``),
   a ticket that the connector could not read completely (``ticket_incomplete``),
   or a ticket that could not be read or normalised at all (``ticket_unreadable``)
   → ``HITL_PAUSE`` (a warning internal note only, no reply, no status change);
@@ -48,7 +48,7 @@ class PolicyInput:
     budget_exceeded: bool = False
     tool_call_refused: bool = False
     credential_pasted: bool = False
-    ticket_unreadable: bool = False  # reading or normalising it raised an error (issue #58)
+    ticket_unreadable: bool = False  # reading or normalising it raised an error
     can_write_notes: bool = True
 
 

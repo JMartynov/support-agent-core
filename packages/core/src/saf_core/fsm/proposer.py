@@ -1,4 +1,4 @@
-"""INVESTIGATE model loop, PROPOSE and the corrective retries (FR-06-06, FR-06-07, EC-06-01).
+"""INVESTIGATE model loop, PROPOSE and the corrective retries.
 
 Every model answer is parsed into a strict Pydantic schema. An invalid answer gets exactly one
 retry with the schema error as feedback; a second failure returns ``None`` (→ HITL_PAUSE with
@@ -191,7 +191,7 @@ class Proposer:
     async def _serve(self, ctx: RunContext, calls: list[ToolCall | None]) -> bool:
         """Serve the model's calls; a malformed, refused or failing call stops the investigation
         and marks the run for a human (``model_tool_call_refused``). Only the prompt's read
-        tools may be called. An open adapter circuit is a failing read too (T-13); rate-limit
+        tools may be called. An open adapter circuit is a failing read too; rate-limit
         and quota refusals already are (``RateLimitError`` is an ``AdapterError``). Budget
         errors propagate."""
         for call in calls:
@@ -204,7 +204,7 @@ class Proposer:
             ctx.evidence.append(_evidence_text(call[0], result))
             if isinstance(result, list):
                 ctx.show_articles([hit for hit in result if isinstance(hit, KnowledgeHit)])
-            if ctx.gateway.loop_warning:  # LoopCutoff hint (T-13 FR-13-06)
+            if ctx.gateway.loop_warning:  # LoopCutoff hint
                 ctx.evidence.append(LOOP_WARNING_HINT.format(tool=call[0]))
         return True
 

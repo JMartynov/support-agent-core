@@ -1,4 +1,4 @@
-"""Issue #99: a value that an earlier decoding stage recognises stays hidden at a later one."""
+"""A value that an earlier decoding stage recognises stays hidden at a later one."""
 
 from __future__ import annotations
 

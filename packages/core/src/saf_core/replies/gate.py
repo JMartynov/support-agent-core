@@ -1,4 +1,4 @@
-"""Everything that must hold for a ticket and a text, at preparing *and* at sending time (H-07)."""
+"""Everything that must hold for a ticket and a text, at preparing *and* at sending time."""
 
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ class ReplyGate:
         if size > self.rules.replies.max_checked_chars:
             return ["conversation_too_long"]  # before any pattern sees it
         if has_cut_text([context.subject, *(e.body for e in context.entries)]):
-            return [TEXT_RULE_LIMIT]  # the rules would not see everything (issue #58)
+            return [TEXT_RULE_LIMIT]  # the rules would not see everything
         return await asyncio.to_thread(self._stop_reasons, context, reply_text)
 
     def _unsupported_language(self, context: ReplyContext, reply_text: str) -> bool:
@@ -163,7 +163,7 @@ class ReplyGate:
     def _riskiest_topic(self, customer: str) -> str | None:
         """Of all topics the customer's text has words of, not only the most frequent one: a mail
         may quote our own answer, often without any mark, and its words must not outvote the
-        customer's (issue #89). A quote may raise the risk; that costs a hand-over only."""
+        customer's. A quote may raise the risk; that costs a hand-over only."""
         keywords = self.rules.settings.policy.topic_keywords
         rules = self.rules.settings.policy_rules()
         return max(
@@ -174,7 +174,7 @@ class ReplyGate:
 
     def _stop_topics(self, context: ReplyContext, reply_text: str) -> tuple[str, ...]:
         """Each reading of the reply on its own: in one text the first would stand before the
-        second, and its words would count as said before (issue #172)."""
+        second, and its words would count as said before."""
         policy, said = self.rules.settings.policy, _said(context)
         found = [
             detect_stop_topics(said, policy.topic_keywords, policy.stop_topics_high, reading)
@@ -190,7 +190,7 @@ class ReplyGate:
         reply = f"{reply_text}\n{fold(reply_text)}"
         text = f"{ticket}\n{reply}"
         # The risk follows from what the customer wrote: neither the proposed text nor our own
-        # earlier messages may raise or lower it (issue #89).
+        # earlier messages may raise or lower it.
         asked = [e.body for e in context.entries if e.kind == "client"]
         customer = _every_reading("\n".join([context.subject, *asked]))
         topic = self._riskiest_topic(customer)

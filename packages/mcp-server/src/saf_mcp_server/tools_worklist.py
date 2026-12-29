@@ -1,5 +1,5 @@
 """What should I take next? ``find_tickets`` with sort ``next``: open tickets in order, each with a
-reason (H-20).
+reason.
 
 One search finds open tickets, then the first ones are read, because only the messages tell whether
 a customer waits. The order is in ``work_order``. Read-only; same access rules as the search.

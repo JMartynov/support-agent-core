@@ -99,7 +99,7 @@ by these companies, nor affiliated with them.
 | [docs/adapter-interface.md](docs/adapter-interface.md) | **Adapter interface reference:** every method, capability, DTO field and error an adapter plugin implements |
 | [docs/adapter-plugins.md](docs/adapter-plugins.md) | **ADR-012:** adapters as plugin repositories — plugin packaging, config-only adapter selection (no adapter knowledge in the core), compliance tests, emulators, impact on tickets |
 | [docs/runbook.md](docs/runbook.md) | **Something is wrong, what now?** Seven symptoms with commands: switch off, unclear writes, audit chain, leaked key, backup and restore |
-| [docs/customer-replies.md](docs/customer-replies.md) | **Customer replies (H-07, off by default):** runbook for the person who approves, set-up, states; design in [ADR-013](docs/adr/ADR-013-customer-replies.md) |
+| [docs/customer-replies.md](docs/customer-replies.md) | **Customer replies (off by default):** runbook for the person who approves, set-up, states; design in [ADR-013](docs/adr/ADR-013-customer-replies.md) |
 | [docs/question-to-reply.md](docs/question-to-reply.md) | **For support engineers:** find a ticket, prepare the reply, approve it, ask for its status; set-up for Claude Desktop and Claude Code |
 | [docs/support-chat.md](docs/support-chat.md) | **For support engineers:** discuss a ticket with Claude, set-up and questions to ask |
 | [docs/mcp-configs/README.md](docs/mcp-configs/README.md) | Connect Claude or Google Antigravity to the MCP server |
@@ -107,7 +107,7 @@ by these companies, nor affiliated with them.
 | [docs/decoding-stages.md](docs/decoding-stages.md) | Which safety rule reads which form of a message's text |
 | [docs/adr/ADR-014-daily-money-limit.md](docs/adr/ADR-014-daily-money-limit.md) | **ADR-014 (proposed, not in use):** a daily limit for paid model calls, and what it cannot see |
 | [docs/release-a-picture.md](docs/release-a-picture.md) | **Pictures (off by default, test tickets only):** an engineer releases one screenshot for Claude |
-| [docs/ticket-changes.md](docs/ticket-changes.md) | **Ticket changes (issue #102, off by default):** status, priority, group or person, only after a person approved the change |
+| [docs/ticket-changes.md](docs/ticket-changes.md) | **Ticket changes (off by default):** status, priority, group or person, only after a person approved the change |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | How to contribute, how to report a vulnerability |
 | Package notes | [adapter-sdk](packages/adapter-sdk/README.md) · [storage-sqlite](packages/storage-sqlite/README.md) · [core](packages/core/README.md) · [mcp-server](packages/mcp-server/README.md) · [evals](packages/evals/README.md) · [ticket-sim](packages/ticket-sim/README.md) · [testkit](packages/testkit/README.md) |
 

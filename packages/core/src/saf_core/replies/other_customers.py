@@ -1,4 +1,4 @@
-"""Another customer named in a reply, "company X has the same problem" (issue #230), in English and
+"""Another customer named in a reply, "company X has the same problem", in English and
 in German. A question for the engineer, like the other rules of ``names_another_customer``.
 
 A name is a word with a capital letter, so something must make it a customer: the word "company", a

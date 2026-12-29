@@ -1,4 +1,4 @@
--- G-06: one row for each attempt of a paid model call, in millionths of the currency.
+-- One row for each attempt of a paid model call, in millionths of the currency.
 -- used_micros stays NULL until the real usage is known; until then the reservation counts.
 CREATE TABLE model_spend (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,

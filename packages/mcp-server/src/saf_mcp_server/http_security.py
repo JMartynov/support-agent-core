@@ -1,4 +1,4 @@
-"""Streamable HTTP security (FR-10-04): loopback bind, Host/Origin allowlists, Bearer token.
+"""Streamable HTTP security: loopback bind, Host/Origin allowlists, Bearer token.
 
 Order per request: Host (DNS rebinding) → Origin (browser CSRF) → ``Authorization: Bearer``.
 A bad Host or Origin is answered with 403, a missing or wrong token with 401. Requests without an

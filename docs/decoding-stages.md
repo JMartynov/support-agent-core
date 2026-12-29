@@ -1,7 +1,7 @@
-# Decoding stages of a message (issue #80)
+# Decoding stages of a message
 
 An adapter returns text with character references decoded once. `&lt;b&gt;` in that text is what the customer typed.
-Until issue #80 the core decoded once more and used the result for everything.
+Earlier the core decoded once more and used the result for everything.
 
 ## Which rules depend on the second decoding
 
@@ -28,12 +28,12 @@ Until issue #80 the core decoded once more and used the result for everything.
   `normalize` itself also keeps lines that only the decoding would have dropped.
 - **The model** reads `shown`: the text as typed, masked. If the masking recognises a value only after decoding, the first
   stage that hides nothing is shown instead, at worst the last one. A value that only an earlier stage recognised is
-  hidden there too, as whole words (issue #99).
+  hidden there too, as whole words.
 - `wrap_untrusted` writes a typed `&lt;` as `&amp;lt;`, so that the model can tell it from an escaped `<`. Other `&`, as in
   links, stay.
 - At most three decodings after the adapter's own. Before, there was one.
 
-## Gaps inside a number (issue #154)
+## Gaps inside a number
 
 The masking also finds a card number, a phone number or an IBAN with other gaps than a plain space or "-": `&nbsp;`,
 `&#160;` and the like (also encoded again), thin and other wide spaces, characters without width, and typographic dashes.
@@ -49,7 +49,7 @@ Limits:
 - **Not covered:** a written-out tab or line break (`&Tab;`, `&NewLine;`) inside a number, an IBAN with dashes over a line
   break, and an IBAN in lower case with written-out spaces when the text was not cleaned first.
 
-## Digits next to a card number (issue #161)
+## Digits next to a card number
 
 "4111 1111 1111 1111 123" has 19 digits and is no card when read as one number. So the shapes 4-4-4-4, 4-6-5 and 4-6-4 are
 also read alone, with any digits beside them, when the first digits belong to a card scheme and the check sum is right.
@@ -72,7 +72,7 @@ only when the text has a card.
 - A log line that ends with the number of a process, before a line like "1234567890: 123", is sometimes hidden: 44 of 2,000
   made-up pairs.
 
-## Texts that were cut (issue #147)
+## Texts that were cut
 
 A connector cuts a ticket before the core masks it, so a cut can leave half a card number. `guardrails/cut_text.py` is the
 only place that reads a message or a subject for the model, a note or a tool result (`read_body`, `read_subject`,
@@ -91,7 +91,7 @@ too, so its query can hold half a value. It is not shown.
 
 A subject is cleaned as one line (`one_line`): markup and repeated spaces go, but a beginning such as "From:" stays.
 
-## Pictures (issue #145)
+## Pictures
 
 A program that shows Markdown loads a picture at once, and its address can carry data out. `neutralize_markdown_images`
 removes the address in text for the model and in internal notes: `![a](address)`, `![a][r]`, `![a][]`, `![r]` with

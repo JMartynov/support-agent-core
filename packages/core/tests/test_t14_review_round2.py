@@ -1,4 +1,4 @@
-"""T-14 review round 2: regression tests (they fail on 9b0845c).
+"""Regression tests.
 
 R2-1 version strings such as ``mongosh@2.1.0`` in the rubric are not e-mail addresses (they must
 not stop the runner at start-up); real addresses are still refused. Minors: a partial

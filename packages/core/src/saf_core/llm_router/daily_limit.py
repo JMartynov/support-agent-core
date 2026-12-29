@@ -1,4 +1,4 @@
-"""The daily limit for money (G-06, ADR-014): the worst case of a paid call is reserved before it.
+"""The daily limit for money (ADR-014): the worst case of a paid call is reserved before it.
 
 ``DailyLimit`` is built at start from ``llm.daily_limit`` and ``llm.pricing``. Each attempt that is
 sent to a paid model gets a reservation of its own, retries and fallbacks too. It is written to the

@@ -1,4 +1,4 @@
-"""Phone numbers without "+": ``0049 170 ...`` and ``0170 ...`` (issue #76).
+"""Phone numbers without "+": ``0049 170 ...`` and ``0170 ...``.
 
 Ids, sizes and rows of a table are written in the same way, often with zeros in front. So a cue
 word such as "phone" or "call me" must stand next to the number. Without one, only two shapes are

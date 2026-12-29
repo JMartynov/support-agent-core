@@ -1,4 +1,4 @@
-"""Migration 004 (G-09): an old database gets the table for the state after a restore."""
+"""Migration 004: an old database gets the table for the state after a restore."""
 
 from __future__ import annotations
 

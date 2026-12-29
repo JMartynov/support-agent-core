@@ -1,4 +1,4 @@
-"""What changed in a ticket since the support chat last read it (H-10), without storing the ticket.
+"""What changed in a ticket since the support chat last read it, without storing the ticket.
 
 The part ``stage`` of ``read_ticket`` returns a short token that describes what this read saw; the
 chat passes it back. A change is recognised by content (hashes), never by time alone: notes carry
@@ -30,7 +30,7 @@ from saf_storage_sqlite import Database
 
 from .service import is_own_note
 
-_VERSION = "2"  # 2: the names of the fields changed (S-02)
+_VERSION = "2"  # 2: the names of the fields changed
 #: Instead of ``_VERSION``: the caller also got the messages that this token describes.
 _SHOWN = "3"
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)

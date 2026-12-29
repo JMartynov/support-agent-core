@@ -1,4 +1,4 @@
-"""Preparing a reply and showing its status (H-07). Nothing in this module can approve or send."""
+"""Preparing a reply and showing its status. Nothing in this module can approve or send."""
 
 from __future__ import annotations
 
@@ -199,7 +199,7 @@ class ReplyDesk:
 
     async def is_waiting(self, ticket_id: str) -> bool:
         """Whether a person can still approve a prepared reply for this conversation. Reading the
-        drafts marks the expired ones first. Our own notes are no change (issue #183)."""
+        drafts marks the expired ones first. Our own notes are no change."""
         try:
             context = await self.gate.context(ticket_id, self.records.own_notes(ticket_id))
         except ReplyRefused:
@@ -211,7 +211,7 @@ class ReplyDesk:
         )
 
     def may_have_been_sent(self, ticket_id: str) -> bool:
-        """Whether the outcome of a reply on this ticket is still open (issue #183)."""
+        """Whether the outcome of a reply on this ticket is still open."""
         return any(draft.state in UNSETTLED for draft in self.records.drafts(ticket_id))
 
     def end_waiting(self, ticket_id: str, reply_ids: Collection[str], reason: str) -> int:

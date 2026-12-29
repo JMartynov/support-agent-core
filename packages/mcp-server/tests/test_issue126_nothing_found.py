@@ -1,4 +1,4 @@
-"""G-07: ``search_knowledge`` says that it found nothing, and how much there was to search."""
+"""``search_knowledge`` says that it found nothing, and how much there was to search."""
 
 from __future__ import annotations
 

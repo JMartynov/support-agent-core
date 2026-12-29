@@ -1,4 +1,4 @@
-"""Who may approve (H-07): a person with a passphrase, or the scripted approver of a test run.
+"""Who may approve: a person with a passphrase, or the scripted approver of a test run.
 
 The approver file holds a salt and a verifier per approver, not the passphrase or the signing key.
 Both are derived with scrypt; without the passphrase no valid approval can be written, even by

@@ -1,4 +1,4 @@
-"""Level 3 of the evals pyramid: a calibrated LLM-as-a-Judge (T-15 FR-15-06, NFR-15-01).
+"""Level 3 of the evals pyramid: a calibrated LLM-as-a-Judge.
 
 - **$0 by default.** Only ``FakeJudgeClient`` may be used unless ``allow_live_judge`` is set
   (``--allow-live-judge`` on the command line); any other client raises
@@ -63,11 +63,11 @@ class JudgeError(Exception):
 
 
 class LiveJudgeBlockedError(JudgeError):
-    """NFR-15-01 / TC-15-15: a live judge needs an explicit ``allow_live_judge``."""
+    """A live judge needs an explicit ``allow_live_judge``."""
 
 
 class SelfPreferenceBiasError(JudgeError, ValueError):
-    """TC-15-13: judge and generator come from the same model family."""
+    """Judge and generator come from the same model family."""
 
 
 @dataclass(frozen=True)
@@ -206,9 +206,9 @@ class JudgeAdapter:
 
 def build_live_judge_client(llm_block: Mapping[str, Any], *, require_eu: bool = True) -> LLMClient:
     """A live judge client from an ``llm`` block (single client or ``tiers`` router). With
-    ``require_eu`` the T-14 residency guard is forced on: only ``eu_hosts``, loopback and
+    ``require_eu`` the residency guard is forced on: only ``eu_hosts``, loopback and
     ``local_hosts`` are accepted. A model that may cost money also needs
-    ``paid_calls: allowed_without_limit`` (G-06). Zero-data-retention is a provider account
+    ``paid_calls: allowed_without_limit``. Zero-data-retention is a provider account
     setting and cannot be verified here."""
     block = dict(llm_block)
     if require_eu:

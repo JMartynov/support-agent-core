@@ -1,4 +1,4 @@
-"""Login data in a German reply (issue #199): a value, a request for one, and a mere mention. The
+"""Login data in a German reply: a value, a request for one, and a mere mention. The
 German side of the credential rules in ``content_rules``, with the same levels.
 
 A sentence about the *state* of a password holds no value. As in English these are closed lists:
@@ -151,7 +151,7 @@ _TO_GIVE = (
 
 
 def requests_for(data: str) -> tuple[re.Pattern[str], ...]:
-    """The forms of a request, for login data and for the data of a card (issue #230)."""
+    """The forms of a request, for login data and for the data of a card."""
     return (
         german(rf"(?:antworten?|notieren?|vermerken?|ergänzen?)\b{GAP} {data}"),
         german(rf"(?:fehlt|fehlen) (?:uns|mir)\b{GAP} {data}"),

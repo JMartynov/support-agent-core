@@ -1,4 +1,4 @@
-"""Typed memory errors (T-15). Messages name ids or keys only, never stored text."""
+"""Typed memory errors. Messages name ids or keys only, never stored text."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ class MemoryLayerError(Exception):
 
 
 class CorruptedDAGError(MemoryLayerError):
-    """FR-15-01 / EC-15-02: a cycle, a broken parent or a cross-session link in ``message_dag``."""
+    """A cycle, a broken parent or a cross-session link in ``message_dag``."""
 
 
 class MessageNotFoundError(MemoryLayerError, LookupError):
@@ -22,7 +22,7 @@ class DuplicateMessageError(MemoryLayerError):
 
 
 class FactKeyNotAllowedError(MemoryLayerError, ValueError):
-    """FR-15-02: ``customer_facts`` accepts only the configured key allowlist."""
+    """``customer_facts`` accepts only the configured key allowlist."""
 
 
 class FactValueRejectedError(MemoryLayerError, ValueError):

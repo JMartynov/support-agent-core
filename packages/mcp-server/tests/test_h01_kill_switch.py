@@ -1,5 +1,5 @@
-"""H-01: the MCP server on the T-14 ``OrgKillSwitch`` (hot reload, fail closed) and
-``SAF_AI_ENABLED`` (off only) — H01-TC-17."""
+"""The MCP server on the ``OrgKillSwitch`` (hot reload, fail closed) and
+``SAF_AI_ENABLED`` (off only)."""
 
 from __future__ import annotations
 

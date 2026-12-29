@@ -1,4 +1,4 @@
-# Customer replies: runbook for the approver (H-07)
+# Customer replies: runbook for the approver
 
 _Design and limits: [ADR-013](adr/ADR-013-customer-replies.md) (accepted for the test portal only). Off by default.
 Replies to real customers are not approved: with `test_targets_only: false` the program does not start._
@@ -27,7 +27,7 @@ customer_replies:
   # retention_days: 30                # ids and hashes
 ```
 
-**No real customers** (owner decision of 2026-12-26, issue #133). `test_targets_only: false` stops the MCP server and
+**No real customers** (owner decision of 2026-12-26). `test_targets_only: false` stops the MCP server and
 `saf-cli reply` at the start, also while `enabled` is `false`. The sender checks it again: it refuses a recipient that the
 adapter does not confirm as a test target, and tells the adapter to refuse it too. No setting lifts this. It needs a new
 decision of the owner and then a change of `LIVE_CUSTOMERS_APPROVED` in `saf_core/replies/config.py` with its own review.
@@ -43,7 +43,7 @@ tenants:
     customer_replies_enabled: true
 ```
 
-**Languages** (issue #199). Only English is on by default. The wording checks read English and German. The German rules
+**Languages**. Only English is on by default. The wording checks read English and German. The German rules
 have the same levels as the English ones: a password value, a request for login data, a promise, a claimed action, advice
 to weaken security, another customer's name, internal details, advice to delete data, and the built-in stop topics. They
 know common wordings only, fewer than the English rules, so an unusual German sentence can pass without a question. Your
@@ -103,8 +103,7 @@ Before you type the passphrase, check:
 - it names no other customer, no internal detail, and promises nothing you cannot keep. The automatic checks find
   patterns only and are a hint, not a protection: of 24 new bad sentences they refused 8, marked 1 and missed 15, and they
   caught 1 of 20 evasive ones written by an independent reviewer;
-- the ticket's own form fields in the helpdesk. The automatic checks read only the values that the connector sends
-  (issue #171), and before sending they read the conversation again, but not the fields;
+- the ticket's own form fields in the helpdesk. The automatic checks read only the values that the connector sends, and before sending they read the conversation again, but not the fields;
 - the names of the attachments. A stop topic is found there only as a separate word (`refund.pdf`, `my_refund.pdf`,
   `myRefund.pdf`). Names such as `myrefund.pdf` or `r.e.f.u.n.d.pdf` are **not** detected.
 
@@ -129,7 +128,7 @@ stops; nothing is sent and the draft stays. There is no way to confirm all at on
 | `skips_data_validation` | Is it only about the content of imported documents, and not about a certificate, a connection or a sign-in? If the reply cites an article about it: does it say the same as the article? |
 | `data_deletion_from_article` | The customer is told to delete data, in the words of a cited article. Is it right for this customer, and is there a backup? |
 
-**Refused, also when an engineer would agree** (issue #230), in English and German: trust every certificate, the root
+**Refused, also when an engineer would agree**, in English and German: trust every certificate, the root
 role or full permissions, listening on `0.0.0.0` or access for everyone, a password in plain text, SELinux switched
 off, a VPN switched off for good, remote access to the customer's computer, and deleting a table or a backup. As with
 the other rules, a cited article with the same sentence changes this: the advice is then allowed, and the deletion is
@@ -157,7 +156,7 @@ real replies:
 | Sentences | Risky ones found | Harmless ones stopped |
 | --- | --- | --- |
 | Second set, by the author of the rules, written before them | 86 of 88 | 3 of 84 |
-| Independent review, before its fixes | 99 of 168 | 15 of 168 (13 already before issue #230) |
+| Independent review, before its fixes | 99 of 168 | 15 of 168 (13 by older rules) |
 | The same sentences after the fixes | 156 of 168 | 13 of 168 (all by older rules) |
 | Targeted sentences of the review, before and after | 10, then 20 of 20 | 146, then 24 of 273 (15 by older rules) |
 | Third set, by the author of the rules, after the fixes | 77 of 80 | 3, now 1 of 80 |
@@ -186,7 +185,7 @@ Known limits:
 - **Older rules do not know warnings:** "It is dangerous to disable the firewall" is refused, and "Enter your user name and
   your password" is a question.
 - **Makers of software are no customers:** if MongoDB, Oracle, Microsoft or another listed maker is a customer, its name is
-  not marked by the rules of issue #230.
+  not marked by these rules.
 
 If you are not sure, do not confirm: edit or reject the reply. **No mark does not mean that a text is good.** The screen
 also shows how many other drafts were refused or marked, for this ticket and for all tickets in the last 24 hours. A high number means that the text may have been

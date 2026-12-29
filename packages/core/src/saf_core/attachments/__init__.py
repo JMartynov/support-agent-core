@@ -1,4 +1,4 @@
-"""Customer attachments (H-13): stored under hashed names, checked by
+"""Customer attachments: stored under hashed names, checked by
 content, read as text only, as the customer wrote it. Never executed, never unpacked.
 """
 

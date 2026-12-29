@@ -1,4 +1,4 @@
-"""Promises and claimed actions in a German reply (issue #199): the German side of
+"""Promises and claimed actions in a German reply: the German side of
 ``unsupported_promise`` and ``claimed_action``. Both are questions for the engineer.
 
 Not a promise: a whole sentence that says we cannot promise. Not a claim: a condition ("sobald es
@@ -159,7 +159,7 @@ _PROMISES = (
         rf"(?:nächste|kommende|zukünftige|künftige|spätere)[nmrs]? (?:[\w-]{{1,20}}+ "
         rf")?{_RELEASE}|(?:[\w-]{{1,20}})?{_RELEASE} (?:kommt|erscheint|folgt|ist unterwegs)"
     ),
-    # A price, a licence or access (issue #203).
+    # A price, a licence or access.
     german(rf"{_OUR} {_CAN}\b{GAP} {_THING}\b{GAP} {_GRANT}"),
     german(rf"{_CAN} {_OUR}\b{GAP} {_THING}\b{GAP} {_GRANT}"),
     german(rf"{_OUR} {_WE_GRANT}\b{GAP} {_THING}|{_WE_GRANT} {_OUR}\b{GAP} {_THING}"),
@@ -272,7 +272,7 @@ _SOON = (
 )
 _REPLY = r"(?:antwort|rückmeldung|nachricht|e-?mail|anruf|bescheid|neuigkeiten)"
 _US_HAVE = rf"(?:{WE} {_HAVE}|{_HAVE} {WE})"
-#: Work that we took over, are doing or have done, without saying what (issue #230).
+#: Work that we took over, are doing or have done, without saying what.
 _THAT = rf"(?:es|das|dies|alles|{_OF_CUSTOMER})"
 _FOR_IT = (
     r"(?:darum|um (?:es|das|dies|alles|(?:(?:ihr|dein)(?:e[nmrs]?)?|die|das|den|diese[ns]?) "

@@ -1,4 +1,4 @@
-"""Local store of prepared replies and approvals (H-07), in its own SQLite file.
+"""Local store of prepared replies and approvals, in its own SQLite file.
 
 Holds the reply text only while it may still be sent, and never longer than the draft's life time;
 ids and hashes remain for the retention period. Customer references are keyed hashes. State
@@ -42,7 +42,7 @@ _SCHEMA = (
         tenant_id TEXT NOT NULL, ticket_id TEXT NOT NULL, subject_hash TEXT,
         recorded_at TEXT NOT NULL)""",
 )
-#: Added by issue #73 (an approval from before has no valid signature for them), and by #48.
+#: Added later. An approval from before has no valid signature for the confirmed passages.
 _NEW_COLUMNS = (
     ("reply_drafts", "doubts", "'[]'"),
     ("reply_approvals", "confirmed", "'[]'"),

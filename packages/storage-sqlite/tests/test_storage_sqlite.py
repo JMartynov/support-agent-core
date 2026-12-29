@@ -1,4 +1,4 @@
-"""T-04 storage tests: TC-04-04 ... TC-04-14."""
+"""Storage tests."""
 
 from __future__ import annotations
 

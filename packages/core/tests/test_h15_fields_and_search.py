@@ -1,4 +1,4 @@
-"""Issue #57, points 3, 6 and 7: search words of a form, references, and "there is none"."""
+"""Search words of a form, references, and "there is none"."""
 
 from __future__ import annotations
 

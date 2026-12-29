@@ -47,7 +47,7 @@ def detect_stop_topics(
     our_reply: str = "",
 ) -> tuple[str, ...]:
     """The configured stop topics found by the tenant's keywords or, for the default stop topics,
-    by the neutral wording rules of the core (issue #57). ``our_reply`` is a text that support
+    by the neutral wording rules of the core. ``our_reply`` is a text that support
     wants to send after ``text``. Everyday sentences of support are left out of its own parts only,
     so a plain text counts as the customer's."""
     earlier = [Said(text, "customer")] if isinstance(text, str) else text

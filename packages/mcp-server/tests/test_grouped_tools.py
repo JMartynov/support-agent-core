@@ -50,14 +50,14 @@ def test_the_tools_and_their_texts_stay_small(h: SearchHarness) -> None:
     tools = run_sync(list_tools(h.server))
     assert {tool.name for tool in tools} == ALL
     size = sum(len(t.description or "") + len(json.dumps(t.input_schema)) for t in tools)
-    # 200: ticket changes, off by default (issue #102). 80: the part other_tickets (issue #103).
-    # 140: open_for_writing (issue #164).
+    # 200: ticket changes, off by default. 80: the part other_tickets.
+    # 140: open_for_writing.
     assert size < 10_000 + 200 + 80 + 140
     assert len(str(h.server.instructions)) < 4096
 
 
 def test_no_name_of_a_tool_may_stand_in_a_reply(h: SearchHarness) -> None:
-    """A new tool must be added to the core's list (issue #93)."""
+    """A new tool must be added to the core's list."""
     names = {tool.name for tool in run_sync(list_tools(h.server))}
     assert all(TOOL_NAME.fullmatch(name) for name in {*names, *steps.OLD_NAMES})
 
@@ -171,7 +171,7 @@ def test_only_who_saw_the_newest_messages_gets_the_id_for_writing(
 def test_a_refresh_notices_a_part_that_is_not_read(
     h: SearchHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Connector issue #51: a conversation was added after the engineer had read the ticket."""
+    """A conversation was added after the engineer had read the ticket."""
     stage = h.ok("read_ticket", {"ticket_id": "t101"})["stage"]
     load = h.adapter.get_ticket_bundle
 

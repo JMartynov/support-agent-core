@@ -1,4 +1,4 @@
-"""Records of the customer-reply flow (H-07)."""
+"""Records of the customer-reply flow."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ class Draft:
     delivery: str | None = None
     #: Keyed hash of the customer's reference, for erasure requests.
     subject_hash: str | None = None
-    #: Labels of the doubtful passages (issue #73). Their places are found again for each review.
+    #: Labels of the doubtful passages. Their places are found again for each review.
     doubts: tuple[str, ...] = ()
     #: The approval that was used for the last attempt to send; empty before the first one.
     approval_id: str = ""

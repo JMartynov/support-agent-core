@@ -1,4 +1,4 @@
-"""Security review of issue #102: the passphrase check costs more; old entries keep working."""
+"""The passphrase check costs more; old entries keep working."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Typed tool results (NFR-10-01): every tool returns one of these frozen Pydantic v2 models, so the
+"""Typed tool results: every tool returns one of these frozen Pydantic v2 models, so the
 MCP SDK publishes an ``outputSchema`` and returns ``structuredContent``.
 
 These are allowlist DTOs: requester, organisation and internal fields of a ticket never leave the
@@ -50,7 +50,7 @@ WrittenBy = Literal["you", "colleague", "unknown"]
 
 
 class StaffActivity(Out):
-    """The owner and the last entry of a person of the staff (H-22), never with a name. Notes of
+    """The owner and the last entry of a person of the staff, never with a name. Notes of
     this agent do not count. It cannot show who is looking at the ticket now."""
 
     #: ``you``: the engineer of ``mcp.staff_ref``. ``none``: the helpdesk names no owner.
@@ -107,13 +107,13 @@ class InvestigationBundle(Out):
     created_at: datetime
     updated_at: datetime
     version_token: str
-    #: Pass this unchanged to the write tools (deterministic, FR-10-06).
+    #: Pass this unchanged to the write tools (deterministic).
     correlation_id: str
     entries: list[TimelineItem]
     #: Which of ``entries`` a machine wrote, an out-of-office mail for example.
     automatic_entry_ids: list[str] = Field(default_factory=list)
     #: Every entry that is not shown; the newest message of the customer and a later staff
-    #: reply are always shown (#200).
+    #: reply are always shown.
     older_entries_omitted: int
     #: So many of them are messages of the customer. Not counted: what the connector never read.
     customer_messages_omitted: int = 0
@@ -236,7 +236,7 @@ class KnowledgeSearch(Out):
     visibility: Literal["public", "internal"]
     top_k: int
     results: list[KnowledgeResult]
-    #: Articles this search may read (G-07).
+    #: Articles this search may read.
     articles_readable: int
     #: Only when nothing was found.
     note: str | None = None
@@ -269,7 +269,7 @@ class SlaReport(Out):
     #: The certain part, if the total is not known. Never the total.
     waiting_client_at_least_min: int | None = None
     waiting_staff_at_least_min: int | None = None
-    #: From the messages (issue #174): is the customer's last message answered, and since when not?
+    #: From the messages: is the customer's last message answered, and since when not?
     last_customer_message: Literal["answered", "unanswered", "unknown"]
     unanswered_since: datetime | None
     unanswered_min: int | None
@@ -307,7 +307,7 @@ TicketStage = Literal[
 
 
 class ChatBrief(Out):
-    """The part ``stage`` (H-10): where the ticket stands and what changed since ``since``."""
+    """The part ``stage``: where the ticket stands and what changed since ``since``."""
 
     ticket_id: str
     stage: TicketStage
@@ -361,7 +361,7 @@ class CustomerTicket(Out):
 
 
 class EarlierSummary(Out):
-    """From the memory of this program (H-02), not from the helpdesk."""
+    """From the memory of this program, not from the helpdesk."""
 
     ticket_id: str
     #: When it was written; the ticket may have changed since.
@@ -389,7 +389,7 @@ class TicketRead(Out):
     """``read_ticket``: the parts that were asked for; every other part is ``None``."""
 
     ticket_id: str
-    #: Pass this unchanged to the write tools (deterministic, FR-10-06). ``None``: this call did not
+    #: Pass this unchanged to the write tools (deterministic). ``None``: this call did not
     #: show the newest messages, so nothing may be written on it.
     correlation_id: str | None
     prompt_injection_suspected: bool
@@ -404,7 +404,7 @@ class TicketRead(Out):
     values: AllowedValues | None = None
     other_tickets: CustomerTicketsWithSummaries | CustomerTickets | None = None
     guide: str | None = None
-    #: Issue #164: the chat has moved to this ticket, or why nothing can be written here yet.
+    #: The chat has moved to this ticket, or why nothing can be written here yet.
     writing: str | None = None
     #: Parts that could not be read, with the reason. The other parts are complete.
     not_available: dict[str, str] = Field(default_factory=dict)
@@ -453,13 +453,13 @@ class WriteOutcome(Out):
     #: What each of these fields accepts: "triage.summary: at most 500 characters (got 617)".
     error_details: list[str] = Field(default_factory=list)
     plan: list[PlanChange] = Field(default_factory=list)
-    #: A ``REJECTED`` proposal whose ticket context already has a note: that note's id (H-01).
+    #: A ``REJECTED`` proposal whose ticket context already has a note: that note's id.
     existing_note_id: str | None = None
     next_step: str = ""
 
 
 class ReplyItem(Out):
-    """A customer reply as the client may see it; the text is never returned (H-07)."""
+    """A customer reply as the client may see it; the text is never returned."""
 
     reply_id: str
     state: str
@@ -477,7 +477,7 @@ class ReplyStatus(Out):
 
 
 class ChangeItem(Out):
-    """A proposed ticket change as the client may see it: field names, no values (issue #102)."""
+    """A proposed ticket change as the client may see it: field names, no values."""
 
     change_id: str
     state: str
@@ -502,7 +502,7 @@ class ReplyOutcome(Out):
 
 
 class TicketRow(Out):
-    """One ticket in a list (H-16). The texts are masked, inside an XML boundary, and only data."""
+    """One ticket in a list. The texts are masked, inside an XML boundary, and only data."""
 
     ticket_id: str
     number: str | None
@@ -532,7 +532,7 @@ class TicketList(Out):
 
 
 class WorkItem(Out):
-    """One place of the work list (H-20). The order and the reason come from code."""
+    """One place of the work list. The order and the reason come from code."""
 
     place: int
     ticket_id: str

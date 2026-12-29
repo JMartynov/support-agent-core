@@ -2,9 +2,8 @@
 
 - **Status:** Proposed. Works for test targets only.
 - **Date:** 2026-12-27
-- **Decided by the owner:** screenshots are off, because nobody has signed the privacy check
-  (issue #238); the release is built and tested with made-up
-  pictures (issue #261).
+- **Decided by the owner:** screenshots are off, because nobody has signed the privacy check; the release is built and tested with made-up
+  pictures.
 - **Not decided by the owner:** everything marked as proposed below, with a number from
   the list of open proposals.
 

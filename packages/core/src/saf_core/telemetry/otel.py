@@ -26,7 +26,7 @@ ATTRIBUTE_KEYS: Mapping[str, str] = {
     "tokens_in": "gen_ai.usage.input_tokens",
     "tokens_out": "gen_ai.usage.output_tokens",
     "estimated_cost_usd": "saf.estimated_cost_usd",
-    # T-14: router, pricing and degradation (labels, counts and hashes only)
+    # Router, pricing and degradation (labels, counts and hashes only)
     "provider": "gen_ai.system",
     "region": "saf.llm.region",
     "tokens_cached": "saf.llm.tokens_cached",
@@ -42,7 +42,7 @@ ATTRIBUTE_KEYS: Mapping[str, str] = {
     "outcome": "saf.outcome",
 }
 _SAFE_STRING = re.compile(r"^[A-Za-z0-9_.:/-]{1,128}$")
-#: G-07: a process that runs for months keeps only the newest steps in memory.
+#: A process that runs for months keeps only the newest steps in memory.
 MAX_SPANS = 1_000
 _EMAIL_LIKE = re.compile(r"@")
 

@@ -1,4 +1,4 @@
-"""Issue #155: names next to the ids, and the allowed values. Never names of staff."""
+"""Names next to the ids, and the allowed values. Never names of staff."""
 
 from __future__ import annotations
 

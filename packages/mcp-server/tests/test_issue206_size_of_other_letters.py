@@ -1,4 +1,4 @@
-"""Issue #206: a result is measured as it is sent, so other alphabets are not cut too early."""
+"""A result is measured as it is sent, so other alphabets are not cut too early."""
 
 from __future__ import annotations
 

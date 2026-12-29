@@ -1,4 +1,4 @@
-"""H07-TC-91 (review H4): the time of every reply pattern grows about linearly on hostile text."""
+"""The time of every reply pattern grows about linearly on hostile text."""
 
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ RUNS = 3
 MEASUREMENTS = 3
 
 
-#: The modules of issue #230: every pattern in them, also those in a tuple.
+#: The modules with the wording rules: every pattern in them, also those in a tuple.
 RISKY_WORDINGS = (
     access_opened,
     german_access_opened,

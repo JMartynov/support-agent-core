@@ -1,5 +1,5 @@
 """Advice to delete data, absolute safety, internal words and promises about price, licence or
-access (issues #193, #203), log ids, tool names and a reply sent twice (#93)."""
+access, log ids, tool names and a reply sent twice."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Issue #58: the linear rewrites give the same results as the expressions they replaced.
+"""The linear rewrites give the same results as the expressions they replaced.
 
 The former expressions are kept here as the reference and compared on many short random texts made
 of the fragments the rules look for. (The former ones are only slow on long texts.)
@@ -71,7 +71,7 @@ _TOKENS = (
     *("secret=", "bearer ", "/", "\u00e9", "password:"),
 )
 _MAIL = ("a", "b.c", "@", "@", ".", ".de", ".org", "x.y", " ", "-", "%", "\u00e9", "_")
-#: Letters outside A-Z are found on purpose since issue #209 (test_issue209_email_scripts.py).
+#: Letters outside A-Z are found on purpose (test_issue209_email_scripts.py).
 _PLAIN_MAIL = tuple("\u20ac" if part == "\u00e9" else part for part in _MAIL)
 RULES: dict[str, Rule] = {
     "e-mail": (
@@ -149,7 +149,7 @@ RULES: dict[str, Rule] = {
     ),
     "prompt e-mail": (
         _MAIL,
-        # The one difference (issue #199): a last part with letters outside A-Z is found, too.
+        # The one difference: a last part with letters outside A-Z is found, too.
         _any(
             re.compile(
                 r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\."

@@ -1,4 +1,4 @@
-"""The hand-over note (issue #57).
+"""The hand-over note.
 
 The engineer who opens the ticket in the helpdesk sees what the investigation found: the summary,
 without the sentences that name something the tools never returned. The draft reply stays out

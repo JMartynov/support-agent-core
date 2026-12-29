@@ -1,4 +1,4 @@
-"""Launch the stdio server over a FakeAdapter for TC-10-12 (the same code path as ``main``)."""
+"""Launch the stdio server over a FakeAdapter (the same code path as ``main``)."""
 
 from __future__ import annotations
 

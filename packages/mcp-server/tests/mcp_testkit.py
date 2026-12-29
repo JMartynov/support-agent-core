@@ -1,4 +1,4 @@
-"""Neutral, brand-free test data and helpers for the T-10 MCP server tests.
+"""Neutral, brand-free test data and helpers for the MCP server tests.
 
 The helpdesk is the SDK's ``FakeAdapter`` (registered by the tests themselves, ADR-012 rule 6).
 Secrets are ``FAKE_`` values; anything that looks like a credential is assembled at run time so

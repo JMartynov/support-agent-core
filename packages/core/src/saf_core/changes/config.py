@@ -1,4 +1,4 @@
-"""The ``ticket_changes`` section of ``saf.yaml`` (issue #102). Without it changes are off."""
+"""The ``ticket_changes`` section of ``saf.yaml``. Without it changes are off."""
 
 from __future__ import annotations
 
@@ -13,8 +13,9 @@ from ..config import SafConfig
 
 ChangeField = Literal["status_ref", "priority_ref", "group_ref", "assigned_staff_ref"]
 
-#: [proposed] No ticket changes in a real helpdesk, derived from issue #133: there the owner decided
-#: about customer replies, not about ticket changes. It has its own constant, so that approving
+#: [proposed] No ticket changes in a real helpdesk, derived from the owner's
+#: decision about customer replies; about ticket changes there is none.
+#: It has its own constant, so that approving
 #: replies does not also open changes. Change this only after a decision of the owner about ticket
 #: changes, with a link to it, and a security review.
 LIVE_CHANGES_APPROVED: Final[bool] = False

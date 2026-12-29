@@ -1,4 +1,4 @@
-"""Grounding Verifier (FR-06-07): hard entities in a proposal must exist in the session evidence.
+"""Grounding Verifier: hard entities in a proposal must exist in the session evidence.
 
 Hard entities are identifiers (``KB-*``, ``INV-*``, ``ERR-*``, other error codes, knowledge ids),
 money amounts and URLs. ``session_evidence`` is the ticket text plus every tool response of the run.
@@ -20,7 +20,7 @@ LONG_CODE = (
 _CODES = r"(?-i:CHF|JPY|PLN|SEK|NOK|DKK|CZK|HUF|AUD|CAD|NZD|INR|BRL|CNY|UAH|ILS|ZAR)"
 _KINDS_AND_PATTERNS = (
     ("reference_id", re.compile(r"\b(?:KB|INV|ERR)-[A-Z0-9][A-Z0-9-]*\b", re.I)),
-    # Linear on hostile text such as "A1-A1-A1-..." (issue #58): a code of up to 10 parts is read
+    # Linear on hostile text such as "A1-A1-A1-...": a code of up to 10 parts is read
     # from a limited number of starts. A longer one has one start and is taken whole, with all that
     # is attached to it: a wrong ending must not pass as grounded.
     (

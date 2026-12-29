@@ -1,4 +1,4 @@
-"""Issue #172 with whole replies: greeting, steps, conditions and signature, in the real gate."""
+"""With whole replies: greeting, steps, conditions and signature, in the real gate."""
 
 from __future__ import annotations
 

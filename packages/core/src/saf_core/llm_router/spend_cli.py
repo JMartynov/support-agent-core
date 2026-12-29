@@ -1,4 +1,4 @@
-"""``saf-cli spend today --tenant <id> --config <saf.yaml>``: the money of the day (G-06).
+"""``saf-cli spend today --tenant <id> --config <saf.yaml>``: the money of the day.
 
 Reads ``llm.daily_limit`` and prints one JSON object: the UTC day, what is used, reserved and left,
 and the limits. Nothing is changed or created, and no model or helpdesk is called. Exit 0, or 2 for

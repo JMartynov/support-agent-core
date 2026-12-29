@@ -1,4 +1,4 @@
-"""Issue #159: the overview says what was merged and how many people get a public reply."""
+"""The overview says what was merged and how many people get a public reply."""
 
 from __future__ import annotations
 

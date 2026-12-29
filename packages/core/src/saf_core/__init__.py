@@ -1,4 +1,4 @@
-"""Headless agent core: FSM, policy, tool gateway, guardrails, knowledge (T-06).
+"""Headless agent core: FSM, policy, tool gateway, guardrails, knowledge.
 
 The core is adapter-agnostic (ADR-012): it loads one adapter plugin by name from ``saf.yaml``
 through the ``saf_adapter_sdk`` registry and never imports a concrete adapter.
@@ -14,7 +14,7 @@ from .config import (
 from .fsm.runner import AgentRunner, correlation_id_for
 
 # The Org AI Kill-Switch is org policy, not an LLM client: exported here so hosts without any
-# model (the MCP server, ADR-007) use the same hot-reloaded, fail-closed switch (H-01).
+# model (the MCP server, ADR-007) use the same hot-reloaded, fail-closed switch.
 from .llm_router.kill_switch import KILL_SWITCH_ENV, OrgKillSwitch, env_forces_off
 from .llm_router.router import FakeLLMClient, LLMClient, LLMRequest, LLMResponse
 from .models import (

@@ -1,4 +1,4 @@
-"""What the write tools accept, told to the model before and after a call (issue #62).
+"""What the write tools accept, told to the model before and after a call.
 
 The limits are read from the proposal models, so the text cannot drift from the check. A reason
 names the field and the rule, never the value that was sent.
@@ -132,7 +132,7 @@ def topics_line(ordinary: Sequence[str], stop_clause: str, limit: int) -> str:
     )
 
 
-#: At most this many ordinary topic labels are listed in a rejection's ``next_step`` (#45); stop
+#: At most this many ordinary topic labels are listed in a rejection's ``next_step``; stop
 #: topics are always listed in full, so a model is never left guessing which labels go to a human.
 TOPIC_LIST_LIMIT = 40
 STOP_TOPICS_NOTE = "always go to a human; use one only if the ticket really is about it"

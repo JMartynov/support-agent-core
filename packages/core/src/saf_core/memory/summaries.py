@@ -1,7 +1,7 @@
-"""Episodic memory: ``case_summaries`` (T-15 FR-15-03, ADR-009, ADR-010).
+"""Episodic memory: ``case_summaries`` (ADR-009, ADR-010).
 
 A summary is stored only after ``strip_pii`` and the stored-injection guard. Its trust label is in
-the column ``taint`` (H-02); a row that names none is ``UNTRUSTED_EXTERNAL``. Expiry slides:
+the column ``taint``; a row that names none is ``UNTRUSTED_EXTERNAL``. Expiry slides:
 rewriting or ``touch``-ing a summary renews ``expires_at``; expired rows are never served.
 ``created_at`` is the time of the text, so a rewrite changes it too.
 

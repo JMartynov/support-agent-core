@@ -1,4 +1,4 @@
-"""Conformance check of the optional attachment download (H-13): CONF-21."""
+"""Conformance check of the optional attachment download: CONF-21."""
 
 from __future__ import annotations
 

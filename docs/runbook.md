@@ -567,7 +567,7 @@ backup.
    words in it.
 
 **Later versions** change the database in the same way, at the first start and in one step: after an interruption the old
-state is there, and the next start does it again. Schema 5 (H-02) gives the trust label of a stored summary its own column.
+state is there, and the next start does it again. Schema 5 gives the trust label of a stored summary its own column.
 Steps 1, 2, 3 and 5 apply. An older backup can be restored as in section 7: repeat the erasures first, then start.
 
 If the start says that the database has a newer schema version, an older program has been started. Use the newer one.

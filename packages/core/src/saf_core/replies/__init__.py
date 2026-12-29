@@ -1,4 +1,4 @@
-"""Customer replies, sent only after a person approved the exact text (H-07, ADR-013).
+"""Customer replies, sent only after a person approved the exact text (ADR-013).
 
 This package exports what the *preparing* side needs. Approving and sending live in
 ``saf_core.replies.sender`` and are deliberately not imported here: the MCP server must not load

@@ -1,4 +1,4 @@
-"""The scene with one released picture (core #261), the same for every helpdesk."""
+"""The scene with one released picture, the same for every helpdesk."""
 
 from __future__ import annotations
 

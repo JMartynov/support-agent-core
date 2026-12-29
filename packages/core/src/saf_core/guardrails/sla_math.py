@@ -1,4 +1,4 @@
-"""No LLM Math (FR-06-03): waiting times, hand-off delay, hold/VIP flags and missing fields.
+"""No LLM Math: waiting times, hand-off delay, hold/VIP flags and missing fields.
 
 Everything here is computed in code from audit events, ticket flags and configuration; the model
 is never asked to count minutes or compare dates.
@@ -22,9 +22,9 @@ from .unanswered import unanswered
 #: Patterns are applied case-insensitively; a part wrapped in ``(?-i:…)`` is case-sensitive
 #: (error ids and codes, so ``utf-8``, ``win-10`` or ``snake_case`` words do not count).
 #: They run on customer text without a time limit, so each must stay linear on hostile text
-#: (issue #58; ``test_issue58_growth.py``): a repeat that a later start could scan again is
+#: (``test_issue58_growth.py``): a repeat that a later start could scan again is
 #: bounded, and ``++`` / ``*+`` mark repeats that never need to give characters back.
-#: Not an error code: a licence, order, invoice, contract or ticket reference (issue #57), known
+#: Not an error code: a licence, order, invoice, contract or ticket reference, known
 #: by its prefix or by the word before it ("licence reference AB-1042").
 _REFERENCE_PREFIX = (
     r"(?!(?:[A-Z]{1,8}-)?(?:LIC(?:EN[CS]E)?|ORD(?:ER)?|INV(?:OICE)?|PO|REF|SUB|CUST|CONTRACT|KEY|"
@@ -71,7 +71,7 @@ class SlaRules:
     waiting_staff_statuses: frozenset[str] = frozenset(
         {"waiting_on_l2", "waiting_on_staff", "escalated"}
     )
-    #: Nobody waits here (issue #111). "open", "new" or "pending" do not say who has to act, so
+    #: Nobody waits here. "open", "new" or "pending" do not say who has to act, so
     #: they are no defaults: time in a status that no list names makes the waiting time unknown.
     not_waiting_statuses: frozenset[str] = frozenset({"closed", "resolved", "archived"})
     wait_markers: tuple[str, ...] = DEFAULT_WAIT_MARKERS
@@ -121,7 +121,7 @@ def status_seconds(data: SlaInput) -> list[tuple[str | None, float]]:
 
 
 def waiting_minutes(data: SlaInput, statuses: frozenset[str], rules: SlaRules) -> int | None:
-    """Minutes in ``statuses``. ``None``: not known (issue #111), because there is no status
+    """Minutes in ``statuses``. ``None``: not known, because there is no status
     history or the ticket spent a minute or more, all stays together, in a status that is not known
     or that no list of the rules names."""
     spent = status_seconds(data)
@@ -134,7 +134,7 @@ def waiting_minutes(data: SlaInput, statuses: frozenset[str], rules: SlaRules) -
 
 
 def waited_at_least(data: SlaInput, statuses: frozenset[str]) -> int | None:
-    """The certain part of a waiting time whose total is not known (issue #135). A stay counts only
+    """The certain part of a waiting time whose total is not known. A stay counts only
     if the next change names the same old status; the last one, if every change after the first
     names one (the first may be the creation).
     ``None``: not one certain minute, or the history has no old values, so a gap would not show."""
@@ -252,7 +252,7 @@ _NONE = re.compile(
 
 
 def stated_as_none(text: str, names: Sequence[str]) -> set[str]:
-    """The fields the customer says do not exist (issue #57): that is an answer, so nobody asks
+    """The fields the customer says do not exist: that is an answer, so nobody asks
     again. The words are those of the field name; "no error" answers every ``error_…`` field."""
     said = [match.group(1).lower() for match in _NONE.finditer(" ".join(text.split()))]
     return {name for name in names if any(_names(words, name) for words in said)}

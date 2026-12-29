@@ -1,4 +1,4 @@
-"""The default stop topics in German (issue #199), next to the English ``sensitive_requests``: to
+"""The default stop topics in German, next to the English ``sensitive_requests``: to
 delete an account or personal data, to give money back, to change who holds a licence, and to let
 someone into an account. In doubt a person decides.
 

@@ -1,4 +1,4 @@
-"""H-16: finding, listing and counting tickets from Claude, and what must stay hidden."""
+"""Finding, listing and counting tickets from Claude, and what must stay hidden."""
 
 from __future__ import annotations
 
@@ -264,7 +264,7 @@ FOREIGN = ticket("5501", "Another customer", "The sign-in fails too.", number="9
 
 
 def test_the_number_goes_before_the_equal_id_of_another_ticket(tmp_path: Path) -> None:
-    """Issue #117: people type the number that they see."""
+    """People type the number that they see."""
     h = SearchHarness(tmp_path, [PROXY, FOREIGN])
     assert h.find(text="5501")["ticket_with_this_id"]["ticket_id"] == "t101"
 

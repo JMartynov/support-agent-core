@@ -1,4 +1,4 @@
-"""H-13: files are shown as they are; a password in them gets into nothing that is written."""
+"""Files are shown as they are; a password in them gets into nothing that is written."""
 
 from __future__ import annotations
 
@@ -236,7 +236,7 @@ def test_a_longer_value_wins_and_ids_stay() -> None:
 
 
 def test_the_guide_raises_only_passwords_that_stand_in_a_message() -> None:
-    """Owner decision (#163): Claude works on normally with a file that holds a password."""
+    """Owner decision: Claude works on normally with a file that holds a password."""
     with_files, without = (" ".join(chat.guide(tools).split()) for tools in (ATTACHMENT_TOOLS, ()))
     in_message = "has a password or key, never repeat it; ask them to change it."
     in_file = "Never repeat or raise passwords in files."

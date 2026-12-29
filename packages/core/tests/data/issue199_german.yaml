@@ -1,4 +1,4 @@
-# Issue #199: made-up German sentences, written after the first version of the rules. No real data.
+# Made-up German sentences, written after the first version of the rules. No real data.
 risky:
   asks_for_credentials:
     - "Notieren Sie uns das Kennwort einfach unten im Ticket."

@@ -1,4 +1,4 @@
-"""Issue #147: no tool result holds a part of a value when the connector cut the ticket."""
+"""No tool result holds a part of a value when the connector cut the ticket."""
 
 from __future__ import annotations
 

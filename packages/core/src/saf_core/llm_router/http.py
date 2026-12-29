@@ -1,8 +1,8 @@
-"""Thin ``httpx`` clients for the LLM providers (T-06, extended by T-14; no SDK wrappers, ADR-001).
+"""Thin ``httpx`` clients for the LLM providers (no SDK wrappers, ADR-001).
 
 - Credentials are API keys only (``Authorization: Bearer`` / ``api-key`` for OpenAI-compatible
   endpoints, ``x-api-key`` for Anthropic, ``x-goog-api-key`` for Gemini) or a local Ollama URL.
-  Consumer OAuth tokens are refused with ``UnsupportedAuthModeError`` (FR-14-01).
+  Consumer OAuth tokens are refused with ``UnsupportedAuthModeError``.
 - Keys are read from the environment variable named in the configuration, never from files, and
   never appear in errors, logs or spans.
 - Every HTTP call has an explicit timeout; no retries here (the router owns the policy).
@@ -54,7 +54,7 @@ def api_key_from_env(env_name: str) -> str:
 
 
 def check_api_key(value: str) -> None:
-    """Consumer subscription / OAuth tokens and JWTs are refused (fail closed, FR-14-01)."""
+    """Consumer subscription / OAuth tokens and JWTs are refused (fail closed)."""
     lowered = value.lower()
     if any(marker in lowered for marker in _OAUTH_MARKERS) or lowered.startswith("bearer "):
         raise UnsupportedAuthModeError("OAuth tokens are not accepted; configure an API key")
@@ -133,7 +133,7 @@ def _origin(url: str) -> Origin:
 
 def ensure_same_origin(base_url: str, url: str) -> str:
     """Fail closed unless ``url`` has the scheme, host and port of the checked ``base_url``
-    (FR-14-07: the residency and TLS checks look at the base URL)."""
+    (the residency and TLS checks look at the base URL)."""
     if _origin(url) != _origin(base_url):
         raise LLMError("the LLM request URL leaves the configured base URL")
     return url
@@ -251,7 +251,7 @@ class Endpoint:
     limit: ModelLimit | None = None
 
     def is_paid(self) -> bool:
-        """G-06: everything outside this computer and the listed hosts counts as paid, and so does
+        """Everything outside this computer and the listed hosts counts as paid, and so does
         a model that a local Ollama only passes on to its cloud."""
         host = urlsplit(self.url).hostname or ""
         return not is_local(host, self.local_hosts) or is_cloud_model(self.model_id)

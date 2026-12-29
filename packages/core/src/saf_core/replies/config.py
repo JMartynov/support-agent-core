@@ -1,4 +1,4 @@
-"""The ``customer_replies`` section of ``saf.yaml`` (H-07). Missing or ``enabled: false``: off."""
+"""The ``customer_replies`` section of ``saf.yaml``. Missing or ``enabled: false``: off."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from saf_adapter_sdk import AdapterConfigError
 from ..config import SafConfig
 from .harmless_names import plain_name
 
-#: Owner decision of 2026-12-26 (issue #133): no customer reply to a real recipient. Change this
+#: Owner decision of 2026-12-26: no customer reply to a real recipient. Change this
 #: only after a new decision of the owner, with a link to it, and a security review.
 LIVE_CUSTOMERS_APPROVED: Final[bool] = False
 LIVE_REFUSED = (
@@ -74,7 +74,7 @@ class RepliesConfig(BaseModel):
     max_risk: Literal["LOW", "MEDIUM"] = "LOW"
     #: Languages the policy's topic keywords cover; other messages go to a person.
     #: The wording checks read English and German; a reply in another language is a question for the
-    #: approving engineer (issue #199). The German rules are new: not for real customers until a
+    #: approving engineer. The German rules are new: not for real customers until a
     #: German speaker has reviewed them.
     languages: tuple[Literal["en", "de", "fr", "es", "it", "pt", "nl", "pl"], ...] = ("en",)
     #: Domains and IP addresses a reply may name without a cited public article.

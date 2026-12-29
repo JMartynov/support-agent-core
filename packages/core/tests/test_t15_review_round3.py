@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR and review queue: tests added in review round 3 (follow the T-15 TC ids)."""
+"""Memory/GDPR and review queue: tests added after a review."""
 
 from __future__ import annotations
 
@@ -66,13 +66,13 @@ def _unreadable(*_args: Any) -> set[str]:
     raise sqlite3.OperationalError("database is locked")
 
 
-# --------------------------------------------------------------------------- #1 durable pending
+# --------------------------------------------------------------------------- durable pending
 
 
 def test_tc_15_07_locked_blob_and_unreadable_retry_list_lose_nothing(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Round 3 #1 (probe): q.bin is locked and the retry list cannot be read; the name is still
+    """q.bin is locked and the retry list cannot be read; the name is still
     recorded (written in the erase transaction) and a later run removes the file."""
     blobs = _blobs(tmp_path, "q.bin")
     manager(db).append_message(T, msg("m1", None, blob_ref="q.bin"))
@@ -112,7 +112,7 @@ def test_tc_15_06_purge_cli_reports_a_file_error_and_retries(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Round 3 #1: an OSError after the purge commit gives JSON and exit 1, never a traceback;
+    """An OSError after the purge commit gives JSON and exit 1, never a traceback;
     the recorded names are removed by the next purge run."""
     blobs = _blobs(tmp_path, "old.bin")
     MemoryManager(db, clock=Clock(NOW - timedelta(days=40))).append_message(
@@ -134,11 +134,11 @@ def test_tc_15_06_purge_cli_reports_a_file_error_and_retries(
     assert not (blobs / "old.bin").exists() and _pending_names(db) == []
 
 
-# --------------------------------------------------------------------------- #2 staging bytes
+# --------------------------------------------------------------------------- staging bytes
 
 
 def test_tc_15_07_staging_rewrite_keeps_other_lines_byte_for_byte(tmp_path: Path) -> None:
-    """Round 3 #2: only LF ends a line; raw U+2028/U+0085 inside JSON strings and CRLF endings of
+    """Only LF ends a line; raw U+2028/U+0085 inside JSON strings and CRLF endings of
     other lines survive the rewrite unchanged."""
     other = json.dumps(
         {"candidate_id": "kbq-2-x", "body": "a\u2028b\x85c\x0bd"}, ensure_ascii=False
@@ -152,7 +152,7 @@ def test_tc_15_07_staging_rewrite_keeps_other_lines_byte_for_byte(tmp_path: Path
     assert path.read_bytes() == f"{other}\r\n{last}".encode()
 
 
-# --------------------------------------------------------------------------- #3 mutants
+# --------------------------------------------------------------------------- mutants
 
 
 def test_tc_15_09_second_proposal_for_a_feedback_is_refused(db: Database) -> None:

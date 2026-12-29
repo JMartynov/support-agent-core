@@ -1,4 +1,4 @@
-"""T-10 review round 3: regression tests for R3-1, R3-2 and the nits."""
+"""Regression tests."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def _call(h: Harness, cid: str) -> WriteCall:
     return WriteCall(h.backend, PROPOSE, "t_clean", cid)
 
 
-# ------------------------------------------------------------------ R3-1 no self-grounding
+# ------------------------------------------------------------------ no self-grounding
 
 
 def test_r3_1_refs_and_tags_are_grounded(tmp_path: Path) -> None:
@@ -84,11 +84,11 @@ def test_r3_1_a_pasted_server_note_without_the_flag_is_not_evidence(tmp_path: Pa
     assert _propose(h, cid, proposal)["status"] == "REJECTED"
 
 
-# ------------------------------------------------------------------ R3-2 never blocked forever
+# ------------------------------------------------------------------ never blocked forever
 
 
 def _age_ledger(h: Harness) -> None:
-    """H-01: the shared ledger's clock is the backend's ``now``; move it past the window."""
+    """The shared ledger's clock is the backend's ``now``; move it past the window."""
     later = REF + timedelta(days=1)
     h.backend.now = lambda: later
 
@@ -96,10 +96,10 @@ def _age_ledger(h: Harness) -> None:
 def test_r3_2_old_unknown_write_with_no_note_follows_the_shared_branch_rules(
     tmp_path: Path,
 ) -> None:
-    # H-01 (owner sign-off): after the window, an adapter without hard abort (FakeAdapter,
-    # HubSpot) leaves the step AMBIGUOUS for a human (T-12 branch B) instead of writing again;
+    # After the window, an adapter without hard abort (FakeAdapter,
+    # HubSpot) leaves the step AMBIGUOUS for a human (branch B) instead of writing again;
     # a note that turns up later still settles it, and a new ticket context gets a new marker.
-    # Branch A (hard abort) still writes again: test_h01_ledger H01-TC-07.
+    # Branch A (hard abort) still writes again: see test_h01_ledger.
     h = Harness(tmp_path, [CLEAN], faults=["write_timeout_before_commit"])
     cid = _ready(h)
     assert _propose(h, cid)["status"] == "UNKNOWN_OUTCOME"
@@ -136,7 +136,7 @@ def test_r3_2_unexpected_error_during_the_write_leaves_the_row_ambiguous(tmp_pat
     h.adapter.add_internal_note = boom  # type: ignore[method-assign]
     out = _propose(h, cid)
     assert out["status"] == "UNKNOWN_OUTCOME"  # round 4: never "nothing was written"
-    # H-01: open (RECONCILING) until the shared reconcile window ends.
+    # Open (RECONCILING) until the shared reconcile window ends.
     assert h.rows("SELECT status FROM execution_ledger") == [{"status": "RECONCILING"}]
     assert h.rows("SELECT fsm_state FROM workflow_runs")[-1] == {"fsm_state": "RECONCILE"}
 
@@ -203,7 +203,7 @@ def test_nit_young_pending_row_reports_in_progress(tmp_path: Path) -> None:
     h = Harness(tmp_path, [CLEAN])
     cid = _ready(h)
     other = ExecutionLedger(h.backend.db, clock=h.backend.now, owner="other-process")
-    key = h.backend.note_step_key("t_clean", cid)  # another process is writing (H-01: lease)
+    key = h.backend.note_step_key("t_clean", cid)  # another process is writing (lease)
     assert other.acquire(key, note_payload_hash("t_clean", cid), cid)[1]
     out = _propose(h, cid)
     assert out["status"] == "IN_PROGRESS" and h.adapter.post_calls == 0
@@ -269,7 +269,7 @@ def test_r4_1_unexpected_error_after_the_post_is_reconciled(tmp_path: Path) -> N
 
     h.adapter.add_internal_note = stored_then_broken  # type: ignore[method-assign]
     out = _propose(h, cid)
-    # Never "nothing was written"; H-01: the shared read-after-timeout lookup finds the note.
+    # Never "nothing was written": the shared read-after-timeout lookup finds the note.
     assert out["status"] == "WRITTEN" and out["note_id"]
     assert h.rows("SELECT status FROM execution_ledger") == [{"status": "SUCCEEDED"}]
     assert len(h.notes("t_clean")) == 1 and h.adapter.post_calls == 1
@@ -280,7 +280,7 @@ def test_r4_retried_post_runs_with_a_pending_row(tmp_path: Path) -> None:
     cid = _ready(h)
     stale = {"ticket_id": "t_clean", "content": GOOD_PROPOSAL, "correlation_id": cid}
     assert h.ok(PROPOSE, {**stale, "expected_version": "999"})["status"] == "STALE_CONTEXT"
-    # H-01: the OCC check runs before the step is leased, so a stale call leaves no row ...
+    # The OCC check runs before the step is leased, so a stale call leaves no row ...
     assert h.rows("SELECT status FROM execution_ledger") == []
     h.adapter.faults.append("occ_version_bump")  # ... the adapter's own check does: FAILED
     assert _propose(h, cid)["status"] == "STALE_CONTEXT"

@@ -1,5 +1,5 @@
 """What a cited article says about an import and the validation of documents is shown to a person,
-also when it is reworded; everything else stays refused (issue #162). The texts are made up."""
+also when it is reworded; everything else stays refused. The texts are made up."""
 
 from __future__ import annotations
 

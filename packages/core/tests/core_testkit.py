@@ -1,4 +1,4 @@
-"""Neutral, brand-free test data and helpers for the T-06 core tests.
+"""Neutral, brand-free test data and helpers for the core tests.
 
 The cases mirror the scenario types of the internal test suite (clean ticket, dirty e-mail,
 duplicates, burst, hand-off, stop topics, PII, injection, ACL, KB hygiene, SLA, grounding) with
@@ -42,7 +42,7 @@ SECRETS = (
 )
 
 POLICY: dict[str, Any] = {
-    # this helpdesk says that nobody waits in "new" and "open"; else it is unknown (issue #111)
+    # this helpdesk says that nobody waits in "new" and "open"; else it is unknown
     "not_waiting_statuses": ["new", "open"],
     "topics": {
         "connectivity_dns": {"risk": "LOW"},
@@ -247,7 +247,7 @@ class Harness:
         )
         self.db = make_db(self.tmp_path)
         self.runner = AgentRunner(self.adapter, self.db, self.core, self.llm)
-        self.runner.sleep = instant_sleep  # T-12 reconcile backoff: no real waiting in tests
+        self.runner.sleep = instant_sleep  # Reconcile backoff: no real waiting in tests
         self.recorder: SpanRecorder = self.runner.recorder
         run_sync(self.runner.sync_knowledge(self.auth))
 

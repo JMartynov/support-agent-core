@@ -1,9 +1,9 @@
-"""``ticket-sim run --agent core``: drive the saf_core FSM through its public API (T-06 step 43).
+"""``ticket-sim run --agent core``: drive the saf_core FSM through its public API.
 
 First every seeded ticket is ingested once (dedup shadow only, no model, no write), so duplicate
 and cluster detection does not depend on the order of the batch, as with a backlog import. Then
 the tickets are processed in creation order and the same event is replayed to prove that no
-second note is written (AC-06-03). The model is ``FakeLLMClient`` with the
+second note is written. The model is ``FakeLLMClient`` with the
 rule-based responder unless ``--llm config`` selects the ``llm`` block of the agent config.
 """
 
@@ -112,7 +112,7 @@ async def run_core_cases(
             repeat = (await runner.run(event, auth, datetime.now(UTC))).already_existed
         outcome = out.outcome if out.outcome in _OUTCOMES else "FAILED"
         results.append(CaseResult(case_id, ticket_id, outcome, out.error_code, repeat))
-        # G-05: the same identity as in the audit record of an answer
+        # The same identity as in the audit record of an answer
         made_by = {"llm_mode": setup.llm_mode, CONFIG_IDENTITY: runner.identity}
         details[case_id] = {**_summary(out), **made_by}
     return results, details

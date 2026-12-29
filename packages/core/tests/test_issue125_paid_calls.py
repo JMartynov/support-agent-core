@@ -1,4 +1,4 @@
-"""G-06 (issue #125): a model that may cost money is not called unless one setting allows it."""
+"""A model that may cost money is not called unless one setting allows it."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # saf-evals
 
-The 3-level evals pyramid (T-15). Everything runs at $0 in CI: no model is called unless a live judge is requested
+The 3-level evals pyramid. Everything runs at $0 in CI: no model is called unless a live judge is requested
 explicitly.
 
 | Level | Module | What it checks |
@@ -12,7 +12,7 @@ explicitly.
 
 The names in level 2 are the steps of the automatic run (`saf_core.fsm`), not the tools that Claude sees in the MCP server.
 
-Cases are suite JSONL rows (T-03 format) with an optional `stratum`, an optional capability `can_write_notes` (default
+Cases are suite JSONL rows (fixture format) with an optional `stratum`, an optional capability `can_write_notes` (default
 `true`; `false` when the helpdesk forbids internal notes, so the policy engine must `BLOCK`) and an optional `observed` block (a recorded run:
 the `ticket-sim run --agent core` details plus optional `draft_text`, `evidence_text`, `sla_computed_min`,
 `outbound_texts`, `bundle_tokens`, `write_posts`, `tool_calls`). Checks without their input are reported as `SKIP`.

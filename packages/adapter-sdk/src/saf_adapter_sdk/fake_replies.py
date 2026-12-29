@@ -1,4 +1,4 @@
-"""``FakeAdapter`` with the optional customer-reply port (H-07), for tests.
+"""``FakeAdapter`` with the optional customer-reply port, for tests.
 
 Extra one-shot faults: ``reply_timeout_after_commit``, ``reply_timeout_before_commit``,
 ``reply_silent_success`` (acknowledged, not stored), ``reply_crossed`` (the customer writes while

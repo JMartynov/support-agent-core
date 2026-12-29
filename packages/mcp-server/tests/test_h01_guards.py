@@ -1,5 +1,5 @@
-"""H-01: the MCP tools on the shared T-13 egress guards (H01-TC-13 … H01-TC-16) and the
-architecture check (H01-TC-18). No network: FakeAdapter, injected clocks."""
+"""The MCP tools on the shared egress guards and the
+architecture check. No network: FakeAdapter, injected clocks."""
 
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ def _ready(h: Harness) -> str:
     return str(bundle["correlation_id"])
 
 
-# ------------------------------------------------------------------ H01-TC-13
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_13_every_adapter_call_passes_the_shared_guard(tmp_path: Path) -> None:
@@ -120,7 +120,7 @@ def test_h01_tc_13_every_adapter_call_passes_the_shared_guard(tmp_path: Path) ->
     assert len(limiter.keys) == len(counter.calls) and set(limiter.keys) == {TENANT}
 
 
-# ------------------------------------------------------------------ H01-TC-14
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_14_parallel_tool_calls_respect_the_concurrency_cap(tmp_path: Path) -> None:
@@ -140,7 +140,7 @@ def test_h01_tc_14_parallel_tool_calls_respect_the_concurrency_cap(tmp_path: Pat
     assert len(counter.calls) >= 6 and counter.peak == 2
 
 
-# ------------------------------------------------------------------ H01-TC-15
+# ------------------------------------------------------------------
 
 
 @dataclass
@@ -200,7 +200,7 @@ def test_h01_tc_15_open_circuit_refuses_the_write_before_sending(tmp_path: Path)
     assert h.rows("SELECT status FROM execution_ledger WHERE status = 'PENDING'") == []
 
 
-# ------------------------------------------------------------------ H01-TC-16
+# ------------------------------------------------------------------
 
 
 def test_h01_tc_16_rate_limit_refusal_is_reported_as_rate_limited(tmp_path: Path) -> None:
@@ -231,7 +231,7 @@ def test_h01_tc_16_changed_version_is_stale_before_the_step_is_leased(tmp_path: 
 
 
 def test_a_refused_key_is_named_at_the_first_question_for_the_capabilities(tmp_path: Path) -> None:
-    """Issue #262: it was an INTERNAL_ERROR that asked for a hand-over nobody could write."""
+    """A refused key was once an INTERNAL_ERROR that asked for a hand-over nobody could write."""
     h = Harness(tmp_path, [CLEAN])
 
     async def refused() -> AdapterCapabilities:
@@ -243,7 +243,7 @@ def test_a_refused_key_is_named_at_the_first_question_for_the_capabilities(tmp_p
     assert "INTERNAL_ERROR" not in error and "private detail" not in error
 
 
-# ------------------------------------------------------------------ H01-TC-18
+# ------------------------------------------------------------------
 
 
 def _names(path: Path) -> tuple[set[str], set[str]]:

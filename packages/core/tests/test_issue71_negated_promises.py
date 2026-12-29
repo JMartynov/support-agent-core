@@ -1,4 +1,4 @@
-"""Issue #71: a clearly negated promise is no promise; everything doubtful stays marked."""
+"""A clearly negated promise is no promise; everything doubtful stays marked."""
 
 from __future__ import annotations
 

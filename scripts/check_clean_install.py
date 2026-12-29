@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the free version from its packages and write a first internal note (T-11, FR-11-01).
+"""Install the free version from its packages and write a first internal note.
 
 Builds the packages of this repository and of the adapter repositories given on the command line.
 Then, in a new folder, as the README says: installs them, starts ``saf-mcp-server``, makes the

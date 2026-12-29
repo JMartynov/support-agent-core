@@ -1,4 +1,4 @@
-"""Readable names of groups, statuses, priorities and categories (issue #155). Never of staff."""
+"""Readable names of groups, statuses, priorities and categories. Never of staff."""
 
 from __future__ import annotations
 

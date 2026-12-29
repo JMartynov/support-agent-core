@@ -1,4 +1,4 @@
-"""H-13: the attachment tools, with and without the staff chat (issue #110)."""
+"""The attachment tools, with and without the staff chat."""
 
 from __future__ import annotations
 
@@ -244,7 +244,7 @@ def test_an_empty_section_is_refused_in_both_places(tmp_path: Path) -> None:
             load_mcp_section(configured(tmp_path, **mcp))
 
 
-# ------------------------------------------------------------------ without the chat (#110)
+# ------------------------------------------------------------------ without the chat
 
 
 def without_chat(tmp_path: Path, *tickets: dict[str, Any], **extra: Any) -> Harness:
@@ -293,7 +293,7 @@ def test_a_file_is_read_without_the_chat(tmp_path: Path) -> None:
 def test_the_limits_on_tickets_hold_without_the_chat(tmp_path: Path) -> None:
     h = without_chat(tmp_path, with_files(acl_scope="enterprise_billing"))
     assert "you may not see it" in refusal(h, DOWNLOAD, file_id="f_log")
-    h.backend.test_ticket_allowlist = frozenset({"t_files"})  # issue #66
+    h.backend.test_ticket_allowlist = frozenset({"t_files"})
     result = h.call(DOWNLOAD, {"ticket_id": "t_other", "file_id": "f_other"})
     assert result.is_error and "TICKET_NOT_IN_TEST_ALLOWLIST" in text_of(result)
     assert on_disk(tmp_path) == []
@@ -319,7 +319,7 @@ def test_runs_without_a_person_have_no_such_tool() -> None:
         for p in core.rglob("*.py")
         if p.parent.name != "attachments" and uses.search(p.read_text("utf-8"))
     ]
-    # The erasure command reads nothing; a picture is released by a person's command (#261).
+    # The erasure command reads nothing; a picture is released by a person's command.
     assert sorted(users) == [
         "memory/cli.py",
         "picture_release/desk.py",
@@ -390,7 +390,7 @@ def test_as_many_of_the_newest_files_as_fit_are_listed(tmp_path: Path, count: in
 def test_a_very_long_list_is_measured_a_few_times_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each measurement writes the whole answer as JSON, and the server waits meanwhile (#187)."""
+    """Each measurement writes the whole answer as JSON, and the server waits meanwhile."""
     measured: list[int] = []
 
     def counting(result: TicketFiles) -> int:
@@ -843,9 +843,7 @@ def test_the_guide_changes_with_the_tools(tmp_path: Path) -> None:
     assert "open_ticket_file" in guide and "only their names" not in guide
     assert "open_ticket_file" not in chat.guide(()) and "only their names" in chat.guide(())
     everything = (*ATTACHMENT_TOOLS, chat.REPLY_TOOL)
-    assert (
-        estimate_tokens(chat.prompt_text("4711", everything)) <= 1060
-    )  # 10: open_for_writing (issue #164)
+    assert estimate_tokens(chat.prompt_text("4711", everything)) <= 1060  # 10: open_for_writing
     names = {t.name: t for t in run_sync(list_tools(harness(tmp_path).server))}
     schemas = [names[n].model_dump_json(exclude={"output_schema"}) for n in ATTACHMENT_TOOLS]
     assert sum(map(estimate_tokens, schemas)) <= 600

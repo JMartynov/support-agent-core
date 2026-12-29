@@ -1,4 +1,4 @@
-"""H-20: what to take next. The order and the reasons come from code."""
+"""What to take next. The order and the reasons come from code."""
 
 from __future__ import annotations
 

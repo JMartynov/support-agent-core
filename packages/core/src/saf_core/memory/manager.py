@@ -1,4 +1,4 @@
-"""3-layer memory facade (T-15): working ``message_dag``, episodic ``case_summaries`` and
+"""3-layer memory facade: working ``message_dag``, episodic ``case_summaries`` and
 semantic ``customer_facts``, plus TTL purge and GDPR subject erasure.
 
 ``MemoryManager`` keeps no read cache of its own: every read goes to SQLite, so an erasure or
@@ -43,7 +43,7 @@ from .retention import (
 from .subject_links import forget_exports, remove_staging_lines, safe_staging_path
 from .summaries import ERASURE_RECORD, CaseSummaries, CaseSummary, NewSummary
 
-#: T-15 section 3: sliding TTL of ``message_dag`` (default 30 days).
+#: Sliding TTL of ``message_dag`` (default 30 days).
 DEFAULT_MESSAGE_TTL = timedelta(days=30)
 #: [proposed] The spec gives no number for ``case_summaries``; the same 30 days is used.
 DEFAULT_SUMMARY_TTL = timedelta(days=30)
@@ -179,7 +179,7 @@ class MemoryManager:
     def effective_fact(
         self, tenant_id: str, subject_ref: str, key: str, live_value: str | None
     ) -> EffectiveFact:
-        """FR-15-02: the live system of record wins; memory only fills a gap."""
+        """The live system of record wins; memory only fills a gap."""
         return resolve_effective_fact(live_value, self.get_fact(tenant_id, subject_ref, key))
 
     # ---------------------------------------------------------------- retention / GDPR

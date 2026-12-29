@@ -15,7 +15,7 @@ adapter is a **separate plugin repository** that implements the same interface a
 | [`adapter-osticket`](https://github.com/JMartynov/adapter-osticket) | osTicket connector (HTTP client to `osticket-ai-bridge`) **and** a bridge emulator fed from a JSONL file or a SQLite database |
 | `osticket-ai-bridge` | Unchanged: the PHP plugin inside osTicket (GPL-2.0) that `adapter-osticket` calls |
 
-Future adapters (osTicket 2.0, FreeScout, Znuny, Zammad — T-24) are new `adapter-<system>` repositories.
+Future adapters (osTicket 2.0, FreeScout, Znuny, Zammad) are new `adapter-<system>` repositories.
 
 ## Why
 
@@ -26,7 +26,7 @@ Future adapters (osTicket 2.0, FreeScout, Znuny, Zammad — T-24) are new `adapt
 
 ## The interface (in `support-agent-core/packages/adapter-sdk`)
 
-Defined in T-04 and unchanged in content:
+It contains:
 
 - `TicketSystemAdapter` protocol (all async): `get_capabilities`, `pull_changes`, `get_ticket_bundle`,
   `get_ticket_version`, `list_audit_events`, `find_note_by_correlation_id`, `list_knowledge`, `list_templates`,
@@ -194,10 +194,10 @@ Every adapter repository ships an **emulator**: a local stand-in for the real sy
 shape as the live system, so the adapter code under test is exactly the code that runs in production.
 
 - **Data source:** tickets, threads, notes, knowledge, templates, ACL and (for HubSpot) the CRM graph are loaded from
-  a **JSONL fixture file** (same format as T-03) or a **SQLite database file**. The emulator keeps its state in memory
+  a **JSONL fixture file** or a **SQLite database file**. The emulator keeps its state in memory
   or in that SQLite file, so a run can be inspected afterwards.
 - **Fault injection:** at least `write_timeout_after_commit`, `occ_version_bump`, `silent_200_no_persist`, HTTP 429
-  with `Retry-After`, 5xx, and search-index lag (as listed in T-03 and T-05).
+  with `Retry-After`, 5xx, and search-index lag.
 - **No network:** CI runs only against emulators; live systems need an explicit flag (`--allow-live-sandbox` for
   HubSpot, `--allow-test-endpoint` for non-local osTicket) and the existing fail-closed guards.
 
@@ -233,14 +233,3 @@ uv run ticket-sim all --adapter hubspot --backend live --allow-live-sandbox --co
 Adapters talk to the core only through the Python interface. They are planned under the same licence as the core
 (MIT, ADR-011). `adapter-osticket` talks to the GPL-2.0 `osticket-ai-bridge` only over HTTP/JSON, as before.
 
-## Impact on tickets
-
-| Ticket | Change |
-| --- | --- |
-| T-02 | Create 6 repositories instead of 4 (add `saf-adapter-hs`, `adapter-osticket`); remove `packages/saf-adapter-hs` and `packages/adapter-osticket` from the core workspace |
-| T-04 | Also deliver the plugin registry, `SDK_API_VERSION`, the `SimBackend` protocol, entry-point loading, the full interface of [adapter-interface.md](adapter-interface.md) (confirm every [proposed] field), Conformance Suite v1 as CONF-01…CONF-15 with a JSON compliance report, and ARCH-01…ARCH-03 |
-| T-05 | HubSpot adapter and HubSpot emulator (file / SQLite) move to `saf-adapter-hs`; core keeps only the generic `ticket-sim` harness |
-| T-06 | Core reads `saf.yaml`, loads the adapter only through the registry, has no default adapter; ARCH-04…ARCH-08 pass; CI uses `FakeAdapter` or an installed emulator plugin |
-| T-09 | osTicket adapter and bridge emulator move to `adapter-osticket` |
-| T-10, T-11 | MCP server and release install the core plus an adapter plugin |
-| T-24 | Each new helpdesk is a new `adapter-<system>` repository that must pass Conformance Suite v1 before release; no core change allowed |

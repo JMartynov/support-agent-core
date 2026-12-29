@@ -1,4 +1,4 @@
-"""G-06 (issue #125): the money of a day is reserved before a call and can never be taken twice."""
+"""The money of a day is reserved before a call and can never be taken twice."""
 
 from __future__ import annotations
 

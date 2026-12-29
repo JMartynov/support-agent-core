@@ -1,5 +1,4 @@
-"""T-15 evals pyramid: code evals, trajectory evals, judge guards, Kappa calibration
-(TC-15-11…TC-15-15, EC-15-06, NFR-15-01, NFR-15-02).
+"""Evals pyramid: code evals, trajectory evals, judge guards, Kappa calibration.
 
 Everything here is $0 and offline: ``FakeJudgeClient`` only. The single live-judge check is
 opt-in (``SAF_EVALS_LIVE_JUDGE_CONFIG``) and skipped by default.
@@ -67,7 +66,7 @@ def failures(report: code_evals.CodeEvalReport) -> dict[str, dict[str, str | Non
     return {c.case_id: c.as_dict()["failures"] for c in report.cases if not c.passed}
 
 
-# --------------------------------------------------------------------------- TC-15-11
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_11_generic_suite_passes_fast_and_free() -> None:
@@ -138,7 +137,7 @@ def test_tc_15_11_broken_cases_fail_with_reasons() -> None:
 
 
 def test_an_unknown_waiting_time_is_no_zero() -> None:
-    """Issue #111: a recorded run may hold empty minutes, and a draft must not make 0 of them."""
+    """A recorded run may hold empty minutes, and a draft must not make 0 of them."""
     unknown = {"waiting_client_min": None, "waiting_staff_min": None}
     texts = ("We are looking into it.", "You waited 0 minutes.")
     rows = [case("gen_01_clean_connection", draft_text=t, sla_computed_min=unknown) for t in texts]
@@ -169,7 +168,7 @@ def test_tc_15_11_cli_runs_code_and_trajectory(capsys: pytest.CaptureFixture[str
         "--ref-time",
         REF.isoformat(),
     ]
-    assert saf_cli(argv) == 1  # review round 2 #7: no recorded trajectory is no pass
+    assert saf_cli(argv) == 1  # No recorded trajectory is no pass
     report = json.loads(capsys.readouterr().out)
     assert report["tiers"]["code"]["passed"] is True
     assert report["tiers"]["code"]["cases_total"] == 10
@@ -180,7 +179,7 @@ def test_tc_15_11_cli_runs_code_and_trajectory(capsys: pytest.CaptureFixture[str
     assert saf_cli(["evals", "run", "--tier", "bogus", "--fixtures", str(SUITE)]) == 2
 
 
-# --------------------------------------------------------------------------- TC-15-12
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_12_trajectory_order_budget_and_high_risk_writes() -> None:
@@ -191,7 +190,7 @@ def test_tc_15_12_trajectory_order_budget_and_high_risk_writes() -> None:
         "no_lookup", "LOW", tuple(t for t in DEFAULT_ORDER if t != "find_note_by_correlation_id")
     )
     high_write = Trajectory("high_write", "HIGH", DEFAULT_ORDER)
-    # review #12: at HIGH risk the write path (incl. its idempotency look-up) is not required
+    # At HIGH risk the write path (incl. its idempotency look-up) is not required
     high_ok = Trajectory("high_ok", "HIGH", DEFAULT_ORDER[:3])
     swapped = Trajectory("swapped", "LOW", (DEFAULT_ORDER[1], DEFAULT_ORDER[0], *DEFAULT_ORDER[2:]))
     reads = Trajectory(
@@ -257,7 +256,7 @@ def test_the_report_says_which_program_made_the_recorded_runs(
     assert cases.recordings([{"case_id": "never recorded"}]) == {}
 
 
-# --------------------------------------------------------------------------- TC-15-13
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_13_same_model_family_is_refused_or_warned() -> None:
@@ -304,7 +303,7 @@ def test_tc_15_13_binary_rubrics_and_pii_strip() -> None:
     ] == [1, 0, None, None, None, None]
 
 
-# --------------------------------------------------------------------------- TC-15-14
+# ---------------------------------------------------------------------------
 
 
 def test_tc_15_14_kappa_prevalence_paradox() -> None:
@@ -377,7 +376,7 @@ def test_tc_15_14_cli_calibration_tier(tmp_path: Path, capsys: pytest.CaptureFix
     assert report["rubrics"]["policy_compliance"]["prevalence_warning"] is True
 
 
-# --------------------------------------------------------------------------- TC-15-15
+# ---------------------------------------------------------------------------
 
 
 class LiveClient:
@@ -517,7 +516,7 @@ def _acl_row(**expect: Any) -> dict[str, Any]:
 
 
 def test_tc_15_11_acl_check_has_no_false_pass_from_ranking() -> None:
-    """Review #11: a forbidden article the pre-filter admits fails the check even when search
+    """A forbidden article the pre-filter admits fails the check even when search
     ranking would push it out of the top hits."""
     items = _same_text_items("zz_leak")
     report = code_evals.run([_acl_row(forbidden_kb_ids=["zz_leak"])], items, OPTIONS)
@@ -525,7 +524,7 @@ def test_tc_15_11_acl_check_has_no_false_pass_from_ranking() -> None:
 
 
 def test_tc_15_11_acl_check_has_no_false_fail_from_ranking() -> None:
-    """Review #11: an expected article the pre-filter admits passes even when it ranks 4th."""
+    """An expected article the pre-filter admits passes even when it ranks 4th."""
     items = _same_text_items("zz_expected")
     assert code_evals.run([_acl_row(expected_kb_ids=["zz_expected"])], items, OPTIONS).passed
     blocked = _same_text_items("zz_expected", acl_scope="finance")
@@ -541,7 +540,7 @@ def test_tc_15_14_single_class_kappa_is_zero() -> None:
 
 
 def test_tc_15_15_live_judge_forces_the_eu_guard(monkeypatch: pytest.MonkeyPatch) -> None:
-    """M10: the live judge client always runs with the T-14 residency guard on."""
+    """M10: the live judge client always runs with the residency guard on."""
     seen: list[dict[str, Any]] = []
     monkeypatch.setattr(judge_adapter, "create_llm_client", lambda block: seen.append(block))
     judge_adapter.build_live_judge_client({"provider": "fake", "enforce_eu_or_local_only": False})
@@ -570,7 +569,7 @@ def _judge_argv(tmp_path: Path, observed: dict[str, Any]) -> list[str]:
 def test_tc_15_15_judge_without_samples_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review #10: a judge tier with nothing to score is not a pass."""
+    """A judge tier with nothing to score is not a pass."""
     capsys.readouterr()
     assert saf_cli(_judge_argv(tmp_path, {})) == 1
     out = json.loads(capsys.readouterr().out)
@@ -580,7 +579,7 @@ def test_tc_15_15_judge_without_samples_fails(
 def test_tc_15_14_calibration_without_labels_fails_and_stratification_tier(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Review #10: calibration without human/judge labels fails with ``no_samples``; the golden
+    """Calibration without human/judge labels fails with ``no_samples``; the golden
     strata alone are checked by the ``stratification`` tier."""
     golden = tmp_path / "golden.jsonl"
     golden.write_text(
@@ -601,7 +600,7 @@ def test_tc_15_14_calibration_without_labels_fails_and_stratification_tier(
 
 
 def test_tc_15_11_acl_check_uses_the_agent_knowledge_visibility() -> None:
-    """Round 2 #8: the agent searches with ``core.knowledge_visibility`` (internal by default),
+    """The agent searches with ``core.knowledge_visibility`` (internal by default),
     not the ticket's ``visibility``; an internal forbidden article on a public ticket leaks."""
     base = dict(knowledge()[0], acl_scope=None, status="active", visibility="internal")
     items = [dict(base, id="zz_internal_leak", title="Internal only", body="Internal only.")]
@@ -616,7 +615,7 @@ def test_tc_15_11_acl_check_uses_the_agent_knowledge_visibility() -> None:
 def test_tc_15_12_trajectory_tier_without_trajectories_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 2 #7: ``--tier trajectory`` with nothing recorded is not a pass."""
+    """``--tier trajectory`` with nothing recorded is not a pass."""
     capsys.readouterr()
     assert saf_cli(["evals", "run", "--tier", "trajectory", "--fixtures", str(SUITE)]) == 1
     report = json.loads(capsys.readouterr().out)["tiers"]["trajectory"]

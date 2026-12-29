@@ -20,13 +20,13 @@ MESSAGES, TIMES, CUSTOMER = f"{READ}:messages", f"{READ}:times", f"{READ}:custom
 HISTORY, STAGE, GUIDE = f"{READ}:history", f"{READ}:stage", f"{READ}:guide"
 FILES, REPLIES, VALUES = f"{READ}:files", f"{READ}:replies", f"{READ}:values"
 CHANGES = f"{READ}:changes"
-#: The customer's other tickets (core #103).
+#: The customer's other tickets.
 OTHER_TICKETS = f"{READ}:other_tickets"
 FREE_NOTE, DRAFT = f"{NOTE}:note", f"{NOTE}:draft"
 HANDOVER, SECOND_LEVEL = f"{NOTE}:handover", f"{NOTE}:second_level"
 FOUND, COUNTS, NEXT = f"{FIND}:found", f"{FIND}:counts", f"{FIND}:next"
 FILE_INFO, FILE_TEXT = f"{FILE}:file", f"{FILE}:content"
-#: One picture that a person has released (core #261).
+#: One picture that a person has released.
 FILE_PICTURE = f"{FILE}:picture"
 
 OLD_NAMES: Mapping[str, str] = {

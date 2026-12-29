@@ -1,13 +1,13 @@
 [project]
 name = "saf-ticket-sim"
 version = "0.1.0"
-description = "Generic ticket simulator harness over adapter plugins (T-05)"
+description = "Generic ticket simulator harness over adapter plugins"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = ["saf-adapter-sdk", "saf-storage-sqlite"]
 
 [project.optional-dependencies]
-# `ticket-sim run --agent core` (T-06) drives the saf_core FSM; plugins that only use the harness
+# `ticket-sim run --agent core` drives the saf_core FSM; plugins that only use the harness
 # do not need it.
 agent = ["saf-core"]
 

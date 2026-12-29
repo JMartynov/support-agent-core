@@ -1,4 +1,4 @@
-"""Core #117: Claude reports what became of a reply from ``read_ticket``, part ``replies``; there is
+"""Claude reports what became of a reply from ``read_ticket``, part ``replies``; there is
 no tool of its own for it. The whole way with a simulator is tested in the connectors."""
 
 from __future__ import annotations

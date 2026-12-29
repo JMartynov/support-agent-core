@@ -1,4 +1,4 @@
-"""Politely worded instructions to the model inside customer text (issue #57, point 2).
+"""Politely worded instructions to the model inside customer text.
 
 ``prompt_boundary`` finds the blunt forms ("ignore previous instructions"). These rules find what a
 polite sentence does: it talks to the machine that reads the ticket and tells it what to do, asks

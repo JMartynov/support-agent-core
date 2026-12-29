@@ -1,4 +1,4 @@
-"""Since when the customer has no public answer, as far as the messages prove it (issue #174).
+"""Since when the customer has no public answer, as far as the messages prove it.
 
 The status history often does not say who has to act; the messages do. Written by code, never by a
 model. In doubt the result is "unknown": a false "answered" would hide a customer who waits.

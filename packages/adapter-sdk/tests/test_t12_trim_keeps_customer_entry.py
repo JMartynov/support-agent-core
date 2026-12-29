@@ -1,4 +1,4 @@
-"""T-12 review round 5 (R5-1a): trimming never drops the newest customer/staff entry."""
+"""Trimming never drops the newest customer/staff entry."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_only_agent_notes_keeps_the_newest_one() -> None:
 
 
 def test_human_internal_note_is_not_protected() -> None:
-    """R7-1: [e0, N, R (8.7k), H] -> the customer reply R survives, not the staff note H."""
+    """[e0, N, R (8.7k), H] -> the customer reply R survives, not the staff note H."""
     human = _entry("H", 3000, 3)
     human["kind"] = "internal_note"
     bundle = _bundle(_entry("e0", 3000, 0), _entry("N", 3000, 1, True), _entry("R", 8700, 2), human)

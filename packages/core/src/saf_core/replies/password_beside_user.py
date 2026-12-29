@@ -1,4 +1,4 @@
-"""A password that is given without a verb: "user admin, password sunflower" (issue #230), in
+"""A password that is given without a verb: "user admin, password sunflower", in
 English and in German. An ordinary word is a question for the engineer, as "use sunflower as the
 password" is; the shape of a value beside it makes it certain (``login_state.value_nearby``).
 

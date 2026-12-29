@@ -1,4 +1,4 @@
-"""``saf-cli note absent``: a person records that a note from the chat never arrived (issue #67).
+"""``saf-cli note absent``: a person records that a note from the chat never arrived.
 
 While the outcome of a note is unknown, no other chat note is written on that ticket. A person looks
 at the ticket; if the note is not there, this command closes the step as FAILED. Nothing is sent. A

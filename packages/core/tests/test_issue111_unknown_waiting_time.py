@@ -1,4 +1,4 @@
-"""Issue #111: a waiting time that is not known is "unknown", never 0."""
+"""A waiting time that is not known is "unknown", never 0."""
 
 from __future__ import annotations
 

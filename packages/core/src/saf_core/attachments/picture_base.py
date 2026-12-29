@@ -1,4 +1,4 @@
-"""What the readers of all four picture types share (issue #261)."""
+"""What the readers of all four picture types share."""
 
 from __future__ import annotations
 

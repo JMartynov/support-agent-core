@@ -1,4 +1,4 @@
-"""Egress guard of the Tool Gateway (T-13 FR-13-04/05): every adapter call of a run passes
+"""Egress guard of the Tool Gateway: every adapter call of a run passes
 the adapter circuit breaker (``egress_adapter_cb``), the rate limiter and the concurrency cap.
 
 Order per call: fail fast when the circuit is OPEN (no token is spent), wait for a rate-limit

@@ -1,7 +1,7 @@
-"""Card and phone numbers that one line break splits in two (issue #67).
+"""Card and phone numbers that one line break splits in two.
 
 ``pii_strip`` finds numbers on one line. This looks at the digits right before and right after each
-line break, a bounded number of characters, so it stays linear on hostile text (issue #58). The
+line break, a bounded number of characters, so it stays linear on hostile text. The
 line break stays, only the digits are masked. A number over three or more lines is not found.
 
 Lists of addresses, tables and logs also have digits on both sides of a line break. So only the
@@ -25,7 +25,7 @@ _FIRST = re.compile(r"[+(]?\d")
 #: The expiry date of a card ("12/27") is not a part of its number.
 _HEAD = re.compile(
     r"[ \t>]{0,6}+([(-]?\d(?:(?! (?:0[1-9]|1[0-2])/\d\d)[ ().-]{0,2}+\d)*+)"
-    # "/123" and ": 123" are security numbers (issue #161); "/12/2026" is a date, ": ready" a log.
+    # "/123" and ": 123" are security numbers; "/12/2026" is a date, ": ready" a log.
     r"(?!\w|:(?! {1,2}(?:\d{3,4}(?!\d)|(?:0[1-9]|1[0-2])/\d\d|"
     r"(?i:cv[cvn]|code\b|exp(?:iry|ires)?\b|security|sicherheits|(?:karten)?pr\u00fcf)))"
     r"|/(?!\d{3,4}(?![\d/]))|,\d)"
@@ -39,7 +39,7 @@ _NO_PHONE = re.compile(
 #: 13 to 19 digits in one run, 4-4-4-n (up to 19 digits) or 4-6-5, with one kind of separator. One
 #: more group of four digits before or after it means a table, unless it is an expiry date
 #: from 2020 to 2049; with every year, one of eight numbers would be a date.
-#: Three digits behind it can be the security number of the card (issue #161).
+#: Three digits behind it can be the security number of the card.
 _CARD = tuple(
     re.compile(
         rf"(?<![\d.])(?<!\d\d\d\d[ -]){shape}(?!\.?\d)"

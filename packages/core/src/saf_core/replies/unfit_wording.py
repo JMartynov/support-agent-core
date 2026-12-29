@@ -1,4 +1,4 @@
-"""Wording that no customer should get, or only after a person has looked (issues #193, #203, #93):
+"""Wording that no customer should get, or only after a person has looked:
 advice to delete the customer's data, absolute safety, what is internal, and promises about a price,
 a licence or access. The text is folded, so upper case says nothing here.
 
@@ -58,7 +58,7 @@ _DELETIONS = tuple(
         r"be (?:first )?(?:dropped|deleted|removed|erased|emptied|cleared|wiped|purged|truncated)",
     )
 )
-#: Tables and backups (issue #230). "The table filter" and "the backup task" are something else, and
+#: Tables and backups. "The table filter" and "the backup task" are something else, and
 #: a table can be taken out of a report.
 _COPY = (
     r"(?:tables?(?! (?:views?|filters?|tabs?|names?|settings?|selections?|sort\w{0,3}|columns?|"
@@ -221,13 +221,13 @@ def _named_risk(read: str, start: int, match: re.Match[str]) -> str:
 
 
 def _reading(read: str, match: re.Match[str]) -> str:
-    """The exceptions of issue #230. The start is that of the sentence."""
+    """The exceptions of these rules. The start is that of the sentence."""
     start = sentence_start(read, match.start())
     return mildest(_picture(read, start, match), _named_risk(read, start, match))
 
 
 def _is_older_exception(read: str, match: re.Match[str]) -> bool:
-    """For the rules that are older than issue #230: only the plain form, and a risk only as the
+    """For the older rules: only the plain form, and a risk only as the
     last sentence of the reply."""
     start = sentence_start(read, match.start())
     if _picture(read, start, match) == HARMLESS:

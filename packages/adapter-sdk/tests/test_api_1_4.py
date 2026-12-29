@@ -1,4 +1,4 @@
-"""Adapter API 1.4: an adapter names the variables of its sending keys (core #112)."""
+"""Adapter API 1.4: an adapter names the variables of its sending keys."""
 
 from __future__ import annotations
 

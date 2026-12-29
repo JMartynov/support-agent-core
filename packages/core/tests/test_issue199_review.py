@@ -1,4 +1,4 @@
-"""Issue #199: the sentences of the German review. Nothing risky passes in silence."""
+"""The sentences of the German review. Nothing risky passes in silence."""
 
 from __future__ import annotations
 

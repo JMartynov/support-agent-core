@@ -1,6 +1,6 @@
 """Several notes of one kind on a ticket: which exist, and is one of them still unknown?
 
-Used by the notes from the support chat (H-10) and by the hand-over notes (issue #113). Every note
+Used by the notes from the support chat and by the hand-over notes. Every note
 has its own marker and ledger step, so a repeat of the same call finds its note.
 """
 

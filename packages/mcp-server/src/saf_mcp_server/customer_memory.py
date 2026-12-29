@@ -1,4 +1,4 @@
-"""The memory in the chat (H-02): what a note said is kept, and the part ``other_tickets`` shows it
+"""The memory in the chat: what a note said is kept, and the part ``other_tickets`` shows it
 with the customer's other tickets. Off unless ``core.memory.enabled`` is set.
 
 The helpdesk's list decides: only tickets that it has just named as this customer's own, and that

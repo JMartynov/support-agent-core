@@ -1,6 +1,6 @@
-"""Eval case schema shared by the evals tiers (T-15).
+"""Eval case schema shared by the evals tiers.
 
-A case is one line of a suite JSONL in the T-03 fixture format (``ticket``, ``thread``,
+A case is one line of a suite JSONL in the fixture format (``ticket``, ``thread``,
 ``expect``), optionally with a ``stratum`` label and an ``observed`` block: what a recorded agent
 run produced for the case (the ``ticket-sim run --agent core`` details plus optional texts and
 counters). Models ignore unknown fields (allowlist, ADR-002) and are frozen.
@@ -58,7 +58,7 @@ class Observed(_Model):
     kb_ids: list[str] = Field(default_factory=list)
     draft_text: str | None = None
     evidence_text: str | None = None
-    #: ``None``: the code could not know it (issue #111); no stated duration matches it.
+    #: ``None``: the code could not know it; no stated duration matches it.
     sla_computed_min: dict[str, int | None] = Field(default_factory=dict)
     outbound_texts: list[str] = Field(default_factory=list)
     bundle_tokens: int | None = Field(default=None, ge=0)

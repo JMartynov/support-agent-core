@@ -1,11 +1,11 @@
-"""Controlled writes (FR-10-01, write side). Stage 1A writes internal notes only.
+"""Controlled writes (write side). Stage 1A writes internal notes only.
 
 Order of checks for every write: verified ticket + ACL → deterministic ``correlation_id`` matches
 the current ticket (else ``STALE_CONTEXT``) → kill switch → schema → Grounding Verifier against the
 session's facts (``REJECTED`` with ``ungrounded_entities``, no POST) → Policy Gate → OCC version
-check → the core's ``ToolGateway.write_note_with_ledger`` on the shared T-12 ``ExecutionLedger``
+check → the core's ``ToolGateway.write_note_with_ledger`` on the shared ``ExecutionLedger``
 (PENDING with a lease before the POST, ``find_note_by_correlation_id`` before the POST, no blind
-retry) and ``WriteReconciler.reconcile_once`` for an unknown outcome (H-01) → ``workflow_runs`` and
+retry) and ``WriteReconciler.reconcile_once`` for an unknown outcome → ``workflow_runs`` and
 the Zero-PII ``audit_trail_decisions``.
 """
 
@@ -98,11 +98,11 @@ NEXT_STEP: Mapping[WriteStatus, str] = {
     "STALE_CONTEXT": (
         "The ticket changed. Call read_ticket without parts and use its new correlation_id."
     ),
-    "UNKNOWN_OUTCOME": (  # replaced while the step is RECONCILING or AMBIGUOUS (H-01)
+    "UNKNOWN_OUTCOME": (  # replaced while the step is RECONCILING or AMBIGUOUS
         "The write outcome is unknown. Do not call this tool again and do not retry; ask a human "
         "to check the ticket. The correlation_id prevents a duplicate if the note was stored."
     ),
-    "IN_PROGRESS": (  # replaced by in_progress_step() for a leased ledger step (H-01)
+    "IN_PROGRESS": (  # replaced by in_progress_step() for a leased ledger step
         "Another call for this ticket context is still writing. Wait, then re-read the ticket; "
         "do not call this tool again now."
     ),
@@ -120,7 +120,7 @@ UNCLEAR_STEP = (
     "if the note is missing, to add it by hand."
 )
 #: Shown with a ``REJECTED`` proposal (ungrounded entities, content the Policy Gate would let
-#: through) whose context already has a note (H-01). It never closes the case.
+#: through) whose context already has a note. It never closes the case.
 EXISTING_STEP = (
     "A note for this ticket context already exists (existing_note_id). If this proposal only "
     "repeats it, nothing more is needed. If it adds new content, fix the ungrounded entities and "
@@ -133,8 +133,8 @@ def _seconds(value: float) -> int:
 
 
 def reconciling_step(settings: ReconcileSettings) -> str:
-    """The next step while a write's outcome is unknown and its window is open (RECONCILING,
-    H-01): Mode B has no background reconciler, so the client's repeated call makes the next
+    """The next step while a write's outcome is unknown and its window is open (RECONCILING):
+    Mode B has no background reconciler, so the client's repeated call makes the next
     lookup — it only checks and never sends the note twice."""
     first_wait = _seconds(settings.backoff_sec[0])
     window_min = max(1, math.ceil(settings.window_sec / 60))
@@ -147,7 +147,7 @@ def reconciling_step(settings: ReconcileSettings) -> str:
 
 
 def in_progress_step(lease_sec: float) -> str:
-    """The next step while another call holds the step's lease (H-01): one repeat after the
+    """The next step while another call holds the step's lease: one repeat after the
     lease time either finds the stored note or takes over the expired lease (never two POSTs)."""
     return (
         "Another call for this ticket context is still writing. Call this tool again once with "
@@ -157,7 +157,7 @@ def in_progress_step(lease_sec: float) -> str:
 
 
 #: The reconcile window ended without finding the note and the adapter cannot prove an abort
-#: (T-12 branch B, ADR-005): the server never re-sends it; a human settles it (H-01).
+#: (branch B, ADR-005): the server never re-sends it; a human settles it.
 WRITE_BLOCKED_AMBIGUOUS = "WRITE_BLOCKED_AMBIGUOUS"
 AMBIGUOUS_STEP = (
     "The note for this ticket context may or may not have been stored, and the server will not "
@@ -235,12 +235,12 @@ class WriteRun:
     decision: PolicyDecision | None = None
     ungrounded: list[str] = field(default_factory=list)
     content_hash: str | None = None
-    #: The T-12 ledger step of the note (H-01): key, its status after the write, and the reason
+    #: The ledger step of the note: key, its status after the write, and the reason
     #: a human is asked (``AMBIGUOUS_WRITE_OUTCOME``), for the audit record.
     idempotency_key: str | None = None
     ledger_status: str | None = None
     human_review_reason: str | None = None
-    #: H-02: the end of the audit trail before the ticket was read.
+    #: The end of the audit trail before the ticket was read.
     audit_seq: int | None = None
 
     def __post_init__(self) -> None:
@@ -273,8 +273,8 @@ class WriteRun:
     def _record(self, outcome: WriteOutcome, final_state: str | None) -> WriteOutcome:
         """Close the run, then audit it. A failing audit write is logged and reported on the
         run and the outcome (``AUDIT_WRITE_FAILED``), never raised: ``guarded`` would otherwise
-        finish the run again and hit the same failure (T-12 review R2-2). A minimal record then
-        keeps the hash chain without a gap for the run (H-01)."""
+        finish the run again and hit the same failure. A minimal record then
+        keeps the hash chain without a gap for the run."""
         b = self.backend
         state = final_state or FINAL_STATE[outcome.status]
         finished = b.now().isoformat()
@@ -290,8 +290,8 @@ class WriteRun:
         return outcome
 
     def _audit_minimal(self, outcome: WriteOutcome) -> None:
-        """IDs and labels only, so the chain has an entry for every closed run (T-12 §13
-        follow-up). If even this fails, the gap is logged and ``workflow_runs`` shows it."""
+        """IDs and labels only, so the chain has an entry for every closed run. If even this
+        fails, the gap is logged and ``workflow_runs`` shows it."""
         b = self.backend
         record = {
             "tool": self.tool,
@@ -365,7 +365,7 @@ class _RunQueue:
 
 
 async def write_note(run: WriteRun, body: str, expected_version: str | None) -> NoteWrite:
-    """The single internal-note write: one T-12 ledger step per note marker (H-01)."""
+    """The single internal-note write: one ledger step per note marker."""
     backend = run.backend
     key = backend.note_step_key(run.ticket_id, run.marker)
     run.idempotency_key = key.idempotency_key
@@ -375,7 +375,7 @@ async def write_note(run: WriteRun, body: str, expected_version: str | None) -> 
         payload_hash=note_payload_hash(run.ticket_id, run.marker),
         ticket_id=run.ticket_id,
         body=body,
-        correlation_id=run.marker,  # the note anchor is unchanged (TC-10-09)
+        correlation_id=run.marker,  # the note anchor is unchanged
         expected_version=expected_version or run.view.bundle.version_token,
         own_note=own_note_search(
             run.view.bundle, run.marker, run.marker.removeprefix(run.view.correlation_id), body
@@ -413,7 +413,7 @@ async def _ledger_write(run: WriteRun, request: NoteRequest) -> NoteWrite:
 
 
 def _record_own_note(run: WriteRun, request: NoteRequest, answers: Sequence[WriteResult]) -> None:
-    """H-07: our own note moved the ticket's version; a prepared reply stays valid across it."""
+    """Our own note moved the ticket's version; a prepared reply stays valid across it."""
     desk = run.backend.replies
     if desk is None:
         return
@@ -428,10 +428,10 @@ def _record_own_note(run: WriteRun, request: NoteRequest, answers: Sequence[Writ
 
 
 async def _check_version(run: WriteRun, caps: AdapterCapabilities, request: NoteRequest) -> None:
-    """T-13 FR-13-01: compared before the step is leased, so a stale ticket leaves no row. A
+    """Compared before the step is leased, so a stale ticket leaves no row. A
     note another writer already stored for this context (another laptop, or a build with the
     old ledger key) is looked up first: writing it changed the ticket's version, and it must be
-    returned as ``already_existed``, not as ``STALE_CONTEXT`` (TC-10-09)."""
+    returned as ``already_existed``, not as ``STALE_CONTEXT``."""
     version = request.expected_version
     if not version or not caps.supports_optimistic_concurrency:
         return
@@ -756,7 +756,7 @@ UNREADABLE_TEXT = "The ticket could not be processed; its text was not checked."
 
 
 async def _unreadable_warning(run: WriteRun, call: WriteCall) -> WriteOutcome:
-    """Issue #58: nothing can be checked against such a ticket, so nothing of the model is kept."""
+    """Nothing can be checked against such a ticket, so nothing of the model is kept."""
     if (await gate(run, "")).action == "BLOCK":
         return run.finish("BLOCKED")
     run.marker += WARNING_SUFFIX
@@ -898,7 +898,7 @@ async def _submit_patch(run: WriteRun, call: WriteCall, patch: PatchRequest) -> 
 async def _with_change(
     run: WriteRun, patch: PatchRequest, outcome: WriteOutcome, noted: WriteStatus
 ) -> WriteOutcome:
-    """Issue #102: after the note, because the note moves the ticket's version. A person decides on
+    """After the note, because the note moves the ticket's version. A person decides on
     a risky ticket too; the approval screen names the reasons."""
     backend = run.backend
     if backend.changes is None:

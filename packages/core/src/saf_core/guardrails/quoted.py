@@ -1,4 +1,4 @@
-"""What the header lines of forwarded and quoted mails say (issue #179).
+"""What the header lines of forwarded and quoted mails say.
 
 ``normalize`` leaves them out, so the rules do not read them in a message."""
 

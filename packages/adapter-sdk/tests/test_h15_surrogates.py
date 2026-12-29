@@ -1,4 +1,4 @@
-"""A lone surrogate cannot be stored or sent: the canonical models replace it (issue #57)."""
+"""A lone surrogate cannot be stored or sent: the canonical models replace it."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Issue #67: amounts in other currencies are hard entities; common words are not."""
+"""Amounts in other currencies are hard entities; common words are not."""
 
 from __future__ import annotations
 

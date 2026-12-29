@@ -1,11 +1,12 @@
-"""States and allowed transitions of the Mode A headless FSM (ADR-001, T-06 section 3).
+"""States and allowed transitions of the Mode A headless FSM (ADR-001).
 
 INGEST → NORMALIZE → DEDUP_BASIC → CHECK_KILL_SWITCH → INVESTIGATE → PROPOSE → GROUNDING_VERIFY
 → POLICY_GATE → EXECUTE_WITH_LEDGER (→ RECONCILE) → AUDIT_LOG → DONE. The kill switch skips
-INVESTIGATE's model loop and PROPOSE. EXECUTE_WITH_LEDGER writes the note under the T-12
-execution ledger; an unknown write outcome continues in RECONCILE (Read-after-Timeout). Every
-non-terminal state may end in AUDIT_LOG after an error. A run whose ticket data failed to parse for
-the third time ends in DEAD_LETTER instead of DONE (T-13 FR-13-03).
+INVESTIGATE's model loop and PROPOSE. EXECUTE_WITH_LEDGER writes the note under the execution
+ledger; an unknown write outcome continues in RECONCILE (Read-after-Timeout). Every non-terminal
+state may end in AUDIT_LOG after an error.
+A run whose ticket data failed to parse for
+the third time ends in DEAD_LETTER instead of DONE.
 """
 
 from __future__ import annotations

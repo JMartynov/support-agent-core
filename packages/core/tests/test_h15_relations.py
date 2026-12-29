@@ -1,4 +1,4 @@
-"""Issue #57, points 4 and 5: the same incident in other words, and a new question that is none."""
+"""The same incident in other words, and a new question that is none."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Migration 005 (H-02): the trust label of a case summary moves from the text to its own column."""
+"""Migration 005: the trust label of a case summary moves from the text to its own column."""
 
 from __future__ import annotations
 

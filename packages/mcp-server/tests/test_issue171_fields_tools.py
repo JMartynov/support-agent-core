@@ -1,4 +1,4 @@
-"""The tools and what a custom field says (issue #171)."""
+"""The tools and what a custom field says."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""What a reply may look like (H-07): nothing the approver cannot see, count or tell apart.
+"""What a reply may look like: nothing the approver cannot see, count or tell apart.
 
 Everything here works character by character or with bounded patterns, so hostile text costs
 linear time.

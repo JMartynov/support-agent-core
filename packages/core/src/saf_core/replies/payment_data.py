@@ -1,4 +1,4 @@
-"""A request for the data of a card or a bank account (issue #230), in English and in German. The
+"""A request for the data of a card or a bank account, in English and in German. The
 same question for the engineer as a request for login data.
 
 "Never send us your card number" passes as a whole sentence, unless one of the next two sentences

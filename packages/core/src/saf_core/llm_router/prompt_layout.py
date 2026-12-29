@@ -1,4 +1,4 @@
-"""Prompt layout for prefix caching (T-14 FR-14-03, invariant 11).
+"""Prompt layout for prefix caching (invariant 11).
 
 ``build_prompt(static_parts, dynamic)`` puts the static system prefix (instructions, JSON schemas,
 policies) first and the dynamic tail (evidence, ``ref_time``, ``ticket_id``, the untrusted ticket
@@ -25,7 +25,7 @@ PREFIX_SEPARATOR = "\n\n"
 #: Ticket ids shorter than this are not searched for (e.g. "42" may occur in a schema).
 MIN_TICKET_ID_LEN = 6
 #: An address needs an alphabetic top-level domain: ``mongosh@2.1.0`` is a version, not an e-mail.
-#: The last part may have letters of any script (issue #199). A host name with "_" counts here.
+#: The last part may have letters of any script. A host name with "_" counts here.
 _LAST_PART = r"(?:[A-Za-z]{2,}\b|(?=[A-Za-z]*[^\W\d_A-Za-z])[^\W\d_]{2,}(?![A-Za-z0-9_]))"
 _PLAIN = rf"(?<![\w.+-])[\w.+-]++@[\w-]+(?:\.[\w-]+)*\.{_LAST_PART}"
 #: With combining marks, a script without spaces or a wide "@": read as the masking reads it.

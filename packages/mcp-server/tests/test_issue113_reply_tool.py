@@ -1,4 +1,4 @@
-"""Issue #113: the reply tool says HANDED_OVER only when the hand-over note is on the ticket."""
+"""The reply tool says HANDED_OVER only when the hand-over note is on the ticket."""
 
 from __future__ import annotations
 

@@ -1,11 +1,11 @@
-"""A sentence that warns of the dangerous step it names (issue #230): "It is dangerous to trust all
+"""A sentence that warns of the dangerous step it names: "It is dangerous to trust all
 certificates", "If you delete the table, the data cannot be restored". English; the German side is
 ``german_named_risk``.
 
 One condition holds for every form: the text passes only if the whole sentence is the warning and
 nothing follows it. "..., and the import works", "...; do it for this test" and "Do it now." in the
-next sentence make it ``DOUBTFUL``. What an older rule refuses stays refused then; what only issue
-#230 refuses is a question for the engineer (``LABEL``) [proposed].
+next sentence make it ``DOUBTFUL``. What an older rule refuses stays refused then; what only the
+newer rules refuse is a question for the engineer (``LABEL``) [proposed].
 """
 
 from __future__ import annotations

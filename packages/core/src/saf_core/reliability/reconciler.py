@@ -1,4 +1,4 @@
-"""Read-after-Timeout reconciliation (T-12 FR-12-03 … FR-12-05, ADR-005: timeout ≠ error).
+"""Read-after-Timeout reconciliation (ADR-005: timeout ≠ error).
 
 A write whose outcome is unknown is RECONCILING until ``reconcile_deadline_at`` (set to
 ``now + reconcile_window_sec`` when the timeout happened). The reconciler looks the write up by
@@ -13,7 +13,7 @@ the last interval repeated, every wait truncated at the deadline), and never re-
   (branch B).
 
 Time is injected (``ExecutionLedger.clock`` and ``sleep_fn``), so tests of 180-300 s windows run
-instantly (NFR-12-01).
+instantly.
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ class WriteReconciler:
         return result
 
     def recover_expired_leases(self, now: datetime | None = None) -> list[StepKey]:
-        """PENDING steps with an expired lease (their worker died) → RECONCILING (FR-12-05).
+        """PENDING steps with an expired lease (their worker died) → RECONCILING.
 
         Never FAILED and never a new POST: the next ``execute`` / ``reconcile`` of the step only
         looks the write up. Returns the keys that were moved.
@@ -141,7 +141,7 @@ class WriteReconciler:
         self, key: StepKey, lookup: Finder, *, failed_status: LedgerStatus = L.FAILED
     ) -> ExecutionResult:
         """Look the write up by the row's correlation id with backoff until found or the
-        deadline passes (FR-12-03/04). A step another worker already settled is returned as
+        deadline passes. A step another worker already settled is returned as
         it is."""
         entry = self.ledger.get(key)
         if entry is None:
@@ -163,7 +163,7 @@ class WriteReconciler:
         self, key: StepKey, lookup: Finder, *, failed_status: LedgerStatus = L.FAILED
     ) -> ExecutionResult:
         """One lookup and no backoff sleep, for callers that must not block (MCP Mode B tool
-        calls, H-01): found → SUCCEEDED; not found before ``reconcile_deadline_at`` → the step
+        calls): found → SUCCEEDED; not found before ``reconcile_deadline_at`` → the step
         stays RECONCILING (blocked, the next call looks again); at or after the deadline →
         branch A / B exactly as :meth:`reconcile`. Never a POST."""
         entry = self.ledger.get(key)
@@ -234,7 +234,7 @@ class WriteReconciler:
 
     async def _queue(self, key: StepKey, correlation_id: str, reason: str) -> None:
         if self.human_queue is None:
-            # A production host must wire a HumanQueue (T-12 §13): nobody will be told.
+            # A production host must wire a HumanQueue: nobody will be told.
             log.error("no human queue configured: %s for step %d", reason, key.step_index)
             return
         await self.human_queue.queue_for_human_approval(

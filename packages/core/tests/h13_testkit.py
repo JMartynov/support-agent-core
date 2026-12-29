@@ -1,4 +1,4 @@
-"""Made-up customer files for the H-13 tests. Passwords are ``FAKE_`` values."""
+"""Made-up customer files for the tests. Passwords are ``FAKE_`` values."""
 
 from __future__ import annotations
 

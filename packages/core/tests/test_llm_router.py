@@ -1,5 +1,5 @@
-"""T-14 LLM router: OAuth ban, tiering, fallback chain, 429, prefix layout, pricing, EU residency,
-no heavy frameworks, Zero-PII (TC-14-01 … 05, 09 … 13). No network: ``httpx.MockTransport`` and
+"""LLM router: OAuth ban, tiering, fallback chain, 429, prefix layout, pricing, EU residency,
+no heavy frameworks, Zero-PII. No network: ``httpx.MockTransport`` and
 ``FakeLLMUpstream`` only; time and sleeps are injected; keys are ``FAKE_`` values built at run time.
 """
 
@@ -114,7 +114,7 @@ def router(
     return LLMRouter({"reasoning": chain}, options)
 
 
-# ------------------------------------------------------------------ TC-14-01
+# ------------------------------------------------------------------
 def test_tc_14_01_consumer_oauth_token_is_refused_before_any_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -145,7 +145,7 @@ def test_tc_14_01_router_config_rejects_oauth_fail_closed() -> None:
     with pytest.raises(ForbiddenCredentialError) as caught_key:  # keys only from the environment
         create_llm_client(plain_key)
     assert FAKE_KEY not in str(caught_key.value)
-    with pytest.raises(UnsupportedAuthModeError):  # the T-06 single-client block too
+    with pytest.raises(UnsupportedAuthModeError):  # the single-client block too
         create_llm_client({"provider": "anthropic", "model": "m", "auth_mode": "claude_pro_oauth"})
 
 
@@ -157,7 +157,7 @@ def test_tc_14_01_partner_console_api_key_uses_x_api_key() -> None:
     assert (response.provider, response.tokens_in) == ("anthropic", 9)
 
 
-# ------------------------------------------------------------------ TC-14-02
+# ------------------------------------------------------------------
 def test_tc_14_02_tiers_route_to_different_models() -> None:
     fast = FakeLLMUpstream(["{}"], FakeIdentity("ollama", "model-small", local=True))
     reasoning = FakeLLMUpstream(["{}"], FakeIdentity("anthropic", "model-frontier"))
@@ -180,7 +180,7 @@ def test_tc_14_02_partner_missing_tier_uses_the_configured_one() -> None:
     assert run(r.complete(REQUEST)).model_id == "model-only"  # triage → fast → not configured
 
 
-# ------------------------------------------------------------------ TC-14-03
+# ------------------------------------------------------------------
 def test_tc_14_03_same_model_failover_keeps_the_cache() -> None:
     eu, eu2 = Endpoint([503]), Endpoint([200])
     response = run(router([openai("eu", eu), openai("eu2", eu2)]).complete(REQUEST))
@@ -197,7 +197,7 @@ def test_tc_14_03_partner_healthy_primary_is_no_fallback() -> None:
     assert eu2.requests == []
 
 
-# ------------------------------------------------------------------ TC-14-04
+# ------------------------------------------------------------------
 def test_tc_14_04_cross_model_failover_after_both_regions_open() -> None:
     eu, eu2, claude = Endpoint([503]), Endpoint([503]), Endpoint([200], OK_MESSAGES)
     # configured out of order: the same-model region is still tried before the other model
@@ -220,7 +220,7 @@ def test_tc_14_04_partner_every_candidate_down_is_ai_unavailable() -> None:
     assert caught.value.code == "AI_UNAVAILABLE"
 
 
-# ------------------------------------------------------------------ TC-14-05
+# ------------------------------------------------------------------
 def test_tc_14_05_429_retry_after_is_honoured_within_budget() -> None:
     eu = Endpoint([429, 200], headers={"Retry-After": "1"})
     eu2 = Endpoint([200])
@@ -248,7 +248,7 @@ def test_tc_14_05_partner_repeated_429_is_retried_once_only() -> None:
     assert (len(eu.requests), sleeps.calls, response.region) == (2, [1.0], "eu2")
 
 
-# ------------------------------------------------------------------ TC-14-09
+# ------------------------------------------------------------------
 def test_tc_14_09_prefix_hash_is_stable_and_dynamic_part_is_last() -> None:
     static = ("Rules: answer with JSON.", '{"type": "object"}', "Allowed topics: a, b")
     one = build_prompt(
@@ -279,7 +279,7 @@ def test_tc_14_09_partner_per_ticket_data_in_the_prefix_is_refused() -> None:
         assert "Jane" not in str(caught.value) and "example.test" not in str(caught.value)
 
 
-# ------------------------------------------------------------------ TC-14-10 (unit)
+# ------------------------------------------------------------------
 PRICING = {
     "pricing_version": "test-2026-12",
     "currency": "EUR",
@@ -318,7 +318,7 @@ def test_tc_14_10_partner_local_and_unknown_models_are_none() -> None:
     )
 
 
-# ------------------------------------------------------------------ TC-14-11
+# ------------------------------------------------------------------
 def _eu_config(url: str, provider: str = "openai_compatible") -> dict[str, Any]:
     upstream = {"provider": provider, "model": "m", "base_url": url, "api_key_env": KEY_ENV}
     return {
@@ -346,7 +346,7 @@ def test_tc_14_11_partner_eu_and_local_endpoints_pass() -> None:
     assert build_llm_router(off).model_id == "m"  # the guard is opt-in
 
 
-# ------------------------------------------------------------------ TC-14-12
+# ------------------------------------------------------------------
 FORBIDDEN_IMPORTS = (
     "langchain",
     "litellm",
@@ -382,7 +382,7 @@ def test_tc_14_12_llm_router_imports_no_heavy_framework() -> None:
     assert found == []
 
 
-# ------------------------------------------------------------------ TC-14-13
+# ------------------------------------------------------------------
 EMAIL = "jane.doe@example.test"
 MARKER_LINE = "FAKE_customer_phrase_4711"
 

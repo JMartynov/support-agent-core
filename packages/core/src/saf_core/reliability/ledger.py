@@ -1,4 +1,4 @@
-"""Execution Ledger (T-12, ADR-005): two-phase writes with a lease and no blind retries.
+"""Execution Ledger (ADR-005): two-phase writes with a lease and no blind retries.
 
 Every mutating adapter call is preceded by a committed PENDING row ``(tenant_id,
 idempotency_key, step_index)`` on the ``synchronous=FULL`` ledger connection. The row's status
@@ -17,7 +17,7 @@ AMBIGUOUS / PARTIAL_...   blocked: the current status is returned, a human decid
 other ``payload_hash``    ``IdempotencyPayloadMismatchError`` (any status but FAILED)
 ========================  =====================================================================
 
-One exception (issue #97): when the ticket itself is gone, its open notes end as FAILED although
+One exception: when the ticket itself is gone, its open notes end as FAILED although
 their outcome is unknown; the audit trail says so (``ticket_unavailable``). A repeat looks the note
 up before it writes, as every first attempt does.
 
@@ -119,7 +119,7 @@ class WriteNotConfirmedError(LedgerError):
 
 
 class LastWriteNotRecordedError(LedgerError):
-    """The mark that shows a later restore could not be written, so nothing was sent (G-09)."""
+    """The mark that shows a later restore could not be written, so nothing was sent."""
 
     code = "LAST_WRITE_NOT_RECORDED"
 
@@ -143,7 +143,7 @@ def _sha256(text: str) -> str:
 
 @dataclass(frozen=True)
 class KeyParts:
-    """The inputs of the canonical idempotency key (T-12 section 3)."""
+    """The inputs of the canonical idempotency key."""
 
     tenant_id: str
     external_ticket_id: str
@@ -222,7 +222,7 @@ class LedgerStep:
     """One mutating call: ``action(correlation_id)`` performs it and returns the external
     reference; ``lookup`` finds a write by correlation id. Both get the correlation id stored in
     the ledger row, which is this step's own on the first attempt and the first attempt's on a
-    retry after FAILED (FR-12-04)."""
+    retry after FAILED."""
 
     key: StepKey
     payload_hash: str
@@ -257,7 +257,7 @@ def _default_owner() -> str:
 
 
 class ExecutionLedger:
-    """Two-phase, lease-guarded execution of mutating steps (FR-12-01 … FR-12-06)."""
+    """Two-phase, lease-guarded execution of mutating steps."""
 
     def __init__(
         self,
@@ -273,12 +273,12 @@ class ExecutionLedger:
         self.clock = clock
         self.lease_sec = lease_sec
         self.owner = owner or _default_owner()
-        #: G-09: is this database an older copy that does not know every write?
+        #: Is this database an older copy that does not know every write?
         self.restore = RestoreState(db, lambda: self.clock())
 
     # ------------------------------------------------------------------ storage
     def connect(self) -> sqlite3.Connection:
-        """The ledger connection: WAL, ``synchronous=FULL`` (NFR-12-02)."""
+        """The ledger connection: WAL, ``synchronous=FULL``."""
         return self.db.connect("ledger")
 
     def get(self, key: StepKey) -> LedgerEntry | None:
@@ -289,7 +289,7 @@ class ExecutionLedger:
             conn.close()
         return None if row is None else LedgerEntry.from_row(row)
 
-    # For the search of a lost note (G-09) every tenant counts: they can share a helpdesk.
+    # For the search of a lost note every tenant counts: they can share a helpdesk.
     def known_markers(self, markers: Collection[str]) -> set[str]:
         """Which of these correlation ids belong to a step in this database, in any state."""
         return self._column(
@@ -439,7 +439,7 @@ class ExecutionLedger:
         return self.transition(key, L.RECONCILING, {L.PENDING}, change)
 
     def recover_expired(self, key: StepKey, window_sec: float) -> LedgerEntry:
-        """PENDING with an expired lease → RECONCILING (FR-12-05). The expiry is re-checked in
+        """PENDING with an expired lease → RECONCILING. The expiry is re-checked in
         the same UPDATE, so a stale list never moves a step that was leased again meanwhile."""
         return self.try_recover_expired(key, window_sec)[0]
 
@@ -513,7 +513,7 @@ class ExecutionLedger:
     def _existing(self, entry: LedgerEntry, window_sec: float) -> ExecutionResult:
         if entry.status == L.SUCCEEDED:
             return _result(entry, skipped_duplicate=True)
-        if entry.status == L.PENDING:  # expired lease: its worker died mid-write (FR-12-05)
+        if entry.status == L.PENDING:  # expired lease: its worker died mid-write
             entry = self.recover_expired(entry.key, window_sec)
             if entry.status == L.PENDING:  # leased again meanwhile: that worker writes
                 raise InProgressError(f"step {entry.key.step_index} is leased by another worker")
@@ -556,9 +556,9 @@ class ExecutionLedger:
         reconciler: WriteReconciler,
         refused: tuple[type[BaseException], ...] = REFUSED_BEFORE_SEND,
     ) -> MultiStepResult:
-        """Run a chain of steps 0…n-1 of one idempotency key with checkpoints (FR-12-06).
+        """Run a chain of steps 0…n-1 of one idempotency key with checkpoints.
 
-        Steps already SUCCEEDED are skipped (EC-12-05). The first step that does not succeed
+        Steps already SUCCEEDED are skipped. The first step that does not succeed
         stops the chain; when earlier steps succeeded the operation is PARTIAL_FAILURE (no
         compensation: a note cannot be un-sent) and a human is asked to decide.
         """

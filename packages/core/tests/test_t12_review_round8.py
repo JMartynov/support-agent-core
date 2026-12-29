@@ -1,4 +1,4 @@
-"""T-12 review round 8: regression tests (failed on 464432b unless marked as a guard)."""
+"""Regression tests (some are marked as a guard)."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def test_r8_1_non_label_topic_names_fail_at_load(
 
 
 def test_r8_1_non_label_flag_in_settings_is_refused() -> None:
-    """Was dropped silently at run time (T-06); now refused when the settings are built."""
+    """Was dropped silently at run time; now refused when the settings are built."""
     from core_testkit import settings
 
     bad = {"topic_flags": {"licensing_transfer": ["verify_contract_owner", "Bad Name!"]}}

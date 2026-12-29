@@ -1,4 +1,4 @@
-"""Durable list of blob files due for deletion (T-15 FR-15-04, ADR-010).
+"""Durable list of blob files due for deletion (ADR-010).
 
 The rows that reference blobs are deleted in one transaction; the names of their blob files are
 written to ``saf_blob_pending`` in that same transaction. Files are removed after the commit, and

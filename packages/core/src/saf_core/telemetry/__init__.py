@@ -1,1 +1,1 @@
-"""telemetry (T-06)."""
+"""telemetry."""

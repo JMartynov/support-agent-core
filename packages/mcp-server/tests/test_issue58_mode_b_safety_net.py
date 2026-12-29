@@ -1,4 +1,4 @@
-"""Issue #58 in Mode B: a ticket that cannot be processed reaches a person at the first call, and
+"""In Mode B: a ticket that cannot be processed reaches a person at the first call, and
 filler text cannot hide a stop topic."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""G-02: a connector counts as tested only against this working copy of the core."""
+"""A connector counts as tested only against this working copy of the core."""
 
 from __future__ import annotations
 

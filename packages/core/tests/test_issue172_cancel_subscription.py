@@ -1,4 +1,4 @@
-"""Issue #172: telling the customer who can cancel the subscription is no request to delete an
+"""Telling the customer who can cancel the subscription is no request to delete an
 account. Only in our own reply; a customer's message is read with every rule."""
 
 from __future__ import annotations

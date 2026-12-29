@@ -1,4 +1,4 @@
-"""Prompt layout with prefix caching (NFR-06-03, invariant 11).
+"""Prompt layout with prefix caching (invariant 11).
 
 System blocks are static for a tenant (rules, output schema, topic allowlist, optional rubric) and
 come first, byte for byte identical across tickets. The user message carries the dynamic part:
@@ -86,7 +86,7 @@ class StaticPrompt:
 
 
 def left_out_line(entries: int, related: int, *, is_at_least: bool = False) -> str:
-    """Issue #149: from us, outside the customer's text. Empty for a ticket that is shown whole."""
+    """From us, outside the customer's text. Empty for a ticket that is shown whole."""
     if not entries:
         return ""
     count = f"at least {entries}" if is_at_least else str(entries)
@@ -138,7 +138,7 @@ def build_request(
     dynamic: DynamicContext,
     hints: Mapping[str, Any] | None = None,
 ) -> LLMRequest:
-    """Prefix-caching layout (T-14 FR-14-03): static blocks first, the dynamic tail last."""
+    """Prefix-caching layout: static blocks first, the dynamic tail last."""
     layout = build_prompt(static.blocks(purpose), dynamic.parts())
     return LLMRequest(
         purpose=purpose,

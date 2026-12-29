@@ -1,4 +1,4 @@
-"""Hostile texts for a regular expression, derived from its own structure (issue #58).
+"""Hostile texts for a regular expression, derived from its own structure.
 
 A backtracking search is slow when many starting points, or many ways to split a repeat, read the
 same characters again. For every repeat in the pattern this builds texts that reach the repeat and

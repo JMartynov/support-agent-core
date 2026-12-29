@@ -1,4 +1,4 @@
-"""Built-in smoke runner for ``ticket-sim run`` (T-05; the real agent arrives with T-06).
+"""Built-in smoke runner for ``ticket-sim run`` (the real agent is ``--agent core``).
 
 For every seeded ticket it reads the bundle, writes one internal note with a correlation id and
 the read version (OCC), reconciles an unknown outcome through ``find_note_by_correlation_id``

@@ -1,4 +1,4 @@
-"""Issue #261, review: no crafted picture blocks the program or carries more than is needed."""
+"""No crafted picture blocks the program or carries more than is needed."""
 
 from __future__ import annotations
 

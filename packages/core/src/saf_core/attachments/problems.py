@@ -1,4 +1,4 @@
-"""Known problems of a product, from the tenant's configuration (H-13).
+"""Known problems of a product, from the tenant's configuration.
 
 Plain texts, no patterns: a problem is found when each of its texts is in the file, in any line.
 

@@ -1,4 +1,4 @@
-"""Harmless wordings the reply rules must not refuse (issue #64): the question about the sign-in
+"""Harmless wordings the reply rules must not refuse: the question about the sign-in
 method and a team as the sender. Warnings about passwords are in ``password_warnings``.
 
 All are closed lists: only a text of exactly this form is let through, and everything else stays

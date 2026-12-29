@@ -1,6 +1,6 @@
-"""Data-subject links of review-queue artefacts (T-15 FR-15-04/05, ADR-010).
+"""Data-subject links of review-queue artefacts (ADR-010).
 
-``feedback_events`` has no ``subject_ref`` column (frozen T-04 schema), yet an operator correction
+``feedback_events`` has no ``subject_ref`` column (frozen schema), yet an operator correction
 can be derived from one customer's ticket. ``saf_feedback_subjects`` links such a feedback event to
 its subject so that GDPR erasure removes the event (and the golden-staging lines of the candidate
 made from it). ``saf_staging_exports`` records which golden-staging file a subject's approved

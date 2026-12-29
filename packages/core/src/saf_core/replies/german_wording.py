@@ -1,4 +1,4 @@
-"""The wording rules for a German reply (issue #199). They run on every reply, next to the English
+"""The wording rules for a German reply. They run on every reply, next to the English
 rules of ``content_rules`` and with the same labels, so what refuses an English text refuses a
 German one. Patterns, not meaning: the engineer who approves the reply remains the control.
 """

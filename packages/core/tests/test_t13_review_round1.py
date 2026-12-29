@@ -1,4 +1,4 @@
-"""T-13 review round 1: regression tests (they fail on 538c106).
+"""Regression tests.
 
 R1-1 only real parse/normalise errors are dead-lettered; R1-2 capability/DLQ checks run inside the
 audited run; R1-3 only transient LLM errors open the breaker; R1-4 a failing human queue cannot
@@ -89,7 +89,7 @@ def test_r1_1_adapter_timeout_is_never_dead_lettered(tmp_path: Path) -> None:
     adapter.error = TimeoutError()
     runner = _runner(tmp_path, adapter)
     for _ in range(3):
-        with pytest.raises(TimeoutError):  # T-06: unexpected -> INTERNAL_ERROR, re-raised
+        with pytest.raises(TimeoutError):  # Unexpected -> INTERNAL_ERROR, re-raised
             run_sync(runner.run(_event(), AUTH, REF))
     assert _runs(runner.store._db) == [("DONE", "INTERNAL_ERROR")] * 3  # noqa: SLF001
     adapter.error = None

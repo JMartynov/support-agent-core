@@ -1,4 +1,4 @@
-"""Issue #261: Claude gets one released picture through ``open_ticket_file``, and no other one."""
+"""Claude gets one released picture through ``open_ticket_file``, and no other one."""
 
 from __future__ import annotations
 

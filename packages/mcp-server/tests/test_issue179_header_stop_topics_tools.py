@@ -1,4 +1,4 @@
-"""Issue #179 in the tools: a request in a left-out mail header stops an internal note."""
+"""In the tools: a request in a left-out mail header stops an internal note."""
 
 from __future__ import annotations
 

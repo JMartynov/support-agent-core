@@ -1,4 +1,4 @@
-"""A company's own working rules for Claude (issues #167 and #250).
+"""A company's own working rules for Claude.
 
 They come only from the installation's configuration (``mcp.company_rules``), are read once at the
 start and are shown to Claude: at the end of the chat guide or, without the chat, when it opens a
@@ -93,7 +93,7 @@ def section(rules: Sequence[CompanyRule]) -> str:
 
 
 def alone(rules: Sequence[CompanyRule]) -> str:
-    """The rules where there is no chat and so no guide (issue #250); empty without rules."""
+    """The rules where there is no chat and so no guide; empty without rules."""
     if not rules:
         return ""
     return _text(_ALONE + (_NO_STAGE if any(rule.stages for rule in rules) else ""), rules)

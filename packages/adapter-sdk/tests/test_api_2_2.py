@@ -1,4 +1,4 @@
-"""Adapter API 2.2: which timeline entry is a sent reply (core #86); CONF-28."""
+"""Adapter API 2.2: which timeline entry is a sent reply; CONF-28."""
 
 from __future__ import annotations
 

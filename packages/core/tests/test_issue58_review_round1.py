@@ -1,4 +1,4 @@
-"""Issue #58, review round 1: a ticket that cannot be read reaches a person on its first delivery,
+"""A ticket that cannot be read reaches a person on its first delivery,
 and a long subject or message cannot hide a stop topic."""
 
 from __future__ import annotations
@@ -126,7 +126,7 @@ def _is_parse_error(where: str, error: type[Exception]) -> bool:
 
 
 def _deliver(harness: Harness, event_id: str) -> None:
-    """A defect is raised again after the run was closed (T-06); a parse error is not."""
+    """A defect is raised again after the run was closed; a parse error is not."""
     try:
         harness.run("t1", event_id)
     except Exception as exc:  # noqa: BLE001 - which one does not matter here

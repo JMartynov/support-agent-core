@@ -1,7 +1,7 @@
 [project]
 name = "saf-storage-sqlite"
 version = "0.1.0"
-description = "SQLite storage: migrations, execution ledger, audit trail, FTS5 (T-04)"
+description = "SQLite storage: migrations, execution ledger, audit trail, FTS5"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = []

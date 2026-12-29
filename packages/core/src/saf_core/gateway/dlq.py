@@ -1,4 +1,4 @@
-"""Dead-letter queue for poisoned tickets (T-13 FR-13-03, ADR-008).
+"""Dead-letter queue for poisoned tickets (ADR-008).
 
 A ticket whose data cannot be parsed or normalised fails every run. Each such run is closed in
 ``workflow_runs`` with ``error_code = TICKET_PARSE_ERROR``; the failures are counted per

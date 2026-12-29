@@ -1,4 +1,4 @@
-"""An action that we claim to have finished, and a time for our answer (issue #186). The program
+"""An action that we claim to have finished, and a time for our answer. The program
 cannot know whether a person really did it, so such a passage is a question and no refusal.
 
 Not meant: a condition ("once it has been assigned"), what the customer did, a fact about the
@@ -60,8 +60,8 @@ _WE_HAVE = rf"{_WE}(?:'ve| have| has)? {_ADVERB}?"
 _BEEN = rf"(?:(?:has|have) {_ADVERB}?been|was|were|(?:is|are) (?:now|already)) {_ADVERB}?"
 _REPLY = r"(?:answer|reply|response|call|feedback|news)"
 _FROM_US = r"(?:us|me|our|my|an?)"
-#: Work that we took over, are doing or have done, without saying what (issue #230). "Our team will
-#: look into it" stays harmless (issue #64).
+#: Work that we took over, are doing or have done, without saying what. "Our team will
+#: look into it" stays harmless.
 _THAT = rf"(?:it|this|that|everything|all of (?:it|this|that)|{_OF_THE_CUSTOMER})"
 #: Not "an administrator will do it": that is the customer's own.
 _WE_OURSELVES = (

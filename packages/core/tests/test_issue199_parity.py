@@ -1,4 +1,4 @@
-"""Issue #199: what an English reply is refused for or asked about, a German one is too."""
+"""What an English reply is refused for or asked about, a German one is too."""
 
 from __future__ import annotations
 

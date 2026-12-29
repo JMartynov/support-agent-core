@@ -1,4 +1,4 @@
-"""The copy that the person looks at. It exists only while the command waits (issue #261)."""
+"""The copy that the person looks at. It exists only while the command waits."""
 
 from __future__ import annotations
 

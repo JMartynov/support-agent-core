@@ -1,4 +1,4 @@
-"""Text of one customer's ticket must not reach another customer (H-16).
+"""Text of one customer's ticket must not reach another customer.
 
 In one chat the model can see many tickets, so it could copy from the wrong one. Every tool result
 passes ``remembering`` before it leaves the server; what it shows of a ticket is remembered, and
@@ -74,7 +74,7 @@ OWN_FIELDS = frozenset(
         "version_token",
     }
 )
-#: Text from inside a file. A reply to the same ticket may repeat it (issue #116). Nothing else that
+#: Text from inside a file. A reply to the same ticket may repeat it. Nothing else that
 #: was shown is allowed by itself: a result can repeat what the model wrote.
 FILE_FIELDS = frozenset({"extract", "name"})
 _DATE = re.compile(r"\d{4}-\d\d-\d\d(?!\d)")
@@ -212,7 +212,7 @@ def _without_extracts(evidence: str) -> str:
 def _with_decoded(bare: str) -> tuple[str, ...]:
     try:
         return _plain(bare), _plain(rule_text(bare))
-    except Exception as exc:  # noqa: BLE001 - one bad text must not hide a whole result (#58)
+    except Exception as exc:  # noqa: BLE001 - one bad text must not hide a whole result
         log.error("shown text could not be decoded: %s", type(exc).__name__)
         return (_plain(bare),)
 

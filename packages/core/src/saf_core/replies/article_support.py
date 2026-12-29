@@ -18,7 +18,7 @@ _QUOTES = re.compile("[\"'`\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb]")
 DISOWNS = re.compile(
     r"\b(?:never|not|cannot|\w{2,8}n't|wrong|avoid|mistakes?|myths?|unsafe|insecure|bad|risky|harmful"
     r"|danger\w{0,5}|fraud\w{0,5}|phishing|scam\w{0,3}|attackers?|forbidden|instead of"
-    # German (issue #199), folded and with "ae" for the umlaut
+    # German, folded and with "ae" for the umlaut
     r"|nie|niemals|nicht|kein\w{0,2}|falsch\w{0,2}|fehler|vermeiden?|unsicher\w{0,2}|riskant\w{0,2}"
     r"|gefa(?:e)?hr\w{0,8}|betru(?:e)?g\w{0,4}|angreifer\w?|verboten\w{0,2}|anstatt|statt|irrtum)\b",
     re.I,

@@ -1,4 +1,4 @@
-"""Issue #261: a person releases exactly one picture; everything else stays closed. Made-up
+"""A person releases exactly one picture; everything else stays closed. Made-up
 pictures only."""
 
 from __future__ import annotations

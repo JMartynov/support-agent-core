@@ -1,4 +1,4 @@
-"""H-02: a finished automatic run keeps a short summary of its ticket; it reads nothing from it."""
+"""A finished automatic run keeps a short summary of its ticket; it reads nothing from it."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ class _Counting(FakeSearchAdapter):
 
 
 def test_the_memory_changes_no_request_and_no_note(tmp_path: Path) -> None:
-    """Neither what the helpdesk is asked nor what is written depends on it (decision H-02)."""
+    """Neither what the helpdesk is asked nor what is written depends on it."""
     seen = []
     for core in (ON, settings()):
         folder = tmp_path / str(core.memory.enabled)

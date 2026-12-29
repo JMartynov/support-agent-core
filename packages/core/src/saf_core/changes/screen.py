@@ -1,4 +1,4 @@
-"""What the approver of a ticket change sees (issue #102): a review in, lines out. Every value from
+"""What the approver of a ticket change sees: a review in, lines out. Every value from
 the helpdesk is framed, so it cannot imitate a line of this module. Nothing of this is logged."""
 
 from __future__ import annotations

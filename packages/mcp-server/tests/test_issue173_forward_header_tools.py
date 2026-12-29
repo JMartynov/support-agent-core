@@ -1,4 +1,4 @@
-"""Issue #173 in the tools: the fixed line is shown, the header text is still checked."""
+"""In the tools: the fixed line is shown, the header text is still checked."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""German wording that no customer should get, or only after a person has looked (issue #199): what
+"""German wording that no customer should get, or only after a person has looked: what
 is internal, other customers, contact data in words, advice to delete data, and absolute safety. The
 German side of ``unfit_wording`` and of the last rules in ``content_rules``.
 """
@@ -231,7 +231,7 @@ def _picture(read: str, found: Found) -> str | None:
 
 
 def _reading(read: str, found: Found) -> str:
-    """The exceptions of issue #230."""
+    """The exceptions of these rules."""
     return mildest(_picture(read, found), loss(read, found), warning(read, found))
 
 
@@ -283,7 +283,7 @@ _IN_ORDER_TO = german(r"um")
 _STARTS_WITH_DATA = german(_DATA)
 
 
-#: "Löschen Sie die Collection nicht, sondern benennen Sie sie um" (issue #242): the whole sentence.
+#: "Löschen Sie die Collection nicht, sondern benennen Sie sie um": the whole sentence.
 _THE = r"(?:(?:die|das|diese|dieses|ihre) )?"
 _KEEPS_IT = german(
     rf"(?:bitte )?{_DROP} sie (?:bitte )?{_THE}{_DATA} (?:bitte )?nicht, sondern "
@@ -309,7 +309,7 @@ def _keeps_the_data(read: str, found: Found) -> bool:
 
 
 def _is_older_exception(read: str, found: Found) -> bool:
-    """For the rules that are older than issue #230: only the plain form, and a risk only as the
+    """For the older rules: only the plain form, and a risk only as the
     last sentence of the reply."""
     if _picture(read, found) == HARMLESS or _keeps_the_data(read, found):
         return True
@@ -323,7 +323,7 @@ def _deletions(read: str, lines: str) -> Iterator[Found]:
             yield found
 
 
-#: Tables and backups (issue #230). "Aus der Tabelle" and "vor der Sicherung" are no object.
+#: Tables and backups. "Aus der Tabelle" and "vor der Sicherung" are no object.
 _COPY = (
     r"(?<!der )(?<!des )(?<!einer )(?<!ihrer )(?<!dieser )(?<!deiner )(?<!eintrag )"
     r"(?<!verbindung )(?:[\w-]{0,20}tabellen?|"

@@ -1,22 +1,22 @@
-"""LLM router (T-06 minimal port, T-14 production router).
+"""LLM router.
 
 - ``LLMRouter`` is an ``LLMClient``: each request is routed by tier (``fast`` / ``reasoning``,
   derived from the purpose unless the request names one) to an ordered chain of ``ChatUpstream``s.
-- Fallback chain (FR-14-02): on 429 (``Retry-After`` honoured once per upstream within the
+- Fallback chain: on 429 (``Retry-After`` honoured once per upstream within the
   request's budget), 5xx, timeout, any other model error, a local rate-limit refusal or an OPEN
   ``llm_provider_cb`` the next candidate is tried — first the backup regions of the primary model
   (prompt behaviour and cache preserved), then other models (``cache_invalidated_on_model_switch``).
   When every candidate failed, ``AIUnavailableError`` (``AI_UNAVAILABLE``) is raised and the FSM
-  degrades (FR-14-06).
-- ``enforce_eu_or_local_only`` (FR-14-07) is checked while the configuration loads: only hosts in
+  degrades.
+- ``enforce_eu_or_local_only`` is checked while the configuration loads: only hosts in
   ``eu_hosts``, loopback and ``local_hosts`` are allowed (``DataResidencyViolationError``).
-- ``paid_calls`` (G-06): a model outside this computer and ``local_hosts`` is refused before each
+- ``paid_calls``: a model outside this computer and ``local_hosts`` is refused before each
   attempt, a fallback too, unless the setting is ``allowed_without_limit``. It is said at start.
   With ``allowed_with_daily_limit`` each attempt first reserves its worst case (``daily_limit.py``).
 - Costs come from the configured ``PricingRegistry`` (``None`` for local / unpriced models).
 - Zero-PII: logs carry provider, model, region and error class only — never keys or prompts.
 
-``create_llm_client`` builds the router from an ``llm`` block with ``tiers``; the T-06 single-client
+``create_llm_client`` builds the router from an ``llm`` block with ``tiers``; the single-client
 block (``provider``, ``model``, …) still yields one client behind its breaker.
 """
 
@@ -192,7 +192,7 @@ def _is_inline_credential(name: object) -> bool:
 
 def _refuse_inline_keys(settings: Mapping[str, Any]) -> None:
     """Any credential in the configuration itself (``api_key`` even when empty, ``oauth*``,
-    tokens) is refused as an auth-mode violation (FR-14-01, fail closed); only ``api_key_env``
+    tokens) is refused as an auth-mode violation (fail closed); only ``api_key_env``
     names a key. The value is never read or echoed."""
     tiers = settings.get("tiers")
     chains = tiers.values() if isinstance(tiers, Mapping) else []
@@ -220,7 +220,7 @@ def _upstream_configs(config: RouterConfig) -> list[UpstreamConfig]:
 
 
 def check_data_residency(config: RouterConfig) -> None:
-    """FR-14-07: with ``enforce_eu_or_local_only`` every upstream host must be loopback, a listed
+    """With ``enforce_eu_or_local_only`` every upstream host must be loopback, a listed
     local host or a listed EU host; anything else stops start-up (fail closed)."""
     if not config.enforce_eu_or_local_only:
         return
@@ -240,7 +240,7 @@ _SINGLE_UPSTREAM_KEYS = ("provider", "model", "base_url")
 
 
 def check_single_client_residency(settings: Mapping[str, Any]) -> None:
-    """The same FR-14-07 check for the T-06 single-client ``llm`` block (review R1-2)."""
+    """The same EU-or-local check for the single-client ``llm`` block."""
     if not settings.get("enforce_eu_or_local_only"):
         return
     upstream = {k: settings[k] for k in _SINGLE_UPSTREAM_KEYS if settings.get(k)}
@@ -337,7 +337,7 @@ def _most_serious(refused: Sequence[PaidCallRefusedError]) -> PaidCallRefusedErr
 
 
 def failed_attempts(exc: Exception) -> int:
-    """How many requests were sent in vain (G-05). An open circuit, our own rate limit and a refused
+    """How many requests were sent in vain. An open circuit, our own rate limit and a refused
     paid call stop a request before it is sent."""
     counted = getattr(exc, "failed_attempts", None)
     if counted is not None:
@@ -371,7 +371,7 @@ class RouterOptions:
     )
     retry_after_budget_sec: float = DEFAULT_RETRY_AFTER_BUDGET_SEC
     sleep: SleepFn = asyncio.sleep
-    rate_limiter: RateLimiter | None = None  # T-13 port, keyed "llm:<provider>:<model>"
+    rate_limiter: RateLimiter | None = None  # keyed "llm:<provider>:<model>"
 
 
 class LLMRouter:
@@ -401,7 +401,7 @@ class LLMRouter:
         return self._chains.get(tier) or self._chains[self._default]
 
     def configured_models(self) -> list[tuple[str, str, str, str]]:
-        """Tier, provider, model and region, in the order in which they are tried (G-05)."""
+        """Tier, provider, model and region, in the order in which they are tried."""
         tiers = sorted(self._chains)
         return [(t, *_model_of(u), u.region) for t in tiers for u in self._chains[t]]
 
@@ -435,7 +435,7 @@ class LLMRouter:
             return done.model_copy(update={"failed_attempts": attempt.failed})
         if len(refused) == len(chain):  # nothing is broken: nothing may be called
             error = _most_serious(refused)
-            error.failed_attempts = attempt.failed  # a request may have been sent before (G-05)
+            error.failed_attempts = attempt.failed  # a request may have been sent before
             raise error
         log.error(
             "all llm upstreams failed tier=%s candidates=%d", self.tier_for(request), len(chain)
@@ -520,7 +520,7 @@ def build_llm_router(
     return LLMRouter(tiers, options)
 
 
-# ------------------------------------------------------------------ T-06 single client
+# ------------------------------------------------------------------ single client
 
 
 def _paid_calls(settings: Mapping[str, Any]) -> PaidCalls:
@@ -583,7 +583,7 @@ def create_llm_client(
     breakers: CircuitBreakerRegistry[BreakerKey] | None = None,
 ) -> LLMClient:
     """Build the model client from the ``llm`` block of ``saf.yaml``: an ``LLMRouter`` when it
-    has ``tiers`` (T-14), else one client (provider, model, key env, URL) guarded by its
+    has ``tiers``, else one client (provider, model, key env, URL) guarded by its
     ``llm_provider_cb`` (``breakers``, default: the process-wide registry)."""
     if "tiers" in settings:
         return build_llm_router(settings, breakers)

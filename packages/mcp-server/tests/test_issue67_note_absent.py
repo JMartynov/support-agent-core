@@ -1,4 +1,4 @@
-"""Issue #67: a person records that a chat note never arrived; only then another one is written."""
+"""A person records that a chat note never arrived; only then another one is written."""
 
 from __future__ import annotations
 

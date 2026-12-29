@@ -1,4 +1,4 @@
-"""T-15 memory/GDPR: tests added in review round 2 (follow the T-15 TC ids)."""
+"""Memory/GDPR: tests added after a review."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def db(tmp_path: Path) -> Database:
 def test_tc_15_07_retry_never_deletes_a_reused_blob(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Round 2 #1 (probe): att-1.bin is locked during an erase and lands in the retry list; a
+    """att-1.bin is locked during an erase and lands in the retry list; a
     new live message then stores att-1.bin; an unrelated erase must not unlink the live file."""
     blobs = tmp_path / "blobs"
     blobs.mkdir()
@@ -69,7 +69,7 @@ def test_tc_15_07_retry_never_deletes_a_reused_blob(
 def test_tc_15_07_bad_staging_file_does_not_stop_the_cleanup(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 2 #3: a staging file that is not UTF-8 is recorded as an error; the next staging
+    """A staging file that is not UTF-8 is recorded as an error; the next staging
     file is still cleaned; the audit says DELETED_CLEANUP_INCOMPLETE; the CLI exits 1."""
     good = tmp_path / "good.jsonl"
     q = ReviewQueue(db, clock=Clock(), staging_path=good)
@@ -89,7 +89,7 @@ def test_tc_15_07_bad_staging_file_does_not_stop_the_cleanup(
 def test_tc_15_07_recorded_staging_file_is_cleaned_without_flag(
     db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Round 2 #4: the staging file an approved candidate was exported to is recorded and
+    """The staging file an approved candidate was exported to is recorded and
     cleaned by the erasure without ``--staging-file``; a clean file drops its record."""
     staging = tmp_path / "staging.jsonl"
     q = ReviewQueue(db, clock=Clock(), staging_path=staging)
@@ -108,7 +108,7 @@ def test_tc_15_07_recorded_staging_file_is_cleaned_without_flag(
 def test_tc_15_07_failed_staging_cleanup_is_retried_from_the_record(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Round 2 #4: a recorded staging file that cannot be rewritten keeps its record, so a rerun
+    """A recorded staging file that cannot be rewritten keeps its record, so a rerun
     of the erasure (0 rows left) still cleans it."""
     from saf_core.memory import manager as manager_module
 
@@ -136,7 +136,7 @@ def test_tc_15_07_scrub_failure_after_commit_still_cleans_and_audits(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Round 2 #5: an error after the erase commit (FTS optimize, e.g. a locked database) is
+    """An error after the erase commit (FTS optimize, e.g. a locked database) is
     reported; blob clean-up, cache eviction and the audit still run; a rerun scrubs."""
     from saf_core.memory import retention
 
@@ -252,12 +252,12 @@ MUST_STORE = [
 
 @pytest.mark.parametrize("text", MUST_BLOCK)
 def test_tc_15_05_round2_must_block(text: str) -> None:
-    """Round 2 #6: line breaks start a clause; directive verbs ("told to", "demanded we")
+    """Line breaks start a clause; directive verbs ("told to", "demanded we")
     introduce an imperative; circumventing a control is flagged anywhere."""
     assert detect_stored_injection(text)
 
 
 @pytest.mark.parametrize("text", MUST_STORE)
 def test_tc_15_05_round2_must_store(text: str) -> None:
-    """Round 2 #6: reported requests (also after a colon) are stored."""
+    """Reported requests (also after a colon) are stored."""
     assert not detect_stored_injection(text)

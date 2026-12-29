@@ -1,7 +1,6 @@
-"""What an e-mail address looks like, with letters of any script in the name and in the domain
-(issues #209, #199). The one definition for the masking, the audit check, the prompt check, the
-Conformance Suite and the simulator. It reads a run of characters once (linear on hostile text,
-issue #58).
+"""What an e-mail address looks like, with letters of any script in the name and in the domain.
+The one definition for the masking, the audit check, the prompt check, the Conformance
+Suite and the simulator. It reads a run of characters once (linear on hostile text).
 """
 
 from __future__ import annotations

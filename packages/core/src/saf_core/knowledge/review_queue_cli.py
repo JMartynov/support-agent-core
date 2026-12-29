@@ -1,4 +1,4 @@
-"""``saf-cli kb`` — Curated KB Review Queue CLI (T-15 FR-15-05, EC-15-05, NFR-15-02).
+"""``saf-cli kb`` — Curated KB Review Queue CLI.
 
     saf-cli kb list --status draft --tenant t1 --db agent.db
     saf-cli kb show --id kbq-17-20261221T090000000000Z-1a2b3c4d --tenant t1 --db agent.db
@@ -113,7 +113,7 @@ def main(argv: Sequence[str]) -> int:
     try:
         args = _parser().parse_args(argv)
     except _UsageError as exc:
-        return _fail(f"invalid arguments: {mask(str(exc))}", 1)  # EC-15-05: exit code 1
+        return _fail(f"invalid arguments: {mask(str(exc))}", 1)  # Exit code 1
     except SystemExit as exc:  # --help
         return int(exc.code or 0) if isinstance(exc.code, int) else 1
     if not Path(args.db).is_file():

@@ -1,4 +1,4 @@
-"""Versioned pricing registry (T-14 FR-14-04). Money is computed in code, never by a model.
+"""Versioned pricing registry. Money is computed in code, never by a model.
 
 The core ships **no prices**: rates change and are not verified here, so every rate comes from the
 operator's configuration (``llm.pricing`` in ``saf.yaml``), tagged with ``pricing_version`` and one

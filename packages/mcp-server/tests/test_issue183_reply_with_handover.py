@@ -1,4 +1,4 @@
-"""Issue #183: on a hand-over a short customer reply is prepared as well, and the note says so."""
+"""On a hand-over a short customer reply is prepared as well, and the note says so."""
 
 from __future__ import annotations
 

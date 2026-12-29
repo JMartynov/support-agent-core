@@ -1,4 +1,4 @@
-"""S-02: a database from before the generic names keeps its data, its search and its audit chain."""
+"""A database from before the generic names keeps its data, its search and its audit chain."""
 
 from __future__ import annotations
 

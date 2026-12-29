@@ -1,4 +1,4 @@
-"""T-12 multi-step checkpoints: PARTIAL_FAILURE without repeating or compensating (TC-12-09)."""
+"""Multi-step checkpoints: PARTIAL_FAILURE without repeating or compensating."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def test_ambiguous_later_step_is_partial_failure_and_keeps_ambiguous_row(tmp_pat
     assert result.not_started == (2,) and s2.posts == 0
     assert r.status(1) == "AMBIGUOUS"  # the unknown outcome is kept for the human
     reasons = [q.reason for q in r.queue.requests]
-    assert reasons == ["AMBIGUOUS_WRITE_OUTCOME"]  # queued once (review T12-R3)
+    assert reasons == ["AMBIGUOUS_WRITE_OUTCOME"]  # queued once
 
 
 def test_failure_of_step_0_is_not_partial(tmp_path: Path) -> None:

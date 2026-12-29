@@ -100,7 +100,7 @@ _WRITERS: Mapping[Kind, Callable[[McpBackend, NoteRequest], Awaitable[WriteOutco
 
 
 def offered_kinds(backend: McpBackend) -> tuple[Kind, ...]:
-    """``note`` belongs to the staff chat (H-10)."""
+    """``note`` belongs to the staff chat."""
     return tuple(kind for kind in FIELDS if kind != "note" or backend.chat_stages is not None)
 
 
@@ -130,7 +130,7 @@ def _refused(kind: Kind, reasons: list[str]) -> Exception:
 
 
 def describe_content(backend: McpBackend) -> str:
-    """The description of ``content``, with the topics of this installation (issue #62)."""
+    """The description of ``content``, with the topics of this installation."""
     texts: dict[Kind, str] = {
         "note": (
             '{"text": at most 2000 characters, only facts the tools returned; "engineer_facts": '

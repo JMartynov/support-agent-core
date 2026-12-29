@@ -1,6 +1,6 @@
-"""Issue #45: a rejected ``triage.topic`` tells the model which values are accepted.
+"""A rejected ``triage.topic`` tells the model which values are accepted.
 
-Contract (T-10 section 13, [proposed]): the topic of a triage section must be a configured label;
+Contract ([proposed]): the topic of a triage section must be a configured label;
 ``null``, ``""`` and a missing topic are rejected like an unknown label. ``next_step`` lists the
 ordinary topics first (at most ``TOPIC_LIST_LIMIT``) and the stop topics separately, in full, as
 "always go to a human". With no ordinary topic (a default ``PolicyFile``: only the default stop
@@ -87,7 +87,7 @@ def test_omitted_triage_is_accepted(tmp_path: Path, proposal: dict[str, Any]) ->
 
 @pytest.mark.parametrize("topic", ["general", "", None])
 def test_default_policy_leads_with_omitting_triage(tmp_path: Path, topic: str | None) -> None:
-    """Issue #45's own setup: no policy files, so only the four default stop topics exist."""
+    """No policy files, so only the four default stop topics exist."""
     h = Harness(tmp_path, [CLEAN], core=_core())
     assert h.backend.settings.allowed_topics == tuple(STOP.split(", "))
     step = _rejected_topic(_propose(h, {"triage": {"topic": topic}, "draft": DRAFT}), h)

@@ -1,4 +1,4 @@
-"""Issue #97, the approver's side: a prepared reply ends with its ticket."""
+"""The approver's side: a prepared reply ends with its ticket."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The releasing side (issue #261): looks at one picture for the person, and records the release.
+"""The releasing side: looks at one picture for the person, and records the release.
 
 Used by ``saf-cli picture`` only. Nothing here can be reached through the MCP server.
 """

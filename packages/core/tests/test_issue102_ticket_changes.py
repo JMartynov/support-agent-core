@@ -1,4 +1,4 @@
-"""Issue #102: a ticket is changed only after a person approved exactly this change."""
+"""A ticket is changed only after a person approved exactly this change."""
 
 from __future__ import annotations
 
@@ -453,7 +453,7 @@ def test_a_refused_plan_is_no_proof_of_a_change(b: Bench) -> None:
 
 
 def test_an_approval_with_an_unknown_field_changes_nothing(b: Bench) -> None:
-    """Issue #127: a newer program may have limited it."""
+    """A newer program may have limited it."""
     approval = b.approved()
     with b.records.store._transaction() as conn:
         conn.execute("ALTER TABLE change_approvals ADD COLUMN only_queue TEXT")

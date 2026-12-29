@@ -1,4 +1,4 @@
-"""Issue #250: the company's rules reach Claude without the support chat too."""
+"""The company's rules reach Claude without the support chat too."""
 
 from __future__ import annotations
 

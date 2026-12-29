@@ -1,4 +1,4 @@
-"""Is there a value near words about login data (issue #73)?
+"""Is there a value near words about login data?
 
 A sentence about their *state* ("the password is wrong") holds none. Closed lists on purpose: every
 other word after "the password is" may be the password itself, and so may a word near the sentence

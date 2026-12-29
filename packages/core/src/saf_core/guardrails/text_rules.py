@@ -1,4 +1,4 @@
-"""Search untrusted text with the tenant's regular expressions, under a time limit (issue #58).
+"""Search untrusted text with the tenant's regular expressions, under a time limit.
 
 A pattern from the tenant's configuration can be very slow on a crafted text, and Python cannot
 stop a running ``re`` search: it holds the interpreter lock, so neither a thread nor a signal

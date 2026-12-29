@@ -1,4 +1,4 @@
-"""Harmless sentences about passwords the reply rules must not refuse (issue #64): "do not send us
+"""Harmless sentences about passwords the reply rules must not refuse: "do not send us
 any passwords", "we never need them", "send the file again with the password removed".
 
 A closed list. A warning can also hide a request ("not by email, use the chat"), so the sentences

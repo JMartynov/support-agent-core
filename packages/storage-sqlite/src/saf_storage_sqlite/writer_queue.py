@@ -1,4 +1,4 @@
-"""Single-writer queue: all writes go through one connection on one thread (NFR-04-02)."""
+"""Single-writer queue: all writes go through one connection on one thread."""
 
 from __future__ import annotations
 

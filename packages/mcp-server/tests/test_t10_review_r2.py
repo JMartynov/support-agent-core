@@ -1,4 +1,4 @@
-"""T-10 review round 2: regression tests for A1-A4 and the security nits."""
+"""Regression tests for A1-A4 and the security nits."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def test_a3_retry_after_unknown_outcome_only_reconciles(tmp_path: Path) -> None:
     again = _propose(h, cid)
     assert again["status"] == "UNKNOWN_OUTCOME"
     assert h.adapter.post_calls == 1 and h.notes("t_clean") == []  # no second POST
-    # H-01: the shared ledger keeps an unknown outcome RECONCILING until its window ends.
+    # The shared ledger keeps an unknown outcome RECONCILING until its window ends.
     assert h.rows("SELECT status FROM execution_ledger") == [{"status": "RECONCILING"}]
 
 
@@ -111,14 +111,14 @@ def test_a3_failed_lookup_keeps_the_row_ambiguous(tmp_path: Path) -> None:
 
     h.adapter.find_note_by_correlation_id = limited  # type: ignore[method-assign]
     assert _propose(h, cid)["status"] == "UNKNOWN_OUTCOME"
-    # H-01: a failed lookup proves nothing; the step stays open (RECONCILING), never FAILED.
+    # A failed lookup proves nothing; the step stays open (RECONCILING), never FAILED.
     assert h.rows("SELECT status FROM execution_ledger") == [{"status": "RECONCILING"}]
 
 
 def test_a3_pending_row_is_never_posted_blindly(tmp_path: Path) -> None:
     h = Harness(tmp_path, [CLEAN])
     cid = _ready(h)
-    _lease_elsewhere(h, cid)  # another writer holds the step (H-01: T-12 lease)
+    _lease_elsewhere(h, cid)  # another writer holds the step (lease)
     # Round 3: a PENDING row whose lease is still valid reports IN_PROGRESS.
     assert _propose(h, cid)["status"] == "IN_PROGRESS"
     assert h.adapter.post_calls == 0
@@ -190,7 +190,7 @@ def test_nit_kill_switch_file_is_re_read_on_change(tmp_path: Path) -> None:
     _write_kill(kill, True, 1_000_000)
     cfg = tmp_path / "saf.yaml"
     cfg.write_text("core:\n  kill_switch_file: kill_switch.yaml\n", encoding="utf-8")
-    # H-01: the server uses the core's OrgKillSwitch (T-14) instead of its own watcher.
+    # The server uses the core's OrgKillSwitch instead of its own watcher.
     watcher = OrgKillSwitch.from_config(load_config(cfg, env={}))
     assert watcher is not None and watcher.current().ai_enabled(TENANT) is True
     h = Harness(tmp_path, [CLEAN])

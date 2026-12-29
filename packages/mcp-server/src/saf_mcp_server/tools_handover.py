@@ -1,4 +1,4 @@
-"""Notes of the kind ``handover``: the hand-over to a person and its notes (issues #57 and #113).
+"""Notes of the kind ``handover``: the hand-over to a person and its notes.
 
 A hand-over with other facts is stored as an additional note that names the earlier one, because no
 adapter can change a note. A repeat of the same call finds its own note: the marker ends in a hash
@@ -64,7 +64,7 @@ PART = ".part"
 #: [proposed] For the whole ticket, next to ``mcp.max_handover_notes`` for one state of it: a
 #: session must not fill a ticket with notes. The first note of a new state is always written.
 MAX_PER_TICKET = 20
-#: Written by the server from its own records, never from what the model says (issue #183).
+#: Written by the server from its own records, never from what the model says.
 DRAFT_WAITS = (
     "A draft reply to the customer was waiting for approval when this note was written. It was "
     "not sent; a person must read and approve it."

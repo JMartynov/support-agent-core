@@ -1,6 +1,6 @@
-"""Contracts of the LLM layer (T-06, extended by T-14): request, response, client port, errors.
+"""Contracts of the LLM layer: request, response, client port, errors.
 
-``LLMResponse`` follows T-14 section 5. Amounts are estimates in ``currency`` (the column is called
+Amounts in ``LLMResponse`` are estimates in ``currency`` (the column is called
 ``estimated_cost_usd`` for historical reasons; no exchange rates are applied). The response carries
 IDs, counts and hashes only — never the prompt.
 """
@@ -14,10 +14,10 @@ from typing import Any, Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict
 
 Purpose = Literal["investigate", "triage", "draft", "handoff"]
-#: T-14 model tiering: ``fast`` (triage, cheap/local models) and ``reasoning`` (frontier models).
+#: Model tiering: ``fast`` (triage, cheap/local models) and ``reasoning`` (frontier models).
 Tier = Literal["fast", "reasoning"]
 AI_UNAVAILABLE = "AI_UNAVAILABLE"
-#: G-06: ``llm.paid_calls``. Paid calls are refused unless the owner decides otherwise.
+#: ``llm.paid_calls``. Paid calls are refused unless the owner decides otherwise.
 PaidCalls = Literal["refused", "allowed_with_daily_limit", "allowed_without_limit"]
 PAID_CALLS_REFUSED = "PAID_CALLS_REFUSED"
 DAILY_LIMIT_REACHED = "DAILY_LIMIT_REACHED"
@@ -29,9 +29,9 @@ class LLMError(Exception):
 
     ``transient`` marks a provider-side failure that says the provider is unhealthy: a
     connection error or timeout, HTTP 5xx or 429. Only those count for ``llm_provider_cb``; a
-    4xx, an unparsable answer or a configuration error is our request's problem (T-13 R1-3).
+    4xx, an unparsable answer or a configuration error is our request's problem.
     ``retry_after`` is the provider's ``Retry-After`` hint in seconds (429/503), if it sent one.
-    ``failed_attempts``: set by the router, which may have tried several models (G-05).
+    ``failed_attempts``: set by the router, which may have tried several models.
     """
 
     failed_attempts: int | None = None
@@ -55,20 +55,20 @@ class ForbiddenCredentialError(LLMError):
 
 
 class UnsupportedAuthModeError(ForbiddenCredentialError):
-    """FR-14-01: a consumer subscription / OAuth credential or auth mode (fail closed)."""
+    """A consumer subscription / OAuth credential or auth mode (fail closed)."""
 
     code = "UNSUPPORTED_AUTH_MODE"
 
 
 class DataResidencyViolationError(LLMError):
-    """FR-14-07: ``enforce_eu_or_local_only`` is on and an upstream is not an allowed EU or
+    """``enforce_eu_or_local_only`` is on and an upstream is not an allowed EU or
     local endpoint. Raised while the configuration is loaded, before any request."""
 
     code = "DATA_RESIDENCY_VIOLATION"
 
 
 class PaidCallRefusedError(LLMError):
-    """G-06: the model is neither on this computer nor on a listed local host, or it is a cloud
+    """The model is neither on this computer nor on a listed local host, or it is a cloud
     model of Ollama, so a call may cost money. Nothing was sent."""
 
     code = PAID_CALLS_REFUSED
@@ -107,7 +107,7 @@ class DailyLimitNotCheckedError(PaidCallRefusedError):
 
 
 class AIUnavailableError(LLMError):
-    """FR-14-06: every upstream of the chain failed or its breaker is OPEN."""
+    """Every upstream of the chain failed or its breaker is OPEN."""
 
     code = AI_UNAVAILABLE
 
@@ -131,7 +131,7 @@ class LLMRequest:
 
 
 class LLMResponse(BaseModel):
-    """T-14 section 5 (``latency_ms`` kept from T-06). ``provider``, ``region`` and
+    """``provider``, ``region`` and
     ``static_prefix_hash`` default to empty for single clients outside the router."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -147,7 +147,7 @@ class LLMResponse(BaseModel):
     currency: str | None = None
     pricing_version: str | None = None
     fallback_used: bool = False
-    failed_attempts: int = 0  # before this answer: sent, but not answered (G-05)
+    failed_attempts: int = 0  # before this answer: sent, but not answered
     cache_invalidated_on_model_switch: bool = False
     static_prefix_hash: str = ""
     latency_ms: int = 0

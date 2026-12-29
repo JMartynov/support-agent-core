@@ -1,4 +1,4 @@
-"""The rules read the custom fields that a connector sends (issue #171)."""
+"""The rules read the custom fields that a connector sends."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def test_the_name_of_a_field_is_not_searched(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("incomplete", [False, True])
 def test_fields_of_a_ticket_that_is_too_long_are_not_read(incomplete: bool, tmp_path: Path) -> None:
-    """It goes to a person anyway, and reading them took many seconds (review of #177)."""
+    """It goes to a person anyway, and reading them took many seconds."""
     fields = {"Log": "I want a refund " * (MAX_CHARS // 16 + 1)}
     harness = Harness(tmp_path, [ticket("t1", "S", "B", custom_fields=fields)], rule_based())
     bundle = asyncio.run(harness.adapter.get_ticket_bundle("t1"))

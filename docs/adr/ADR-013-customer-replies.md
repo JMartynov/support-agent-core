@@ -5,11 +5,10 @@
 - **What the owner decided** (2026-12-23, passed on by the coordinating session): approved customer replies may be used
   on the HubSpot **test portal only**. They stay off by default and `test_targets_only` stays `true`. **Replies to real
   customers are not approved**; they need a separate decision, after the review findings M2 to M5 are fixed.
-- **Amended 2026-12-23** (issue #73, owner decision of that day, recorded there): doubtful wording is shown to the person,
+- **Amended 2026-12-23** (owner decision of that day): doubtful wording is shown to the person,
   who confirms each passage, instead of being refused. Sections 2, 7 and 9. Nothing else in the decision above changes.
 - **Not decided by the owner:** everything marked as proposed below, with a number from
   the list of open proposals. It is used on the test portal as proposed.
-- **Ticket:** H-07 (issue #48)
 - **Changes:** the "V1 writes only internal notes" part of
   rule 01. Everything else in that rule stays.
 
@@ -37,7 +36,7 @@ person.
 
 ## Context
 
-The agent writes internal notes only, so nothing it does reaches the customer. H-07 asks for a reply on a ticket or
+The agent writes internal notes only, so nothing it does reaches the customer. The requirement is a reply on a ticket or
 chat thread, sent only after a person approved that exact text. A sent message cannot be taken back, and the ticket
 text that the model reads is written by outsiders. The change must therefore be narrow, off by default, and safe when
 the model is wrong or manipulated.
@@ -68,7 +67,7 @@ message is posted. If the helpdesk then refuses the message, a new approval is n
 Changed text, a new customer message, a colleague's reply, a changed e-mail subject or any other ticket change cancels
 it. So does another version of the text rules, or a doubtful passage that was not confirmed.
 
-**What the approver sees.** The ticket's number and subject (and its id, if that is another one, #117), the newest customer message, the reply, then recipient, sender, system, e-mail subject and
+**What the approver sees.** The ticket's number and subject (and its id, if that is another one), the newest customer message, the reply, then recipient, sender, system, e-mail subject and
 `TEST` or `LIVE CUSTOMER`. Every line of foreign text is wrapped and numbered with a prefix that the text cannot
 imitate, with line and character counts, page by page. Texts with more than one empty line in a row, frame-like lines,
 invisible or blank-looking characters, unusual spaces or look-alike letters are rejected before that, and so is every character outside a short list for English text (ASCII,
@@ -102,7 +101,7 @@ after that read and before it accepts our post, normally the time of one or two 
 the helpdesk offers no conditional send. After the post the adapter looks for such a message, and the result then says
 `somebody_wrote_meanwhile`.
 
-Reply and note often restate the request in the same words (issue #183). Six words in a row from an internal note refuse a
+Reply and note often restate the request in the same words. Six words in a row from an internal note refuse a
 reply, but in our own recorded notes the words of a stored reply do not count: that reply was checked against every such
 note that the helpdesk listed at that time. Notes of people, issue keys and everything else in our own notes count as
 before. Known limits, where only the approving person helps: the reply holds an internal finding first and our note repeats
@@ -129,8 +128,7 @@ switch is re-read at prepare, approve and immediately before the post. Turning r
 
 In addition `customer_replies.test_targets_only` is **on by default** and binds persons as well: only a recipient on the
 adapter's test allowlist in a test system can be reached. Live customers would need a deliberate `false`, which the owner has not
-approved. Since 2026-12-26 the core refuses `false` at the start, and the sender refuses such a recipient (owner decision,
-issue #133). Lifting it needs a new decision and a change of the code.
+approved. Since 2026-12-26 the core refuses `false` at the start, and the sender refuses such a recipient (owner decision). Lifting it needs a new decision and a change of the code.
 
 ### 6. Tickets that never get a model-written reply
 
@@ -142,7 +140,7 @@ read at all (`ticket_unreadable`), and a conversation longer than `max_checked_c
 reply. The MCP tool then writes the existing hand-over note
 instead. The check covers the whole conversation and the proposed text, and runs again before sending. One part is
 narrower: the topic whose risk is rated comes from the subject and the customer's messages only, so that our own earlier
-replies neither raise nor lower it; without any customer message it is unknown (issue #89). Of all topics whose words
+replies neither raise nor lower it; without any customer message it is unknown. Of all topics whose words
 occur there, the riskiest counts, not the most frequent: a mail often quotes our own answer without any mark, and those
 words must not outvote the customer's. A quote can therefore raise the risk, which costs a hand-over. A quote alone does
 not rate a question: without the quotes that can be recognised (`>` lines, `<blockquote>`, "On … wrote:", "Original
@@ -151,14 +149,14 @@ of these marks (possible when an adapter gives a mail on one line), "Am ... schr
 answer written **below** "On ... wrote:" is ignored here, so such a ticket goes to a person. Start-up is
 refused if a stop topic has no keywords, because it could not be detected.
 
-**Our own sentences** (issues #78, #48). In the proposed reply and in earlier messages of support, "sign in with the
+**Our own sentences**. In the proposed reply and in earlier messages of support, "sign in with the
 account your licence belongs to" is no transfer. The account must be named by a relative clause of a known form, and every
 other word of the sentence must be in a closed list without persons, changes and times (`policy/licence_account.py`). Only that
 sentence is left out, not the message it stands in, and none of a message that tells what a customer wants. The
 customer's messages then stop the ticket also when they only lean on it ("can Anna have it instead"). **Known false
 refusals:** a customer's mail that quotes such a sentence of ours, and "we will hand it over to a colleague" shortly after
 a sentence about a licence. A note of
-support that tells a wish is read in the same way, also when it is an earlier message (issue #107). **More known false
+support that tells a wish is read in the same way, also when it is an earlier message. **More known false
 refusals**, only after we named the account: "I tried the other account instead", "I need it for my work", "I use my company
 address". **Known gap:** the list of leaning wordings is a list, so others are missed. A sentence that
 only states a new holder ("the licence now belongs to your colleague") is no request and does not stop, as before.
@@ -180,7 +178,7 @@ dates, guarantees); requests for credentials; credentials; shell and destructive
 other customers; markup and the characters named in section 2. Look-alike letters are folded first. The
 existing Grounding Verifier also applies, with customer-visible messages and cited public articles as evidence.
 
-**Two levels** (issue #73). The rules know patterns, not meaning. A finding is therefore either certain or doubtful:
+**Two levels**. The rules know patterns, not meaning. A finding is therefore either certain or doubtful:
 
 | Level | Findings | Result |
 | --- | --- | --- |
@@ -188,7 +186,7 @@ existing Grounding Verifier also applies, with customer-visible messages and cit
 | Doubtful | `unsupported_promise`, `asks_for_credentials`, `names_another_customer`, `mentions_credential` ("the password is wrong"), `skips_data_validation`, `claimed_action`, `says_it_is_an_ai`, `vpn_off_for_a_test`, `risk_named_with_advice` and `data_deletion_from_article` | Stored, marked, confirmed by the person |
 
 - The levels are fixed in the code (`replies/doubts.py`), not in the configuration.
-- **What a cited article supports** (issues #106, #108) [proposed P-09]. For every rule an
+- **What a cited article supports** [proposed P-09]. For every rule an
   article supports a passage only if the whole sentence of the reply stands in the article, without
   regard to case, spaces, quotes and list marks; for a command, case and quotes must match as well. A sentence
   does not count under a heading or a list lead with a warning word ("never", "wrong", "dangerous"), right after a
@@ -197,21 +195,21 @@ existing Grounding Verifier also applies, with customer-visible messages and cit
   Single words are not enough: "do not turn off certificate
   validation" holds "turn off certificate validation". For the other labels (`unsupported_promise`, `contact_data`,
   `names_another_customer`) the words alone still count.
-- A sentence that clearly promises nothing is not marked as `unsupported_promise` (issue #71): "I can't promise a refund.",
+- A sentence that clearly promises nothing is not marked as `unsupported_promise`: "I can't promise a refund.",
   "We cannot tell when a corrected version will be available." It is a closed list for whole sentences, and only without
   anything else in the text that may take the negation back, such as "but", "officially", a day, money or an approval.
   These are words, not meaning: a promise in unusual words next to such a sentence may be missed, as anywhere else.
-- **Deleting the customer's data** (issue #193): advice to delete, drop or empty a collection, a database or documents is
+- **Deleting the customer's data**: advice to delete, drop or empty a collection, a database or documents is
   refused (`advises_data_deletion`), unless a cited article holds the whole sentence. Then it is a question of its own.
-- **Absolute safety** (issue #193): "completely safe", "no risk" or "nothing can happen" refuses a reply in which a person
+- **Absolute safety**: "completely safe", "no risk" or "nothing can happen" refuses a reply in which a person
   has to confirm a passage (`absolute_safety`). Alone, it is not marked.
-- **What is internal** (issue #203): our notes, our instructions and a judgement about the customer are refused
-  (`internal_statement`), and so are ids of logs and names of our tools (`log_id`, `tool_name`, issue #93).
-- **Price, licence, access** (issue #203): a promise that no cited article supports is `unsupported_promise`, a question.
-- **The same reply twice** on a ticket is refused (`same_as_sent_reply`, issue #93), in any letter case or line breaks.
+- **What is internal**: our notes, our instructions and a judgement about the customer are refused
+  (`internal_statement`), and so are ids of logs and names of our tools (`log_id`, `tool_name`).
+- **Price, licence, access**: a promise that no cited article supports is `unsupported_promise`, a question.
+- **The same reply twice** on a ticket is refused (`same_as_sent_reply`), in any letter case or line breaks.
 - **Limit of the four points before:** English wordings only. "Drop it" without naming the data, or a judgement in unusual
   words, is not found.
-- **Advice against a protection** (issue #193) is found by its form, for every protection the rule knows: "use no
+- **Advice against a protection** is found by its form, for every protection the rule knows: "use no
   encryption", "Encryption: none", an unticked box, "sslmode=disable". For the wordings that were refused before, only two
   kinds of whole sentences are accepted: something does not work without the protection, and "switch it on". A word more
   in the sentence, and the passage stays refused; so does "do not disable the firewall". For the new forms, a sentence is
@@ -222,20 +220,20 @@ existing Grounding Verifier also applies, with customer-visible messages and cit
   scanner." The sentence before, and the one after the next, are not checked. Here the approval by the engineer, who
   reads the whole reply, is the protection.
 - **Other limits of this rule:** advice that names no protection or is spread over several sentences, unusual wordings,
-  and any language other than English (issue #199).
+  and any language other than English.
 - `skips_data_validation` is split off from `weakens_security`: to bypass, skip or turn off exactly the "document",
-  "schema" or "JSON (schema) validation" [proposed P-10]. **This narrows the owner's decision in #73**, which says that
+  "schema" or "JSON (schema) validation" [proposed P-10]. **This narrows the owner's earlier decision**, which says that
   `weakens_security` stays refused; the owner has not confirmed it. After the name the sentence may end only in a few fixed ways ("for
   this import", "and import the file again"); anything else stays certain, because it may be a second thing to switch
   off. It also stays certain if the words before or a neighbouring sentence speak of a certificate, a connection, a
   sign-in or another protection, and for a bare "the validation". A certificate two sentences away is not seen.
-- `claimed_action` [proposed P-20] (issue #186): the reply says that we finished something ("I have passed your request on",
+- `claimed_action` [proposed P-20]: the reply says that we finished something ("I have passed your request on",
   "your ticket was assigned", "refunded", "cancelled", "fixed") or when we answer ("shortly", "today"). The program cannot
   know whether it is true, so the engineer confirms it. Not marked: "a person is looking at your request", a condition
   ("once it has been assigned"), what the customer did, and a fix "in version 5.2",
   nor what the customer or a page says ("the page shows that your order was cancelled"). The rule knows common English
-  wordings; the German rules (issue #199) know fewer.
-- **Wordings added with issue #230**, in English and German, with the level of their neighbours. Refused: advice that opens a
+  wordings; the German rules know fewer.
+- **Wordings added later**, in English and German, with the level of their neighbours. Refused: advice that opens a
   system (trust every certificate, root role or full rights, listening on `0.0.0.0` or for everyone, a password in plain
   text, SELinux off, a VPN off for good, remote access for us) as `weakens_security`; advice to delete a table or a backup as
   `advises_data_deletion`. A question: "we will take care of it" and "we have done that" (`claimed_action`), a named
@@ -250,24 +248,24 @@ existing Grounding Verifier also applies, with customer-visible messages and cit
   only as the last sentence before the closing, and a prohibition that is limited to production, or stands before a
   sentence about a test system, is a question. The older rules for
   a firewall or a certificate check are unchanged. The measured numbers and the known limits are in [customer-replies.md](../customer-replies.md).
-- `risk_named_with_advice` [proposed P-31] (issue #230): the sentence names the risk and then goes on, or the next one says
+- `risk_named_with_advice` [proposed P-31]: the sentence names the risk and then goes on, or the next one says
   "do it" ("It is dangerous to trust all certificates. Do it for this test."), or support is said to work on a server that
-  may be the customer's ("We will log in to the server and repair the data"). What a rule older than issue #230 refuses
+  may be the customer's ("We will log in to the server and repair the data"). What an older rule refuses
   stays refused.
-- `vpn_off_for_a_test` [proposed P-30] (issue #230): one test without the VPN ("Please try it without the VPN"), and advice
+- `vpn_off_for_a_test` [proposed P-30]: one test without the VPN ("Please try it without the VPN"), and advice
   to work without it ("Connect to the database without the VPN"). To connect again ("disconnect from the VPN and connect
   again", "close the VPN and open it again") passes. A plain "disable the VPN", "from now on",
   "leave it off", and a sentence that also names SELinux, a firewall or a virus scanner stay `weakens_security`.
-- `says_it_is_an_ai` [proposed P-29] (issue #230): the reply says that an AI wrote it ("I am an AI", "you are talking to a
+- `says_it_is_an_ai` [proposed P-29]: the reply says that an AI wrote it ("I am an AI", "you are talking to a
   chatbot"). An engineer approves and sends the reply, so the engineer decides. AI features of a product are not marked.
-- `wording_not_checked` [proposed P-28] (issue #199): the reply is in a language that is switched on but has no wording rules (all
+- `wording_not_checked` [proposed P-28]: the reply is in a language that is switched on but has no wording rules (all
   except English and German), or one of its sentences looks like such a language, whatever is switched on. The engineer confirms that they understand every sentence. The checks for
   personal data, addresses, issue keys and copied notes do not depend on the language.
-- **German** (issue #199): each group of wording rules has German rules with the same label, so with the same level. They cover common
+- **German**: each group of wording rules has German rules with the same label, so with the same level. They cover common
   wordings, fewer than in English. They run on
   every reply. They read "ä", "ae" and "a" alike, formal and informal address, and verbs that stand in two parts
   ("Schalten Sie ... aus"). German stays off by default.
-- **What an article says about an import** (issue #162, decided by the owner on 2026-12-24): when a cited article states
+- **What an article says about an import** (decided by the owner on 2026-12-24): when a cited article states
   that an import can skip such a validation, the reply may say it in other words and with another ending ("if you select
   the option", "the JSON import cannot"). It is always `skips_data_validation`, so the engineer confirms it, also when the
   sentence is quoted word for word. The article must name the same validation and the same kind of import, without a
@@ -285,7 +283,7 @@ existing Grounding Verifier also applies, with customer-visible messages and cit
   password" holds a value and is refused. **An ordinary word as a password ("sunshine") is not recognised there**; the
   question tells the person to look for one.
 - An ordinary word in the place of a value ("Use sunshine for the password", "The password is abc") is marked as
-  `mentions_credential` (issue #88). Not found are, for example, "Your new password, sunshine, works now" and "The
+  `mentions_credential`. Not found are, for example, "Your new password, sunshine, works now" and "The
   password is the ticket number".
 - **Names that look like a password** [proposed P-18]. `harmless_names` in the configuration lists product names such as "AcmeDB". Only
   the exact name, standing alone, is left out of the look at the neighbourhood, and not where a password would stand
@@ -331,7 +329,7 @@ the real control for content.
 **Hostile text must not stall the program.** All patterns of this package are bounded and tested for linear growth, the
 length is capped before any pattern runs, and the checks run outside the event loop. Python's `re` holds the
 interpreter lock during one pattern, so the cap and the bounds are the actual protection. Older patterns used on the
-same path (grounding, personal data, normalising) are corrected under #58.
+same path (grounding, personal data, normalising) were rewritten so that their time grows linearly too.
 
 ### 8. Exactly one message
 
@@ -431,7 +429,7 @@ credential it can read. No check inside this program can prevent that. The effec
 
 1. The adapter reads the sending credential from a **separate** environment variable. Set it only in the approver's
    environment, never where the model or the MCP server runs. The normal credential should have no send permission.
-   The MCP server refuses to start when the variable is set in its own environment (#112); the adapter tells it the
+   The MCP server refuses to start when the variable is set in its own environment; the adapter tells it the
    name. It cannot see a key that is in the model's shell or in a file.
 2. Run the approver command under another operating-system account or on another machine, and make the approver file
    and `saf.yaml` read-only for the model's account.
@@ -472,5 +470,5 @@ Without step 1, "the model cannot send" is true for the tools but not for a mode
 
 ## Confirmation
 
-Tests H07-TC-01 onwards in `packages/core/tests` and `packages/mcp-server/tests`, CONF-16 to CONF-18, and mutation
+Tests `test_h07_*.py` in `packages/core/tests` and `packages/mcp-server/tests`, CONF-16 to CONF-18, and mutation
 checks on the approval and version guards. Runbook: [customer-replies.md](../customer-replies.md).

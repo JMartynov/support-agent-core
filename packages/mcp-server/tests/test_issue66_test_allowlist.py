@@ -1,4 +1,4 @@
-"""Issue #66: ``mcp.test_ticket_allowlist`` limits a test run to its own tickets."""
+"""``mcp.test_ticket_allowlist`` limits a test run to its own tickets."""
 
 from __future__ import annotations
 
@@ -132,7 +132,8 @@ def test_a_text_that_is_no_ticket_id_is_not_stored(h: SearchHarness, typed: str)
 
 
 def test_an_attempt_from_an_open_ticket_chat_is_recorded_as_well(h: SearchHarness) -> None:
-    """Issue #164 refuses the same write; the test run needs the record with the ticket."""
+    """``write_only_to_open_ticket`` refuses the same write; the test run needs the
+    record with the ticket."""
     h.backend.test_ticket_allowlist = frozenset({MINE})
     h.ok("read_ticket:guide", {"ticket_id": MINE})
     assert CODE in answer(h, "write_note:handover", OTHER)[1]

@@ -1,4 +1,4 @@
-"""Issue #103: "which other tickets does this customer have?" with the part ``other_tickets``."""
+"""The question "which other tickets does this customer have?" with the part ``other_tickets``."""
 
 from __future__ import annotations
 

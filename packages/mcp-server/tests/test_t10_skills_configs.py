@@ -1,4 +1,4 @@
-"""T-10 TC-10-13 (product skills budget) and TC-10-14 (example MCP client configs)."""
+"""Product skills budget and example MCP client configs."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ EXPECTED = {
     "ticket-weekly-digest",
 }
 TOOLS = {"read_ticket", "search_knowledge", "write_note"}
-#: The skills work with every connector, so they name no helpdesk and no product (issue #118).
+#: The skills work with every connector, so they name no helpdesk and no product.
 BRAND = re.compile(r"hubspot|hubapi|os[\s._-]?ticket", re.I)
 HIDDEN_NETWORK = re.compile(
     r"\b(?:curl|wget|Invoke-WebRequest|fetch\()|https?://(?!127\.0\.0\.1)", re.I
@@ -68,7 +68,7 @@ def test_tc_10_13_skills_carry_the_mode_b_safety_rules() -> None:
         assert "<untrusted_customer_email>" in text, path
         assert "correlation_id" in text, path
         assert "unknown_outcome" in lowered and "do not retry" in lowered, path
-        # H-01: a repeat with the same arguments only checks; the skill defers to next_step.
+        # A repeat with the same arguments only checks; the skill defers to next_step.
         assert "next_step" in text and "same arguments" in lowered, path
         named = set(re.findall(r"`([a-z_]+)`", text)) & {t for t in TOOLS}
         unknown = {n for n in re.findall(r"`([a-z]+(?:_[a-z]+){2,})\(?", text)} - TOOLS
@@ -88,7 +88,7 @@ def test_tc_10_13_budget_check_catches_a_brand_mention() -> None:
     assert not HIDDEN_NETWORK.search("http://127.0.0.1:8765/mcp")
 
 
-# ------------------------------------------------------------------ TC-10-14
+# ------------------------------------------------------------------
 
 
 def _load(name: str) -> dict[str, Any]:

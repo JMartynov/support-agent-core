@@ -1,4 +1,4 @@
-"""Issue #80: the rules read every decoding stage, the model gets the text as it was typed."""
+"""The rules read every decoding stage, the model gets the text as it was typed."""
 
 from __future__ import annotations
 

@@ -120,7 +120,7 @@ def _label_problem(name: str, max_len: int = 64) -> str | None:
 
 class PolicyFile(BaseModel):
     """Merged content of ``core.policy_files`` (unknown keys are ignored). Topic names and flags
-    end up in audit records as labels, so they must be labels (T-12 review R8-1)."""
+    end up in audit records as labels, so they must be labels."""
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
@@ -140,7 +140,7 @@ class PolicyFile(BaseModel):
     wait_markers: list[str] = Field(default_factory=lambda: list(DEFAULT_WAIT_MARKERS))
     waiting_client_statuses: list[str] | None = None
     waiting_staff_statuses: list[str] | None = None
-    #: Statuses in which nobody waits, such as "closed" (issue #111). A status in none of the three
+    #: Statuses in which nobody waits, such as "closed". A status in none of the three
     #: lists makes the waiting time unknown.
     not_waiting_statuses: list[str] | None = None
     cluster_rule: ClusterRules = Field(default_factory=ClusterRules)
@@ -155,7 +155,7 @@ class PolicyFile(BaseModel):
 
     @model_validator(mode="after")
     def _patterns_are_safe(self) -> PolicyFile:
-        """Issue #58: a pattern that cannot work or is known to explode is refused at start."""
+        """A pattern that cannot work or is known to explode is refused at start."""
         found = ((name, rule_problem(pattern)) for name, pattern in _policy_patterns(self))
         problems = [f"{name} {problem}" for name, problem in found if problem is not None]
         if problems:
@@ -195,11 +195,11 @@ class KillSwitch(BaseModel):
         return bool(tenant.get("ai_enabled", self.default.get("ai_enabled", False)))
 
     def customer_replies_enabled(self, tenant_id: str) -> bool:
-        """H-07: off unless the tenant's own entry turns it on (a default does not count)."""
+        """Off unless the tenant's own entry turns it on (a default does not count)."""
         return self.tenants.get(tenant_id, {}).get("customer_replies_enabled", False)
 
     def ticket_changes_enabled(self, tenant_id: str) -> bool:
-        """Issue #102: off unless the tenant's own entry turns it on (a default does not count)."""
+        """Off unless the tenant's own entry turns it on (a default does not count)."""
         return self.tenants.get(tenant_id, {}).get("ticket_changes_enabled", False)
 
 
@@ -213,7 +213,7 @@ def _kill_switch(data: Mapping[str, Any]) -> KillSwitch:
 
 
 class MemorySettings(BaseModel):
-    """``core.memory`` (H-02): short summaries of a customer's earlier tickets."""
+    """``core.memory``: short summaries of a customer's earlier tickets."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -227,7 +227,7 @@ class CoreSettings(BaseModel):
 
     policy: PolicyFile = Field(default_factory=PolicyFile)
     kill_switch: KillSwitch = Field(default_factory=KillSwitch)
-    #: T-14: the resolved ``core.kill_switch_file``; the runner re-reads it when it changes.
+    #: The resolved ``core.kill_switch_file``; the runner re-reads it when it changes.
     kill_switch_file: Path | None = None
     rubric: str = ""
     knowledge_visibility: Literal["public", "internal"] = "internal"

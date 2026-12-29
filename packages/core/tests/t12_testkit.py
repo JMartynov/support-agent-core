@@ -1,5 +1,5 @@
-"""Shared helpers for the T-12 reliability tests: a fake clock with an instant ``sleep`` and a
-scripted remote write/lookup pair (NFR-12-01: 180-300 s windows run in milliseconds)."""
+"""Shared helpers for the reliability tests: a fake clock with an instant ``sleep`` and a
+scripted remote write/lookup pair (180-300 s windows run in milliseconds)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Issue #199: a reply in a language without wording rules never passes silently [proposed]."""
+"""A reply in a language without wording rules never passes silently [proposed]."""
 
 from __future__ import annotations
 

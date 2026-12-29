@@ -1,4 +1,4 @@
-"""Issue #145: no address of a Markdown picture survives, in reference style either."""
+"""No address of a Markdown picture survives, in reference style either."""
 
 from __future__ import annotations
 

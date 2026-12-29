@@ -1,4 +1,4 @@
-"""The order of the work list and the reason for each place (H-20). Fixed rules, no model.
+"""The order of the work list and the reason for each place. Fixed rules, no model.
 
 1. The customer does not wait for us (our answer is the last word): always at the end.
 2. Otherwise: overdue, then longer than our own limit, then waiting, then not known.

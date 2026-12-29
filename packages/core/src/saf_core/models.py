@@ -1,4 +1,4 @@
-"""Typed contracts of the headless core (T-06 section 5, FR-06-01, FR-06-06).
+"""Typed contracts of the headless core.
 
 Every model is a frozen Pydantic v2 model. Proposals coming from the LLM forbid unknown fields, so
 a ``confidence`` field (or any other extra key) is a schema error, never a safety gate.
@@ -111,15 +111,15 @@ class PolicyDecision(Frozen):
 
 
 class SlaFacts(Frozen):
-    """Deterministic numbers and flags (No LLM Math, FR-06-03)."""
+    """Deterministic numbers and flags (No LLM Math)."""
 
-    #: ``None``: not known (issue #111). Never read it as 0 or as "not overdue".
+    #: ``None``: not known. Never read it as 0 or as "not overdue".
     waiting_client_min: int | None = None
     waiting_staff_min: int | None = None
-    #: The part that is certain, if the total is not known (issue #135). Never the total.
+    #: The part that is certain, if the total is not known. Never the total.
     waiting_client_at_least_min: int | None = None
     waiting_staff_at_least_min: int | None = None
-    #: What the messages prove (issue #174). ``unanswered_*`` only with "unanswered".
+    #: What the messages prove. ``unanswered_*`` only with "unanswered".
     last_customer_message: Literal["answered", "unanswered", "unknown"] = "unknown"
     unanswered_since: datetime | None = None
     unanswered_min: int | None = None

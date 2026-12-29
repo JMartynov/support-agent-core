@@ -1,4 +1,4 @@
-"""H-02: what a hand-over said is kept and shown with the customer's other tickets."""
+"""What a hand-over said is kept and shown with the customer's other tickets."""
 
 from __future__ import annotations
 

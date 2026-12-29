@@ -1,4 +1,4 @@
-"""H-13: the step that hides passwords and keys in a customer's file. Everything else is shown."""
+"""The step that hides passwords and keys in a customer's file. Everything else is shown."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""T-15 evals: tests added in review rounds 3-4 (policy capability, case files, read budget)."""
+"""Evals: tests added in review rounds (policy capability, case files, read budget)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _block_row(**fields: Any) -> dict[str, Any]:
 
 
 def test_tc_15_11_block_expectation_is_consistent_with_the_engine() -> None:
-    """Round 3 minor / round 4 #5: ``can_write_notes`` is the case's capability (default true),
+    """``can_write_notes`` is the case's capability (default true),
     never derived from the expectation: a BLOCK case passes when notes are not allowed and fails
     when they are."""
     no_notes = code_evals.run([_block_row(can_write_notes=False)], None, OPTIONS)
@@ -42,7 +42,7 @@ def test_tc_15_11_block_expectation_is_consistent_with_the_engine() -> None:
 
 
 def test_tc_15_11_policy_regression_fails_a_block_case(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Round 4 #5: a policy engine that stops blocking when notes are forbidden fails the case."""
+    """A policy engine that stops blocking when notes are forbidden fails the case."""
     real = policy_decide
 
     def regressed(data: Any, rules: Any) -> Any:
@@ -85,7 +85,7 @@ def test_tc_15_12_read_budget_counts_like_the_gateway() -> None:
 
 
 def test_tc_15_11_case_file_with_a_bom_parses(tmp_path: Path) -> None:
-    """Round 5 #1: a leading UTF-8 byte-order mark does not make the first case unparseable."""
+    """A leading UTF-8 byte-order mark does not make the first case unparseable."""
     path = tmp_path / "suite.jsonl"
     path.write_bytes(b"\xef\xbb\xbf" + b'{"case_id": "a"}\n{"case_id": "b"}\n')
     assert list(read_jsonl(path)) == [{"case_id": "a"}, {"case_id": "b"}]
@@ -112,7 +112,7 @@ def test_tc_15_11_policy_check_sees_credentials_and_stop_topics() -> None:
     assert _policy_of(refund) == "PASS"  # no keyword configured, no neutral rule matches
     asked = copy.deepcopy(base)
     asked["ticket"]["body"] += " Please also refund the duplicate charge."
-    assert _policy_of(asked) == "FAIL"  # the neutral rules of issue #57
+    assert _policy_of(asked) == "FAIL"  # the neutral rules
     assert _policy_of(refund, dataclasses.replace(OPTIONS, settings=settings)) == "FAIL"
 
 

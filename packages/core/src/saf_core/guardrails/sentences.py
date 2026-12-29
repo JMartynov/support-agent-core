@@ -1,7 +1,7 @@
-"""Parts shared by the neutral wording rules (issue #57): sentences and bounded word gaps.
+"""Parts shared by the neutral wording rules: sentences and bounded word gaps.
 
 The rules look at one sentence at a time and, for words such as "one" or "it", at the sentences
-before it. Every repeat is bounded, so the rules stay linear on hostile text (issue #58).
+before it. Every repeat is bounded, so the rules stay linear on hostile text.
 """
 
 from __future__ import annotations

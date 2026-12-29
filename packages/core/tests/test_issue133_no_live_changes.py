@@ -1,4 +1,4 @@
-"""Issue #133 for ticket changes: the code refuses changes in a real helpdesk, whatever the
+"""For ticket changes: the code refuses changes in a real helpdesk, whatever the
 configuration says. Only a change of ``LIVE_CHANGES_APPROVED``, after a decision of the owner,
 lifts it."""
 

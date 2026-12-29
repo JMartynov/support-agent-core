@@ -1,4 +1,4 @@
-"""Conformance check of adapter API 2.2: CONF-28, a sent reply in the timeline (core #86)."""
+"""Conformance check of adapter API 2.2: CONF-28, a sent reply in the timeline."""
 
 from __future__ import annotations
 

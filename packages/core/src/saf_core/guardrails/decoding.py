@@ -1,4 +1,4 @@
-"""Two readings of one message (issue #80): what the rules read, and what is shown.
+"""Two readings of one message: what the rules read, and what is shown.
 
 An adapter returns text that was decoded once: ``&lt;b&gt;`` is what the customer typed. The rules
 must also see what is behind such a reference (``re&#102;und``), so they read every decoding stage
@@ -40,7 +40,7 @@ def rule_text(text: str) -> str:
 
 def left_out(text: str) -> str:
     """The header lines of forwarded mails at every stage. Nobody is shown them, but a hostile
-    instruction or a secret in one must still be found (issue #173)."""
+    instruction or a secret in one must still be found."""
     lines: list[str] = []
     for stage in _stages("\n".join(header_lines(text))):
         add_missing(lines, stage)
@@ -70,7 +70,7 @@ def _removed(before: str, masked: str) -> set[str]:
 
 def _without_earlier(typed: str, masked: Sequence[str], chosen: int) -> str:
     """The chosen stage without the values that only an earlier stage recognised: a decoded letter
-    in front of a password hides that it is one (issue #99). Whole words are hidden, and a value
+    in front of a password hides that it is one. Whole words are hidden, and a value
     that an earlier stage removed wherever it appears."""
     text = masked[0]
     removed = _removed(typed, text)

@@ -1,4 +1,4 @@
-"""Which passwords the lines of a file hold (H-13): what must not be repeated in a ticket.
+"""Which passwords the lines of a file hold: what must not be repeated in a ticket.
 
 Narrow on purpose. An ordinary word taken for a password would disturb every later note, so a value
 counts only directly behind its name or in the login of a link, and only when it looks like one.

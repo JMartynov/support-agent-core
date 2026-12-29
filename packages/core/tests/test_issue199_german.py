@@ -1,4 +1,4 @@
-"""Issue #199: the wording rules for a customer reply in German. All sentences are made up."""
+"""The wording rules for a customer reply in German. All sentences are made up."""
 
 from __future__ import annotations
 

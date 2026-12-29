@@ -1,4 +1,4 @@
-"""Small made-up pictures for tests, without a program for pictures (issue #261).
+"""Small made-up pictures for tests, without a program for pictures.
 
 ``HIDDEN`` stands for what real pictures carry unseen: the name of a computer or a place.
 """
