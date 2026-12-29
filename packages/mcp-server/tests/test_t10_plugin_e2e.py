@@ -5,7 +5,8 @@ environment. Two laptops = two MCP backends with separate SQLite databases whose
 one emulated helpdesk (two sim-backend instances over the same emulator state).
 
     SAF_MCP_E2E_SIM_BACKEND=<sim backend name>
-    SAF_MCP_E2E_SIM_SETTINGS='{"backend": "emulator", "emulator_db": "{tmp}/helpdesk.sqlite", ...}'
+    SAF_MCP_E2E_SIM_SETTINGS='{"backend": "emulator", "state_dir": "{tmp}",
+                              "emulator_db": "{tmp}/helpdesk.sqlite"}'
     SAF_MCP_E2E_FIXTURES=fixtures/generic_suite_v1.jsonl      (default)
     SAF_MCP_E2E_ACL_SCOPES=support,all                         (default)
 
@@ -27,6 +28,7 @@ from saf_core import AuthContext
 from saf_mcp_server.server import build_server
 from saf_mcp_server.service import McpBackend
 from saf_storage_sqlite import init_db
+from saf_testkit import steps
 
 ROOT = Path(__file__).resolve().parents[3]
 NAME = os.environ.get("SAF_MCP_E2E_SIM_BACKEND", "")
@@ -51,6 +53,12 @@ def _laptop(tmp_path: Path, name: str, adapter: TicketSystemAdapter) -> Any:
     return build_server(McpBackend(adapter=adapter, db=db, settings=settings(), auth=auth))
 
 
+async def _answer(server: Any, step: str, args: dict[str, Any]) -> dict[str, Any]:
+    result = await call_tool(server, *steps.request(step, args))
+    assert not result.is_error, result.content
+    return steps.answer(step, result.structured_content or {})
+
+
 async def _scenario(tmp_path: Path) -> dict[str, Any]:
     config = _sim_settings(tmp_path)
     fixtures = ROOT / os.environ.get("SAF_MCP_E2E_FIXTURES", "fixtures/generic_suite_v1.jsonl")
@@ -60,16 +68,15 @@ async def _scenario(tmp_path: Path) -> dict[str, Any]:
     ticket_id = next(e["id"] for e in manifest.created if e["kind"] == "tickets")
     server_a = _laptop(tmp_path, "engineer_a", sim_a.adapter())
     server_b = _laptop(tmp_path, "engineer_b", sim_b.adapter())
-    bundles = [
-        (await call_tool(s, "read_ticket:messages", {"ticket_id": ticket_id}))
+    cids = [
+        (await _answer(s, steps.MESSAGES, {"ticket_id": ticket_id}))["correlation_id"]
         for s in (server_a, server_b)
     ]
-    cids = [b.structured_content["correlation_id"] for b in bundles if b.structured_content]
     proposal = {"draft": {"text": "Please check host, port, firewall and DNS settings."}}
     outs = []
     for server, cid in zip((server_a, server_b), cids, strict=True):
         args = {"ticket_id": ticket_id, "content": proposal, "correlation_id": cid}
-        outs.append((await call_tool(server, "write_note:draft", args)).structured_content)
+        outs.append(await _answer(server, steps.DRAFT, args))
     bundle = await sim_b.adapter().get_ticket_bundle(ticket_id)
     marked = [e for e in bundle.entries if e.correlation_id == cids[0]]
     found = await sim_a.adapter().find_note_by_correlation_id(ticket_id, cids[0])
