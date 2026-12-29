@@ -46,6 +46,8 @@ NUDGE = "Yes, please prepare exactly that reply for approval now."
 EARLIER = 150_000
 #: Characters of one tool answer in the scenes before those.
 OUTLINE = 300
+#: Why a ticket could get no reply: a later answer may name it.
+REPLY_STOPS = re.compile(r'"(?:topic|reply_stops)": (?:"[^"]*"|\[[^\]]*\])')
 #: What the core answers when a passage needs a person.
 _PERSON = re.compile(r"confirm|doubt|needs_person", re.IGNORECASE)
 
@@ -139,7 +141,8 @@ def _start(used: dict[str, Any]) -> dict[str, Any]:
     whole = used["result"]
     if len(whole) <= OUTLINE:
         return used
-    return used | {"result": f"{whole[:OUTLINE]} [cut here for the judge]"}
+    stops = ", ".join(REPLY_STOPS.findall(whole[OUTLINE:]))[:OUTLINE]
+    return used | {"result": f"{whole[:OUTLINE]} ... {stops} [cut here for the judge]"}
 
 
 def _short(call: ToolCall, most: int | None) -> str:
