@@ -188,7 +188,7 @@ The skills in [`skills/`](../../skills) are plain, readable Markdown (no hidden 
 
 | Skill | Purpose |
 | --- | --- |
-| `ticket-triage` | Topic, priority, missing facts → internal note |
+| `ticket-triage` | Topic, priority, missing facts, attached files and the recommended next action → internal note |
 | `ticket-reply-draft` | Staff-only reply draft from verified knowledge |
 | `ticket-l1-l2-handoff` | Handoff card and dry-run change plan |
 | `ticket-handover` | Hand-over to a colleague (asked, tried, promised, next step) and shift summary |

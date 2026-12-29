@@ -795,13 +795,18 @@ async def _propose(
         text = _proposal_text(proposal)
         return await reject_ungrounded(run, ["ungrounded_entities"], text, proposed)
     run.topic = backend.riskier_topic(proposed, run.view.client_text)
+    return await _write_proposal(run, call, proposal)
+
+
+async def _write_proposal(run: WriteRun, call: WriteCall, proposal: NoteProposal) -> WriteOutcome:
+    """The proposal is grounded; the policy decides how much of it the note may hold."""
     decision = await gate(run, _proposal_text(proposal))
     if decision.action == "BLOCK":
         return run.finish("BLOCKED")
     auto = decision.action == "AUTO_INTERNAL_NOTE"
     if not auto:
         run.marker += WARNING_SUFFIX
-    sla = await backend.sla(run.view, run.topic)
+    sla = await call.backend.sla(run.view, run.topic)
     if auto and proposal.triage:
         # On a risky ticket nothing is refused: the warning note must be written.
         wrong = next_action.problems(proposal.triage, run.view.bundle, sla)

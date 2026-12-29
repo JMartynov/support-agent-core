@@ -61,16 +61,21 @@ def _incomplete(triage: TicketTriage) -> list[str]:
     if triage.next_action is None:
         used = triage.reason or triage.information or triage.missing or triage.after_that
         return ["triage.next_action: required with the fields about the next step"] if used else []
-    found = []
-    if not triage.reason.strip():
-        found.append("triage.reason: required with next_action")
-    if triage.information is None:
-        found.append("triage.information: required with next_action")
-    elif (triage.information == "missing") != bool(triage.missing):
-        found.append('triage.missing: list what is missing, only with information "missing"')
-    if triage.after_that == triage.next_action:
-        found.append("triage.after_that: another step than next_action expected")
-    return found
+    told = triage.information is not None
+    fits = (triage.information == "missing") == bool(triage.missing)
+    rules = (
+        (bool(triage.reason.strip()), "triage.reason: required with next_action"),
+        (told, "triage.information: required with next_action"),
+        (
+            fits or not told,
+            'triage.missing: list what is missing, only with information "missing"',
+        ),
+        (
+            triage.after_that != triage.next_action,
+            "triage.after_that: another step than next_action expected",
+        ),
+    )
+    return [text for kept, text in rules if not kept]
 
 
 def _contradictory(triage: TicketTriage) -> list[str]:

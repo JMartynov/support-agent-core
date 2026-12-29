@@ -34,6 +34,23 @@ and, if your company uses it, `prepare_customer_reply`.
 
 You first get a summary: what is known, what is missing, what was found and where, and the next step.
 
+## Start with triage
+
+For a new ticket type `/ticket-triage 4711` (the product skills must be installed) or ask "Triage ticket 4711". Claude
+names topic and priority and recommends **one next action**, with the reason. The same goes into an internal note.
+
+| Next action | What you do then |
+| --- | --- |
+| Check the attached file | Say yes, and Claude reads it. It opens no file before you agree |
+| Ask the customer | Claude lists what is missing. Say yes, and it prepares one message that asks for all of it |
+| Reply with the solution | Say yes, and it prepares the reply from the article it found |
+| Hand over to second level | Everything needed is known, but no article helps. Claude writes the card for the specialists |
+| Check the other ticket | Another ticket may be about the same problem |
+| Wait for the customer | We have already asked and there is no answer yet |
+| A person decides | A sensitive topic, or something the assistant must not decide |
+
+It is a recommendation: nothing happens until you say so, and you can always do something else.
+
 ## What you can ask
 
 - "What do we know about this error?" · "What was already tried?" · "Is this a duplicate?"
