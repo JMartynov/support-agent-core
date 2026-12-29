@@ -13,7 +13,9 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
 from saf_core.config import PolicyFile
-from saf_core.models import DraftReplyProposal, HandoffCard, TriageProposal
+from saf_core.models import DraftReplyProposal, HandoffCard
+
+from .next_action import LABELS, TicketTriage
 
 ITEM_LIMIT = 200  # HandoffCard checks the length of each item itself
 _LISTED_REASONS = 20
@@ -40,7 +42,12 @@ def proposal_description(topics: str) -> str:
         '"topic": required, a configured topic label',
         '"priority": "LOW", "MEDIUM" or "HIGH"',
         '"needs_handoff": true or false',
-        _text(TriageProposal, "summary"),
+        _text(TicketTriage, "summary"),
+        f'"next_action": the first that fits: {", ".join(LABELS)}',
+        _text(TicketTriage, "reason") + " (*)",
+        '"information": "complete", "missing" or "not_known" (*)',
+        _list(TicketTriage, "missing", "short texts, with the missing_fields"),
+        '"after_that": the step after it. (*) required with next_action',
     ]
     draft = [
         _text(DraftReplyProposal, "text") + ", required",
