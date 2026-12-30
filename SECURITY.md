@@ -25,4 +25,4 @@ allow marker outside `tests/`; gitleaks blocks secrets. The names of private pro
 look for them: the maintainers' own check does that before a publication. Internal prompts and customer names are not
 detected automatically and are checked in review.
 
-Response targets (acknowledgement, fix timelines) are not yet defined.
+Reports are read by the maintainer. This is a free project without a guarantee, so no response or fix time is promised.
