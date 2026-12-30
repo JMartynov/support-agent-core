@@ -20,6 +20,19 @@ MetadataField = Literal[
 ]
 
 
+#: Every connector states them, but no program reads them: they have no effect. They go with the
+#: next major version of the interface (3.0), because removing them breaks connectors.
+UNUSED_CAPABILITIES = frozenset(
+    {
+        "supports_webhooks",
+        "supports_incremental_cursor",
+        "supports_structured_timeline",
+        "supports_knowledge_write",
+        "supports_correlation_anchor",
+    }
+)
+
+
 class RateLimitProfile(BaseModel):
     """Client-side rate limit the adapter honours."""
 
@@ -32,7 +45,7 @@ class RateLimitProfile(BaseModel):
 
 
 class AdapterCapabilities(BaseModel):
-    """Capability flags; read once at start-up."""
+    """Capability flags; read once at start-up. Those in ``UNUSED_CAPABILITIES`` have no effect."""
 
     model_config = ConfigDict(extra="ignore", frozen=True)
 

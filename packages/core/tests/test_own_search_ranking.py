@@ -22,7 +22,7 @@ QUERY = "printer offline"
 
 
 def article(chunk_id: str, body: str, **more: Any) -> CanonicalKnowledgeItem:
-    given = {"source_type": "article", "visibility": "public", "status": "active"}
+    given: dict[str, Any] = {"source_type": "article", "visibility": "public", "status": "active"}
     given |= {"language": "en", "source_updated_at": NOW, "title": "Note"}
     return CanonicalKnowledgeItem(id=chunk_id, body=body, **{**given, **more})
 

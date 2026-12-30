@@ -113,13 +113,13 @@ What the adapter can do. The core reads this once at start-up and switches behav
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `supports_webhooks` | `Literal["none", "create_only", "full"]` | Push notifications available; `none` → core polls `pull_changes` |
-| `supports_incremental_cursor` | `bool` | `pull_changes` accepts a cursor and returns only changes after it |
+| `supports_webhooks` | `Literal["none", "create_only", "full"]` | Push notifications available. **Not used** |
+| `supports_incremental_cursor` | `bool` | `pull_changes` accepts a cursor and returns only changes after it. **Not used** |
 | `supports_internal_notes` | `bool` | Notes invisible to the customer can be written |
-| `supports_structured_timeline` | `bool` | Helpdesk returns typed timeline entries (vs. one text blob) |
+| `supports_structured_timeline` | `bool` | Helpdesk returns typed timeline entries (vs. one text blob). **Not used** |
 | `supports_customer_context` | `bool` | `get_customer_context` works (contact, organization, open sales) |
-| `supports_knowledge_write` | `bool` | Knowledge articles can be written back (unused in V1) |
-| `supports_correlation_anchor` | `bool` | A correlation ID can be stored with a note and found later |
+| `supports_knowledge_write` | `bool` | Knowledge articles can be written back. **Not used** |
+| `supports_correlation_anchor` | `bool` | A correlation ID can be stored with a note and found later. **Not used** |
 | `supports_optimistic_concurrency` | `bool` | `expected_version` is enforced (OCC) |
 | `supports_hard_abort_timeout` | `bool` | A write can be aborted with a guaranteed "not written" outcome |
 | `reconcile_window_sec` | `int` (> 0) | How long after a timed-out write the core keeps looking for it |
@@ -132,6 +132,10 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | `supports_ticket_search` | `bool`, default `False` | The adapter implements `TicketSearch` (§ 4.15, API 1.3) |
 | `ticket_list_updated` | `any_change` (default) or `last_contact` | What "updated" means in the ticket search (§ 4.15, rule 9) [proposed] |
 
+**Not used** means: every connector must state the value, but no program reads it, so it has no effect
+(`UNUSED_CAPABILITIES` in `capabilities.py`). State it truthfully. These five fields are to be removed with the next major
+version of the interface (3.0); removing them earlier would break connectors.
+
 **`RateLimitProfile`** **[spec]**: `requests_per_window: int`, `window_sec: int`, `max_concurrent_requests: int`,
 `daily_quota: int | None`.
 
@@ -140,7 +144,7 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | Method | Returns | Kind | Notes |
 | --- | --- | --- | --- |
 | `get_capabilities()` | `AdapterCapabilities` | read | Must not call the network more than once |
-| `pull_changes(cursor: str \| None)` | `ChangeBatch` | read | Deterministic order; no change skipped between pages or between calls (§ 4.1) |
+| `pull_changes(cursor: str \| None)` | `ChangeBatch` | read | Deterministic order; no change skipped between pages or between calls (§ 4.1). Required, but no program calls it yet |
 | `get_ticket_bundle(ticket_id)` | `CanonicalTicketBundle` | read | Allowlisted and capped at ~2,000 tokens |
 | `get_ticket_version(ticket_id)` | `str` (version token) | read | Cheap; used for OCC before every write |
 | `list_audit_events(ticket_id, since: datetime \| str \| None)` | `list[CanonicalAuditEvent]` | read | Status/owner/group/priority changes |
@@ -197,6 +201,9 @@ class TicketSystemAdapter(Protocol):
 ## 4. Canonical DTOs
 
 ### 4.1 `ChangeBatch` and `ChangedTicket` [proposed — spec defines behaviour, not fields]
+
+No program calls `pull_changes` yet, whatever `supports_webhooks` says; only the conformance suite does (CONF-04, CONF-22).
+The method stays required, because it is meant for an automatic mode that looks for changed tickets by itself.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
