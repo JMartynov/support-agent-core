@@ -446,8 +446,9 @@ class ArticleDraft(Out):
     #: Only before it is stored, so that the engineer can read it.
     text: str | None = None
     scope: str
+    language: str
     visibility: Literal["internal"] = "internal"
-    #: Stands for exactly this title, text and scope.
+    #: Stands for exactly this title, text, scope and language.
     confirm: str | None = None
 
 

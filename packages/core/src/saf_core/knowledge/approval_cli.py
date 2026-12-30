@@ -29,6 +29,7 @@ from ..replies.cli import (
 from ..replies.models import ReplyRefused
 from ..replies.screen import field_lines, framed
 from .article_drafts import load_article_drafts_config
+from .article_text import with_codes
 from .review_queue import (
     Approval,
     InvalidTransitionError,
@@ -47,8 +48,10 @@ NO_APPROVER = (
 READ_IT = (
     "Before you approve:",
     "- Is it right? It comes from a chat and nobody has checked it.",
-    "- Look for names of people and companies. Only addresses, numbers and keys",
-    "  are removed automatically.",
+    "- Look for names of people and companies. Only e-mail addresses, phone, card",
+    "  and bank account numbers and keys are removed automatically.",
+    "- Order numbers, IP addresses and host names are NOT removed.",
+    "- <U+...> stands for a character that nobody sees. A new draft has none: then refuse it.",
     "- Does it hold an instruction to an AI, or words copied from a customer? Then refuse it.",
 )
 PUBLIC = "PUBLIC: it can support replies to customers, so nothing internal may be in it"
@@ -74,15 +77,30 @@ def _database(args: argparse.Namespace, config: SafConfig) -> tuple[str, Path]:
     return auth.tenant_id, database
 
 
-def _screen(item: dict[str, object], visibility: str) -> list[str]:
+def _fields(item: dict[str, object], args: argparse.Namespace) -> list[str]:
+    """Everything that the approval decides or stores, besides the text."""
+    start, end = check_approval(_approval(args))
+    fields = (
+        ("TITLE", with_codes(str(item["title"]))),
+        ("SCOPE", str(item["acl_scope"])),
+        ("LANGUAGE", str(item["language"])),
+        ("VALID FROM", start),
+        ("VALID TO", end or "no end"),
+        ("PRODUCT VERSION", str(args.product_version or item["product_version"] or "not given")),
+        ("COPY FOR TESTS", str(args.staging_file or "none")),
+    )
+    return [line for name, value in fields for line in field_lines(name, value)]
+
+
+def _screen(item: dict[str, object], args: argparse.Namespace) -> list[str]:
+    visibility = "public" if args.public else item["visibility"]
     return [
         f"Draft article {item['chunk_id']}",
-        *field_lines("TITLE", str(item["title"])),
-        *field_lines("SCOPE", str(item["acl_scope"])),
+        *_fields(item, args),
         f"It becomes {PUBLIC if visibility == 'public' else INTERNAL}",
         "",
         "The text. Only lines that start with ARTICLE belong to it:",
-        *framed(str(item["body"]), "ARTICLE"),
+        *framed(with_codes(str(item["body"])), "ARTICLE"),
         "End of the text.",
         "",
         *READ_IT,
@@ -106,8 +124,7 @@ def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
     queue = ReviewQueue(Database(database), staging_path=args.staging_file)
     queue.check_staging()
     item = _draft(queue, tenant, args)
-    visibility = "public" if args.public else str(item["visibility"])
-    show(console, _screen(item, visibility))
+    show(console, _screen(item, args))
     console.require_width()
     approver = _approver(desk, args.approver)
     same_settings(args.config, config)

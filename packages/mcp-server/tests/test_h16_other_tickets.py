@@ -198,6 +198,7 @@ NOT_REMEMBERED = {
     "TicketRead.values",
     "WorkItem.reason",
     "WorkList.note",
+    "WriteOutcome.article",
     "WriteOutcome.correlation_id",
     "WriteOutcome.next_step",
 }

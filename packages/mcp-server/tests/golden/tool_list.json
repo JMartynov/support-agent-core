@@ -1006,6 +1006,9 @@
         ],
         "default": null
        },
+       "language": {
+        "type": "string"
+       },
        "scope": {
         "type": "string"
        },
@@ -1031,7 +1034,8 @@
       },
       "required": [
        "title",
-       "scope"
+       "scope",
+       "language"
       ],
       "title": "ArticleDraft",
       "type": "object"
@@ -3156,6 +3160,9 @@
         ],
         "default": null
        },
+       "language": {
+        "type": "string"
+       },
        "scope": {
         "type": "string"
        },
@@ -3181,7 +3188,8 @@
       },
       "required": [
        "title",
-       "scope"
+       "scope",
+       "language"
       ],
       "title": "ArticleDraft",
       "type": "object"

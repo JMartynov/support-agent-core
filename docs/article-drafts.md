@@ -22,14 +22,14 @@ The search does not find it until a person has approved it in a terminal window 
 ## Use it
 
 1. Say what is right and ask for it: "The port is 8443, not 443. Make an article of this."
-2. Claude shows title, text and scope. Read them. Nothing is stored before you agree.
+2. Claude shows title, text, scope and language. Read them. Nothing is stored before you agree.
 3. An approver runs in their own terminal:
 
    ```bash
    saf-cli kb approve --id <draft id> --approver <staff id> --reviewer <role> --effective-from <date>T00:00:00Z --config <saf.yaml>
    ```
 
-   The screen shows the whole text and who will see it. The passphrase approves it, nothing stops it.
+   The screen shows the whole text, who will see it, language, dates, product version and the file for tests. The passphrase approves it, nothing stops it.
 4. From then on `search_knowledge` finds it.
 
 Refuse a draft with `saf-cli kb reject`, withdraw an article with `saf-cli kb deprecate`. Both only take something away, so
@@ -38,8 +38,9 @@ they need no passphrase.
 ## What the approver has to look for
 
 - **Is it right?** It comes from a chat, and nobody has checked it. It can also hold a hidden instruction.
-- **Names of people and companies.** E-mail addresses, phone and card numbers and keys are removed automatically; names in
-  free text are not.
+- **Names of people and companies.** They are not removed automatically. Removed are e-mail addresses, phone, card and bank
+  account numbers and keys that the program recognises. **Not removed:** order numbers, IP addresses and host names.
+- **Characters that nobody sees.** The screen shows them as `<U+200B>`. A new draft has none, so refuse a draft with one.
 - **Internal or public.** A draft is always internal. With `--public` the article can support replies to customers, so
   nothing internal may be in it.
 
@@ -48,8 +49,11 @@ they need no passphrase.
 | Check | Result |
 | --- | --- |
 | Scope | The one of the ticket, no other one. A ticket without a scope: one of `mcp.acl_scopes`, the engineer chooses if there are several |
-| Words of the customer | Refused when 8 words in a row [proposed] stand in the customer's messages or form fields that the server has read. Shorter pieces, retold text and older messages that were not loaded are not recognised |
-| Another ticket's text | Refused as in a note |
+| Words of the customer | Refused when 8 words in a row [proposed] stand in the customer's messages or form fields that the server has read. Shorter pieces, retold text and older messages that were not loaded are not recognised. In Chinese, Japanese, Thai, Lao, Khmer and Burmese: 16 characters in a row [proposed] |
+| Text of an opened file of the ticket | Refused by the same rule, as far as the server has shown the file since its start |
+| Another ticket's text | Refused as in a note, also when the ticket search is off. After a restart the server does not know what it showed before. In a text without spaces between words a copy is not recognised. If the memory is full, no article is stored |
+| Characters that nobody sees | Refused with their codes: control and zero-width characters, variation selectors, blank fillers. This also refuses some emoji, and words in Persian or Indian scripts that need a joiner |
+| The same correction again | No second draft, also if two programs send it at the same time |
 | Hidden instructions in the ticket | No article from this ticket |
 | Link to the customer | Every draft is linked to the ticket's customer. `saf-cli gdpr delete-subject` deletes the draft and also the approved article. A ticket without a known customer gives no article |
 

@@ -19,6 +19,7 @@ from saf_core.replies.cli import Console
 from saf_mcp_server import server, tools_article
 from saf_mcp_server.auth import load_mcp_section
 from saf_mcp_server.server import build_server
+from test_h13_attachments import fetch, harness, read
 from test_h16_ticket_search import SearchHarness
 
 ARTICLE = "write_note:article"
@@ -216,17 +217,47 @@ def test_it_is_offered_only_when_it_is_switched_on(tmp_path: Path) -> None:
     assert h.call(ARTICLE, {"ticket_id": "t_widget", "content": CORRECTION}).is_error
 
 
+#: What approves, and every way to reach it from outside.
+APPROVES = frozenset({"approval_cli", "review_queue", "review_queue_cli", "ReviewQueue", "_queue"})
+
+
+def ways_to_approve(source: str) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            found |= {part for alias in node.names for part in alias.name.split(".")}
+        if isinstance(node, ast.ImportFrom):
+            found |= set((node.module or "").split("."))
+        if isinstance(node, ast.Attribute):
+            found.add(node.attr)
+    return found & APPROVES
+
+
 def test_no_tool_of_the_server_can_approve() -> None:
     """The server's code does not even know the module that approves, or the queue itself."""
-    for path in Path(saf_mcp_server.__file__).parent.glob("*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        named = {
-            f"{node.module}.{alias.name}"
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-            for alias in node.names
-        }
-        assert not [n for n in named if "approval_cli" in n or n.endswith(".ReviewQueue")], path
+    files = list(Path(saf_mcp_server.__file__).parent.rglob("*.py"))
+    assert len(files) > 20
+    for path in files:
+        assert not ways_to_approve(path.read_text(encoding="utf-8")), path
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from saf_core.knowledge import review_queue",
+        "from saf_core.knowledge import review_queue as harmless",
+        "import saf_core.knowledge.review_queue",
+        "import saf_core.knowledge.approval_cli as harmless",
+        "from saf_core.knowledge.review_queue import ReviewQueue",
+        "from saf_core.knowledge.review_queue import *",
+        "from saf_core.knowledge.approval_cli import approve",
+        "import saf_core.knowledge\nsaf_core.knowledge.review_queue.ReviewQueue",
+        "from saf_core.knowledge.article_drafts import ReviewQueue",
+        "drafts._queue.approve()",
+    ],
+)
+def test_every_way_to_the_approval_is_noticed(source: str) -> None:
+    assert ways_to_approve(source)
 
 
 def test_the_section_of_the_configuration_switches_it_on(
@@ -248,3 +279,81 @@ def test_a_ticket_outside_the_scopes_is_like_a_missing_one(tmp_path: Path) -> No
     args = {"correlation_id": "saf-1", "content": CORRECTION}
     hidden, missing = (h.call(ARTICLE, {**args, "ticket_id": i}) for i in ("t_board", "t_none"))
     assert hidden.is_error and text_of(hidden) == text_of(missing)
+
+
+@pytest.mark.parametrize("char", ["\ufe0f", "\U000e0100", "\u034f", "\u3164", "\u2800", "\u200b"])
+def test_hidden_characters_are_refused_and_named(h: Harness, char: str) -> None:
+    outcome = propose(h, text=f"Open{char} port 8443.")
+    assert outcome["reasons"] == ["hidden_characters"] and outcome["article"] is None
+    assert f"U+{ord(char):04X}" in outcome["next_step"] and drafts(h) == []
+
+
+def test_the_engineer_sees_the_language(h: Harness) -> None:
+    shown = propose(h, language="de")
+    assert shown["article"]["language"] == "de" and "language" in shown["next_step"]
+
+
+def test_a_scope_that_is_no_label_is_named(tmp_path: Path) -> None:
+    label = "Level 2 Support"
+    auth = AUTH.model_copy(update={"acl_scopes": (label,)})
+    h = switched_on(Harness(tmp_path, [ticket("t_l2", "Sync", SAID, acl_scope=label)], auth=auth))
+    outcome = propose(h, on="t_l2")
+    assert outcome["reasons"] == ["scope_not_usable"]
+    assert "scope" in outcome["next_step"] and "empty" not in outcome["next_step"]
+
+
+def test_an_approved_correction_again_needs_no_second_approval(h: Harness) -> None:
+    draft_id = stored(h)["article"]["draft_id"]
+    approve(h, draft_id)
+    again = stored(h)
+    assert again["reasons"] == ["already_approved", draft_id] and again["already_existed"] is True
+    assert "kb approve" not in again["next_step"] and "approved" in again["next_step"]
+    assert len(drafts(h)) == 1
+
+
+OTHER = ticket("t_other", "Printer", "The blue printer on floor nine eats every second invoice.")
+
+
+def test_another_ticket_is_remembered_without_the_ticket_search(tmp_path: Path) -> None:
+    h = switched_on(Harness(tmp_path, [WIDGET, OTHER]))
+    assert h.backend.ticket_search is None
+    h.ok("read_ticket", {"ticket_id": "t_other"})
+    outcome = propose(h, text="The blue printer on floor nine eats every second invoice.")
+    assert outcome["reasons"] == ["text_from_another_ticket"] and drafts(h) == []
+
+
+def test_a_full_memory_stores_nothing(h: Harness) -> None:
+    code = propose(h)["article"]["confirm"]
+    h.backend.other_tickets.full = True
+    outcome = propose(h, confirm=code)
+    assert outcome["reasons"] == ["other_tickets_not_checked"] and drafts(h) == []
+    assert "restart" in outcome["next_step"]
+
+
+def test_a_correction_shown_on_the_wrong_ticket_fits_the_right_one(tmp_path: Path) -> None:
+    h = switched_on(Harness(tmp_path, [WIDGET, OTHER]))
+    assert propose(h, on="t_other")["status"] == "DRY_RUN"
+    assert propose(h)["status"] == "DRY_RUN"
+
+
+def test_text_without_spaces_is_compared_by_characters(tmp_path: Path) -> None:
+    said = (
+        "\u661f\u671f\u4e00\u4e0a\u5348\u6211\u4eec\u7684\u540c\u6b65\u7a0b\u5e8f"
+        "\u7a81\u7136\u505c\u6b62\u5e76\u663e\u793a\u5947\u602a\u7684\u6d88\u606f"
+    )
+    h = switched_on(Harness(tmp_path, [ticket("t_cjk", "Sync", said)]))
+    copied = propose(h, on="t_cjk", text=f"\u95ee\u9898\uff1a{said[2:20]}\u3002")
+    assert copied["reasons"] == ["text_of_the_customer"]
+    assert propose(h, on="t_cjk", text=f"{said[:8]}\u3002")["status"] == "DRY_RUN"
+
+
+def test_text_of_an_opened_file_is_not_taken_over(tmp_path: Path) -> None:
+    h = switched_on(harness(tmp_path))
+    lines = "The scanner in our basement reports since\nMonday that every label is upside down"
+    h.adapter.attachment_files = {"f_log": lines.encode()}
+    fetch(h)
+    assert "basement" in read(h)["extract"]
+    copied = "In short: our basement reports since Monday that every label is upside down."
+    outcome = propose(h, on="t_files", text=copied)
+    assert outcome["reasons"] == ["text_of_a_file"] and drafts(h) == []
+    assert propose(h, on="t_files", text="Turn the label over.")["status"] == "DRY_RUN"

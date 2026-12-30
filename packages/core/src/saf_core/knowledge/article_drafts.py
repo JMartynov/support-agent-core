@@ -18,15 +18,17 @@ from saf_storage_sqlite import Database
 
 from ..config import SafConfig
 from ..replies.config import load_replies_config
-from .engine import QUEUE_PREFIX
 from .review_queue import (
     Feedback,
     KbCandidate,
     Proposal,
     ReviewQueue,
+    ReviewValidationError,
     check_proposal,
-    text_hash,
 )
+
+#: For callers that must not know the review queue, because it can approve.
+ArticleRefusedError = ReviewValidationError
 
 SECTION = "article_drafts"
 ACTION = "corrected_in_chat"
@@ -91,44 +93,19 @@ class ArticleDrafts:
     def __init__(
         self, db: Database, *, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     ) -> None:
-        self._db = db
         self._queue = ReviewQueue(db, clock=clock)
 
     def checked(self, title: str, body: str, acl_scope: str, language: str = "en") -> Article:
-        """``ReviewValidationError``: this can be no article. Stores nothing."""
+        """``ArticleRefusedError``: this can be no article. Stores nothing."""
         article = Article(title, body, acl_scope, language)
         return Article(*check_proposal(article.proposal()), acl_scope, language)
 
     def store(self, source: DraftSource, article: Article) -> tuple[KbCandidate, bool]:
-        """The draft, and whether the same one was there before."""
-        same = self._same(source, article)
-        if same is not None:
-            return self._queue.get(source.tenant_id, same), True
+        """The draft, and whether the same one was there before (then it can be approved)."""
         feedback = Feedback(
             ACTION,
             {"ticket_id": source.ticket_id, "title": article.title},
             run_id=source.run_id,
             subject_ref=source.subject_ref,
         )
-        number = self._queue.record_feedback(source.tenant_id, feedback)
-        return self._queue.propose(source.tenant_id, number, article.proposal()), False
-
-    def _same(self, source: DraftSource, article: Article) -> str | None:
-        conn = self._db.connect("default")
-        try:
-            row = conn.execute(
-                "SELECT chunk_id FROM knowledge_chunks WHERE tenant_id = ? AND subject_ref = ? "
-                "AND source_hash = ? AND acl_scope = ? AND status IN ('draft', 'active') "
-                "AND substr(chunk_id, 1, ?) = ?",
-                (
-                    source.tenant_id,
-                    source.subject_ref,
-                    text_hash(article.title, article.body),
-                    article.acl_scope,
-                    len(QUEUE_PREFIX),
-                    QUEUE_PREFIX,
-                ),
-            ).fetchone()
-        finally:
-            conn.close()
-        return None if row is None else str(row["chunk_id"])
+        return self._queue.propose_once(source.tenant_id, feedback, article.proposal())

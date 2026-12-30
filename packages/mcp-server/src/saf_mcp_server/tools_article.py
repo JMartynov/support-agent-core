@@ -12,7 +12,6 @@ Nothing is written to the ticket.
 from __future__ import annotations
 
 import json
-import unicodedata
 from collections.abc import Mapping
 from typing import Any
 
@@ -22,9 +21,10 @@ from saf_core.knowledge.article_drafts import (
     Article,
     ArticleDrafts,
     ArticleDraftsConfig,
+    ArticleRefusedError,
     DraftSource,
 )
-from saf_core.knowledge.review_queue import ReviewValidationError
+from saf_core.knowledge.article_text import unseen, with_line_breaks
 
 from . import other_tickets
 from .models import ArticleDraft, WriteOutcome
@@ -48,9 +48,9 @@ MAX_TOKENS = 1200
 
 NOT_SAVED = "Nothing was stored. "
 CONFIRM_STEP = NOT_SAVED + (
-    "Show the engineer title, text and scope exactly as in article. Only if they confirm them, "
-    "call again with the same content and confirm {code}. If they change anything, send the new "
-    "content without confirm."
+    "Show the engineer title, text, scope and language exactly as in article. Only if they "
+    "confirm them, call again with the same content and confirm {code}. If they change anything, "
+    "send the new content without confirm."
 )
 STORED_STEP = (
     "Stored as a draft. The search does not find it, and you cannot approve it. Tell the engineer: "
@@ -58,6 +58,10 @@ STORED_STEP = (
     "are not removed automatically: saf-cli kb approve --id {id} --approver <staff id> --reviewer "
     "<role> --effective-from {day}T00:00:00Z --config <saf.yaml>. It stays internal unless they "
     "add --public."
+)
+APPROVED_STEP = (
+    "Nothing new was stored: this correction is already an approved article ({id}). Tell the "
+    "engineer. It needs no other approval."
 )
 SCOPE_STEP = NOT_SAVED + "Ask the engineer who may see the article. Possible for scope: {scopes}."
 NO_SCOPE_STEP = NOT_SAVED + (
@@ -69,11 +73,20 @@ STEPS: Mapping[str, str] = {
     "ticket_not_readable": "The ticket could not be read, so the text cannot be checked.",
     "customer_not_known": "The ticket names no customer, so an erasure request could not find the "
     "article. Write it by hand in the helpdesk.",
+    "hidden_characters": "Title or text holds characters that nobody sees: {named}. Send it again "
+    "without them; an emoji can bring one along.",
+    "scope_not_usable": "The scope of the ticket cannot be the scope of an article: only letters, "
+    "digits and _ . : - without spaces. The administrator must change its name.",
     "not_an_article": "Title or text is empty, too long or holds an instruction to an AI.",
     "article_too_long": "Shorten the text, or make two articles of it.",
     "text_of_the_customer": "It repeats words of the customer. Say it in your own words, and of an "
     "error message give only the code or the first words.",
+    "text_of_a_file": "It repeats a file of the ticket. Say it in your own words, and of an error "
+    "message give only the code or the first words.",
     other_tickets.LABEL: "It repeats another ticket that you saw. Leave that out.",
+    other_tickets.LABEL_FULL: "This server has shown so many tickets that it can no longer check "
+    "for text of other tickets. Do not try again: tell the engineer to restart the server and "
+    "start a new chat.",
 }
 
 
@@ -114,24 +127,20 @@ async def _propose(run: WriteRun, raw: Mapping[str, Any]) -> WriteOutcome:
     assert scope is not None and run.backend.article_drafts is not None
     try:
         article = run.backend.article_drafts.checked(
-            _visible(content.title), _visible(content.text), scope, content.language
+            content.title, content.text, scope, content.language
         )
-    except ReviewValidationError:
-        return _refused(run, "not_an_article")
+    except ArticleRefusedError as exc:
+        reason = exc.reason if exc.reason in STEPS else "not_an_article"
+        return _refused(run, reason, named=unseen(with_line_breaks(content.title + content.text)))
     problem = await _foreign_text(run, article)
     if problem is not None:
         return _refused(run, problem)
     return await _confirmed(run, article, content.confirm)
 
 
-def _visible(text: str) -> str:
-    """Without characters that nobody sees: the engineer confirms what is stored."""
-    kept = (c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf", "Cs"))
-    return "".join(kept)
-
-
-def _refused(run: WriteRun, reason: str) -> WriteOutcome:
-    return run.finish("REJECTED", reasons=[reason], next_step=NOT_SAVED + STEPS[reason])
+def _refused(run: WriteRun, reason: str, named: str = "") -> WriteOutcome:
+    step = NOT_SAVED + STEPS[reason].format(named=named)
+    return run.finish("REJECTED", reasons=[reason], next_step=step)
 
 
 def _unusable(view: TicketView) -> str | None:
@@ -161,8 +170,12 @@ async def _foreign_text(run: WriteRun, article: Article) -> str | None:
     customer = [view.client_text, view.quoted_text, *(value for _, value in view.form_fields)]
     if any(other_tickets.shares_words(text, said, CUSTOMER_RUN) for said in customer):
         return "text_of_the_customer"
-    evidence = await session_evidence(run)
     others = run.backend.other_tickets
+    if other_tickets.shares_words(text, others.extracts(run.ticket_id), CUSTOMER_RUN):
+        return "text_of_a_file"
+    if others.full:
+        return other_tickets.LABEL_FULL
+    evidence = await session_evidence(run)
     copied = others.is_copied(text, run.ticket_id, evidence, view.client_text)
     return other_tickets.LABEL if copied else None
 
@@ -175,7 +188,7 @@ def _code(run: WriteRun, article: Article) -> str:
 async def _confirmed(run: WriteRun, article: Article, confirm: str | None) -> WriteOutcome:
     code = _code(run, article)
     run.content_hash = code
-    shown = ArticleDraft(title=article.title, scope=article.acl_scope)
+    shown = ArticleDraft(title=article.title, scope=article.acl_scope, language=article.language)
     if confirm != code:
         return run.finish(
             "DRY_RUN",
@@ -188,10 +201,12 @@ async def _confirmed(run: WriteRun, article: Article, confirm: str | None) -> Wr
     source = DraftSource(tenant, run.ticket_id, bundle.requester_ref, run.run_id)
     async with run.backend.marker_lock(f"article:{run.ticket_id}"):
         draft, existed = drafts.store(source, article)
+    waits = draft.status == "draft"
+    step = STORED_STEP if waits else APPROVED_STEP
     return run.finish(
         "WRITTEN",
-        reasons=["stored_as_draft", draft.chunk_id],
+        reasons=["stored_as_draft" if waits else "already_approved", draft.chunk_id],
         already_existed=existed,
         article=shown.model_copy(update={"draft_id": draft.chunk_id}),
-        next_step=STORED_STEP.format(id=draft.chunk_id, day=run.backend.now().date()),
+        next_step=step.format(id=draft.chunk_id, day=run.backend.now().date()),
     )

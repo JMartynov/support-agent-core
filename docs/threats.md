@@ -20,6 +20,7 @@ what that person can do. What really separates them is the key for sending and t
 | Customer, in a screenshot | The picture hides data or unpacks to a huge size | Off by default. A person looks at it and releases it; it is checked and rewritten first (`picture_release/`) | `packages/core/tests/test_issue261_picture_file.py::test_a_small_file_that_unpacks_to_a_huge_picture_is_refused` |
 | Colleague, in an internal note | An internal text is repeated to the customer | A reply may use only the ticket and public articles; internal text is refused | `packages/mcp-server/tests/test_internal_sources.py::test_a_reply_with_internal_text_is_refused` |
 | Author of an article, or a wrong correction | A wrong article supports a wrong reply | A draft is not found before a person approves it (`knowledge/review_queue.py`) | `packages/core/tests/test_curated_kb_queue.py::test_tc_15_09_draft_is_invisible_until_approved` |
+| Author of a correction | Characters that nobody sees carry an instruction past the person who approves | Such characters are refused, and the approval screen shows their codes (`knowledge/article_text.py`) | `packages/core/tests/test_article_approval.py::test_a_character_that_nobody_sees_is_refused_by_its_code` |
 
 ## What the model writes
 
@@ -39,7 +40,7 @@ what that person can do. What really separates them is the key for sending and t
 | User of another tenant | They find foreign articles or notes | Every query names the tenant and the access rule (`knowledge/`) | `packages/mcp-server/tests/test_t10_tools.py::test_tc_10_03_spoofed_tenant_is_rejected_and_search_stays_scoped` |
 | Somebody without the passphrase | They approve a reply | The approval is signed with a key from the passphrase (`replies/approvers.py`) | `packages/core/tests/test_h07_cli.py::test_h07_tc_41_wrong_or_empty_passphrase` |
 | Somebody who can write the approver file | They delete it and register themselves as the first approver | Each approval shows the fingerprint, and each registration by the command is recorded. The file itself is protected only by its access rights: **accepted** | `packages/core/tests/test_h07_cli.py::test_m5_approval_shows_who_is_registered_since_when` |
-| Somebody with access to the command and the database | They approve an article in the name of another person | The name is recorded, but nothing proves it | No test: [open](https://github.com/JMartynov/support-agent-core/issues/32) |
+| Somebody with access to the command | They approve an article in the name of another person | An interactive terminal and the passphrase of a registered approver (`knowledge/approval_cli.py`). Somebody who can write the database can change an article without them: **accepted** | `packages/core/tests/test_article_approval.py::test_without_the_passphrase_nothing_becomes_active` |
 | Another program or web page on the computer | It calls the MCP server over HTTP | Local address only, token, checks of `Host` and `Origin` (`http_security.py`) | `packages/mcp-server/tests/test_t10_transports.py::test_tc_10_11_evil_origin_is_forbidden` |
 | Somebody who can write the database | They change the audit trail | Each entry holds the hash of the one before; the saved end finds a deleted end (`reliability/audit_trail.py`) | `packages/core/tests/test_audit_trail_chain.py::test_tc_12_10_chain_verifies_then_reports_tampered_row` |
 

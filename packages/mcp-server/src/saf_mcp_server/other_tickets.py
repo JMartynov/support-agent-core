@@ -50,6 +50,7 @@ MIN_VALUE = 4
 #: new field is remembered unless somebody adds it here.
 OWN_FIELDS = frozenset(
     {
+        "article",  # what the model wrote: it can belong to another ticket than the open one
         "certainty",
         "correlation_id",
         "found_at",
@@ -79,6 +80,12 @@ OWN_FIELDS = frozenset(
 FILE_FIELDS = frozenset({"extract", "name"})
 _DATE = re.compile(r"\d{4}-\d\d-\d\d(?!\d)")
 _WORD = re.compile(r"\w+")
+#: Thai, Lao, Myanmar, Khmer, Japanese and Chinese are written without spaces between the words.
+_UNSPACED = re.compile(
+    "[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3041-\u30ff\u3400-\u9fff\U00020000-\U0003ffff]"
+)
+#: [proposed] About as much as eight words: a sentence, not a usual phrase.
+UNSPACED_RUN = 16
 #: Between two words. The dots inside "2026.11.0" are none.
 _BREAK = re.compile(r"[.,;:!?()]\s|\s\(|\n")
 #: After ``fold``: "Kündigung", "Kuendigung" and "Kundigung" are one spelling. Also "blue" loses its
@@ -132,11 +139,11 @@ def _around_dates(texts: Iterable[str]) -> list[str]:
     return [part for text in texts for part in _DATE.split(text)]
 
 
-def _runs(texts: Iterable[str], *sizes: int) -> frozenset[int]:
+def _runs(texts: Iterable[str], *sizes: int, unit: re.Pattern[str] = _WORD) -> frozenset[int]:
     """Runs of words within one text. Hashes, because the words would need much more memory."""
     return frozenset(
         hash(tuple(words[i : i + size]))
-        for words in map(_WORD.findall, map(_one_spelling, texts))
+        for words in map(unit.findall, map(_one_spelling, texts))
         for size in sizes
         for i in range(len(words) - size + 1)
     )
@@ -177,8 +184,13 @@ def _is_own(piece: list[str], own_runs: Collection[int]) -> bool:
 
 
 def shares_words(text: str, source: str, size: int) -> bool:
-    """Whether ``text`` repeats ``size`` words in a row of ``source``."""
-    return bool(_runs(_with_decoded(text), size) & _runs(_with_decoded(source), size))
+    """Whether ``text`` repeats ``size`` words in a row of ``source``, or in a script without spaces
+    ``UNSPACED_RUN`` characters."""
+    ours, theirs = _with_decoded(text), _with_decoded(source)
+    return bool(
+        _runs(ours, size) & _runs(theirs, size)
+        or _runs(ours, UNSPACED_RUN, unit=_UNSPACED) & _runs(theirs, UNSPACED_RUN, unit=_UNSPACED)
+    )
 
 
 @dataclass(frozen=True)
@@ -310,6 +322,11 @@ class OtherTickets:
         """For an internal note: does it repeat another ticket? Internal sources may be there."""
         return self._copied(note, ticket_id, allowed, own)
 
+    def extracts(self, ticket_id: str) -> str:
+        """What the files of the ticket showed, without line numbers."""
+        files = self._files.get(ticket_id, [])
+        return "\n".join(_unnumbered(name, bare) for name, bare in files if name == "extract")
+
     def _known(self, ticket_id: str, allowed: str) -> tuple[str, str]:
         """What the ticket itself says, without and with the line numbers of its files. The numbers
         may be copied with a text, but they allow no value: the model chooses them."""
@@ -355,10 +372,12 @@ def _repeats_a_subject(
 
 
 def _shows_other_tickets(backend: McpBackend) -> bool:
-    """A finder names other tickets too (part ``other_tickets``), also without the search."""
+    """A finder names other tickets too (part ``other_tickets``), also without the search. An
+    article is read on many tickets later, so then every ticket that was read counts."""
     if isinstance(backend.adapter, TicketFinder):
         return True
-    return backend.ticket_search is not None or backend.sources is not None
+    functions = (backend.ticket_search, backend.sources, backend.article_drafts)
+    return any(function is not None for function in functions)
 
 
 def remembering(backend: McpBackend, tool: Tool) -> Tool:
