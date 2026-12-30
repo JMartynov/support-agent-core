@@ -53,7 +53,7 @@ It compares the checkout with `origin/main` (`--base`): commits, uncommitted cha
 
 - Only the owner's Claude subscription, with the token from `claude setup-token` in `CLAUDE_CODE_OAUTH_TOKEN`. An API key,
   another provider or `--bare` is refused.
-- This is for test runs that a person starts. Rule 02 still forbids subscription tokens in background workers of the product.
+- This is for test runs that a person starts. The product itself must not use a subscription sign-in in background workers.
 - Known limit: the billing state is first known after the first model response, so one response is always made before the
   guards on the event stream can act.
 - `Sessions.check()` must succeed before a real session, and needs `Budget(max_sessions=...)` and a progress file. The

@@ -40,9 +40,8 @@ SKIP_DIRS = frozenset(
 )
 PHP_SUFFIXES = frozenset({".php", ".phtml", ".php3", ".php4", ".php5", ".php7", ".phps"})
 MAX_TEXT_BYTES = 2_000_000
-# Files allowed to *mention* adapters and private names: documentation and the files for AI coding
-# agents (the program that makes the public copy checks or leaves them out), and this checker with
-# its own tests.
+# Files allowed to *mention* adapters and private settings files: documentation, the files for AI
+# coding agents, and this checker with its own tests. Private names are allowed nowhere.
 CONTENT_EXEMPT_TOP = frozenset({"docs", ".agents", ".claude"})
 CONTENT_EXEMPT_FILES = frozenset(
     {"AGENTS.md", "README.md", "scripts/check_repo_boundaries.py", "tests/test_repo_boundaries.py"}
@@ -109,6 +108,8 @@ REQUIRED_PATHS: dict[str, tuple[str, ...]] = {
 
 PRIVATE_NAMES_FILE = "private-names.json"
 NO_NAME = r"(?!)"  # matches nothing
+# A line break with indentation, comment or quotation signs: a name may be split there.
+LINE_BREAK_RE = re.compile(r"[ \t]*[\r\n][\s#*/>|]*")
 PRIVATE_FILE = r"hubspot[_-]sandbox\.ya?ml|crm[_-]context\.py$"
 PRIVATE_CONTENT = r"hubspot[_-]sandbox\.ya?ml"
 _PRO = r"(?:saf_pro\w*|support_agent_pro|pro_\w+)"
@@ -149,8 +150,10 @@ class PrivateNames:
     required: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def finds(self, text: str, *more: str) -> bool:
-        """Whether the text holds a private name or one of the patterns in ``more``."""
-        return re.search("|".join((self.pattern, *more)), text, re.I) is not None
+        """Whether the text holds a private name or one of the patterns in ``more``, also when a
+        line break splits the name."""
+        wanted = re.compile("|".join((self.pattern, *more)), re.I)
+        return any(wanted.search(t) for t in (text, LINE_BREAK_RE.sub(" ", text)))
 
 
 def load_private_names(workspace: Path, report: Report) -> PrivateNames:
@@ -313,14 +316,20 @@ def check_core(root: Path, report: Report, private: PrivateNames) -> None:
         text = read_text_file(path)
         if text is None:
             continue
-        if not _is_content_exempt(rel) and private.finds(text, PRIVATE_CONTENT):
-            report.add(
-                "PRIVATE_FIXTURE_IN_PUBLIC_REPO",
-                rel,
-                "internal brand or private config name in the public core",
-            )
+        if not _is_content_exempt(rel) and re.search(PRIVATE_CONTENT, text, re.I):
+            report.add("PRIVATE_FIXTURE_IN_PUBLIC_REPO", rel, "private config name in the core")
         if path.suffix.lower() == ".py":
             _check_core_code(rel, text, report)
+
+
+def check_private_names(repo: str, root: Path, report: Report, private: PrivateNames) -> None:
+    """No private name in any file of a public repository, documentation included."""
+    if private.pattern == NO_NAME:
+        return
+    for path in iter_files(root):
+        rel = path.relative_to(root).as_posix()
+        if private.finds(f"{rel}\n{read_any_size(path)}"):
+            report.add("PRIVATE_NAME_IN_PUBLIC_REPO", f"{repo}/{rel}", "a private name")
 
 
 def check_testkit_is_neutral(
@@ -389,24 +398,26 @@ def check_bridge(root: Path, report: Report) -> None:
             )
 
 
+def _siblings(workspace: Path, report: Report, private: PrivateNames) -> dict[str, Path]:
+    """The other repositories in the same folder; one that is not there is reported as skipped."""
+    names = [name for name in (*LICENCES, *private.licences) if name != CORE]
+    report.skipped += [name for name in names if not (workspace / name).is_dir()]
+    return {name: workspace / name for name in names if (workspace / name).is_dir()}
+
+
 def check(root: Path, workspace: Path | None = None) -> Report:
     root = root.resolve()
     workspace = (workspace or root.parent).resolve()
     report = Report()
     private = load_private_names(workspace, report)
-    repos = {CORE: root}
-    for name in (*LICENCES, *private.licences):
-        if name != CORE:
-            candidate = workspace / name
-            if candidate.is_dir():
-                repos[name] = candidate
-            else:
-                report.skipped.append(name)
+    repos = {CORE: root, **_siblings(workspace, report, private)}
     for name, path in repos.items():
         report.checked.append(name)
         check_required(name, path, report, private)
         check_licence(name, path, report, private)
         check_allow_marker(name, path, report)
+        if name in LICENCES:
+            check_private_names(name, path, report, private)
     check_core(root, report, private)
     check_testkit_is_neutral(root, report, private)
     check_product_without_testkit(root, report)
