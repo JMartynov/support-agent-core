@@ -26,8 +26,8 @@ Dead-letter queue (metadata only — Zero-PII):
 
 All exit 2 on a usage error or a database that is missing or cannot be read.
 
-``saf-cli health --tenant <tenant_id> --db <path>`` (``.health``): six numbers, exit 1 when
-one of them needs a person.
+``saf-cli health --config saf.yaml``, or ``--tenant <tenant_id> --db <path>`` (``.health``): the
+numbers, the tickets that need a person, and exit 1 when there is one.
 
 Some command groups live with their packages; ``main`` hands them over unchanged:
 ``memory``/``gdpr`` (``saf_core.memory.cli``), ``kb`` (``saf_core.knowledge.review_queue_cli``) and
@@ -181,6 +181,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = _parser().parse_args(argv)
     except SystemExit as exc:  # argparse exits on --help / bad usage
         return int(exc.code or 0) if isinstance(exc.code, int) else 2
+    if args.group == "health":  # finds its database itself, perhaps in saf.yaml
+        return health.run(args)
     db_path: Path = args.db
     if not db_path.is_file():
         print(json.dumps({"ok": False, "error": "database not found"}), file=sys.stderr)
@@ -196,8 +198,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _run(args: argparse.Namespace) -> int:
     if args.group == "dlq":
         return _dlq(args)
-    if args.group == "health":
-        return health.run(args)
     return _show(args) if args.command == "show" else _verify(args)
 
 

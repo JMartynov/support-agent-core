@@ -1,16 +1,21 @@
-"""``saf-cli health --tenant <id> --db <path>``: is the agent getting worse?
+"""``saf-cli health --config saf.yaml``, or ``--tenant <id> --db <path>``: is it getting worse?
 
 Six numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
 Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it cannot be checked
-(usage error, no database, a tenant without any run, write or audit record).
+(usage error, no database, a tenant without any run, write or audit record). If only the file of the
+replies or of the ticket changes cannot be read, the report is shown, with exit 2.
 
 - ``schema_version`` is the one of the database: an older one is upgraded at the next start of the
   program, and one of a newer program cannot be checked.
 - A dead-lettered event and a write with an unclear outcome are a problem at once.
 - So is a search without a single readable article: the import is broken, whatever was asked.
+- ``needs_a_person`` names the ticket behind each of these findings, see ``needs_person``.
+- With ``--config`` the replies and ticket changes in their own databases are looked at, too.
+- A run that was stopped counts no longer when a later run for the same event did its work, or when
+  a person settled the note of its ticket.
 - Shares are numbers only until ``MIN_RUNS`` runs: one empty search of two says nothing.
 - Nobody knows whether a run without an end has stopped or still works (there is no heartbeat). It
-  is a problem after ``OPEN_RUN_GRACE``, and no longer after ``WINDOW``.
+  is a problem after ``GRACE_MIN``, and no longer after ``WINDOW``.
 """
 
 from __future__ import annotations
@@ -21,21 +26,24 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePath
 
 from saf_storage_sqlite.engine import SCHEMA_VERSION
 
+from . import needs_person
+from .needs_person import Commands, DraftTable, Item
+
 MIN_RUNS = 20
 WINDOW = timedelta(days=7)
 #: A run needs minutes, never an hour. Without this, every check during normal work would fail.
-OPEN_RUN_GRACE = timedelta(hours=1)
+GRACE_MIN = 60
 MAX_EMPTY_PERCENT = 50
 UNKNOWN = "stopped or still working: unknown"
 NOT_MEASURED = (
     "The searches and hand-overs of the chat are not measured. Its writes and open runs are.",
-    "Failed runs: see the runbook, section 6. Ticket changes: saf-cli change list.",
+    "Failed runs: see the runbook, section 6.",
     "The cost is an estimate for ended runs. Failed calls are only in saf-cli spend today.",
     "Of the local models, only those of Ollama are known to cost nothing; others need a price.",
 )
@@ -65,18 +73,10 @@ _DEAD = """
 SELECT COUNT(*) AS count, MIN(started_at) AS oldest FROM workflow_runs
 WHERE tenant_id = :tenant AND fsm_state = 'DEAD_LETTER'
 """
-#: A PENDING step with a lease is being written at this moment.
-_UNCLEAR = """
+_UNCLEAR = f"""
 SELECT COUNT(*) AS count, MIN(updated_at) AS oldest FROM execution_ledger
-WHERE tenant_id = :tenant AND (status IN ('RECONCILING', 'AMBIGUOUS', 'PARTIAL_FAILURE')
-      OR (status = 'PENDING' AND (lease_expires_at IS NULL OR lease_expires_at < :now)))
-"""
-_OPEN = """
-SELECT COUNT(*) FILTER (WHERE started_at >= :since) AS count,
-       MIN(started_at) FILTER (WHERE started_at >= :since) AS oldest,
-       COUNT(*) FILTER (WHERE started_at < :since) AS older
-FROM workflow_runs WHERE tenant_id = :tenant AND finished_at IS NULL
-"""
+WHERE {needs_person.UNCLEAR_STEP}
+"""  # noqa: S608 - a constant of this program
 _COST = """
 SELECT COALESCE(currency, 'unknown') AS currency, SUM(estimated_cost_usd) AS amount
 FROM workflow_runs
@@ -113,6 +113,7 @@ def _utc_now() -> datetime:
 class Health:
     numbers: dict[str, object] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    items: list[Item] = field(default_factory=list)
 
     def add(self, name: str, number: object, problem: bool) -> None:
         self.numbers[name] = number
@@ -121,7 +122,8 @@ class Health:
 
     def as_dict(self) -> dict[str, object]:
         checked = {"ok": not self.problems, "problems": self.problems}
-        return {**checked, **self.numbers, "not_measured": list(NOT_MEASURED)}
+        listed = needs_person.shown(self.items)
+        return {**checked, **self.numbers, **listed, "not_measured": list(NOT_MEASURED)}
 
 
 @dataclass(frozen=True)
@@ -136,11 +138,11 @@ class _Database:
         found: sqlite3.Row = self.rows(sql)[0]
         return found
 
-    def rows(self, sql: str) -> list[sqlite3.Row]:
+    def rows(self, sql: str, **more: str) -> list[sqlite3.Row]:
         midnight = self.now.replace(hour=0, minute=0, second=0, microsecond=0)
         times = {"now": self.now, "since": self.now - WINDOW, "today": midnight}
         params = {name: value.isoformat() for name, value in times.items()}
-        return self.conn.execute(sql, {"tenant": self.tenant, **params}).fetchall()
+        return self.conn.execute(sql, {"tenant": self.tenant, **params, **more}).fetchall()
 
     def minutes_since(self, started: str | None) -> int | None:
         if started is None:
@@ -166,20 +168,25 @@ def _count_automatic_runs(db: _Database, health: Health) -> None:
     health.add("given_to_a_person", _share(row["person"], row["runs"]), False)
 
 
-def _count_open_runs(db: _Database, health: Health) -> None:
-    row = db.row(_OPEN)
-    age = db.minutes_since(row["oldest"])
+def _count_open_runs(db: _Database, health: Health) -> list[sqlite3.Row]:
+    """The runs that still count, oldest first."""
+    since = (db.now - WINDOW).isoformat()
+    found = needs_person.runs_without_an_end(db.rows)
+    runs = [run for run in found if run["since"] >= since]
+    age = db.minutes_since(runs[0]["since"]) if runs else None
     number = {
-        "count": row["count"],
-        "state": UNKNOWN if row["count"] else None,
+        "count": len(runs),
+        "state": UNKNOWN if runs else None,
         "oldest_age_min": age,
-        "older_than_window": row["older"],
+        "older_than_window": len(found) - len(runs),
     }
-    is_late = age is not None and age >= OPEN_RUN_GRACE.total_seconds() / 60
-    health.add("runs_without_an_end", number, is_late)
+    health.add("runs_without_an_end", number, age is not None and age >= GRACE_MIN)
+    return runs
 
 
-def check_health(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> Health | None:
+def check_health(
+    conn: sqlite3.Connection, tenant_id: str, now: datetime, commands: Commands | None = None
+) -> Health | None:
     """``None``: nothing is stored for the tenant. A wrong tenant id must not look healthy."""
     db = _Database(conn, tenant_id, now.astimezone(UTC))
     if not db.row(_KNOWN)[0]:
@@ -190,17 +197,64 @@ def check_health(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> Hea
         row = db.row(sql)
         number = {"count": row["count"], "oldest_age_min": db.minutes_since(row["oldest"])}
         health.add(name, number, row["count"] > 0)
-    _count_open_runs(db, health)
+    stopped = _count_open_runs(db, health)
     amounts = {row["currency"]: round(row["amount"], 6) for row in db.rows(_COST)}
     cost = {"amounts": amounts, "runs_without_a_price": db.row(_NO_PRICE)[0]}
     health.add("cost_today", cost, False)
+    how = commands or Commands(tenant_id, "PATH")
+    health.items = needs_person.in_main_database(db.rows, db.minutes_since, how, stopped, GRACE_MIN)
     return health
 
 
 def add_parser(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    parser = groups.add_parser("health", help="six numbers and an exit code; reads only")
-    parser.add_argument("--tenant", required=True, help="tenant id")
-    parser.add_argument("--db", required=True, type=Path, help="path of the SQLite database")
+    text = "numbers, what needs a person, and an exit code; reads only"
+    parser = groups.add_parser("health", help=text)
+    parser.add_argument("--config", type=Path, help="saf.yaml; replaces --tenant and --db")
+    parser.add_argument("--tenant", help="tenant id")
+    parser.add_argument("--db", type=Path, help="path of the SQLite database")
+
+
+@dataclass(frozen=True)
+class _Place:
+    """What is looked at. Without ``saf.yaml`` nobody knows where the replies are."""
+
+    tenant: str
+    database: Path
+    config: Path | None = None
+    drafts: tuple[tuple[Path, DraftTable], ...] = ()
+
+    @property
+    def commands(self) -> Commands:
+        return Commands(self.tenant, str(self.database), str(self.config or "saf.yaml"))
+
+
+def _place(args: argparse.Namespace) -> _Place | None:
+    """``None``: a usage error."""
+    if args.config is None:
+        return _Place(str(args.tenant), args.db) if args.tenant and args.db else None
+    if args.tenant or args.db:
+        return None
+    # Only here: the numbers alone must not depend on the settings of replies and changes.
+    from ..changes.config import load_changes_config
+    from ..changes.models import UNSETTLED as OPEN_CHANGES
+    from ..config import load_config
+    from ..replies.cli import identity
+    from ..replies.config import load_replies_config
+    from ..replies.models import UNSETTLED as OPEN_REPLIES
+
+    config = load_config(args.config)
+    auth, database = identity(config)
+    replies = DraftTable(
+        "reply_drafts", "reply_id", "unclear_reply", "unclear_replies", OPEN_REPLIES
+    )
+    changes = DraftTable(
+        "ticket_changes", "change_id", "unclear_change", "unclear_changes", OPEN_CHANGES
+    )
+    where = (
+        (load_replies_config(config).database, replies),
+        (load_changes_config(config).database, changes),
+    )
+    return _Place(auth.tenant_id, database, args.config, where)
 
 
 def _fail(message: str) -> int:
@@ -216,19 +270,57 @@ def read_only_address(path: PurePath) -> str:
     return f"{address}?mode=ro"
 
 
+def _connect(path: Path) -> closing[sqlite3.Connection]:
+    conn = sqlite3.connect(read_only_address(path.resolve()), uri=True, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return closing(conn)
+
+
+def _add_drafts(health: Health, place: _Place, now: datetime) -> list[str]:
+    """The files that cannot be read. One that does not exist: nothing was ever prepared."""
+    unreadable = []
+    for path, where in place.drafts:
+        if not path.is_file():
+            continue
+        try:
+            with _connect(path) as conn:
+                minutes_since = _Database(conn, place.tenant, now).minutes_since
+                found = needs_person.open_drafts(conn, place.tenant, where, minutes_since)
+        except (sqlite3.Error, ValueError):
+            unreadable.append(str(path))
+            health.add(where.number, "the file cannot be read", True)
+            continue
+        settle = place.commands.reply if where.id_column == "reply_id" else place.commands.change
+        items = [replace(item, settle_with=settle(item.id, state)) for item, state in found]
+        health.items += items
+        oldest = max((item.age_min for item in items), default=None)
+        health.add(where.number, {"count": len(items), "oldest_age_min": oldest}, bool(items))
+    return unreadable
+
+
 def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int:
-    uri = read_only_address(Path(args.db).resolve())
     try:
-        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
-            conn.row_factory = sqlite3.Row
+        place = _place(args)
+    except Exception as exc:  # noqa: BLE001 - a monitor needs exit code 2, never 1
+        return _fail(f"the configuration cannot be used: {type(exc).__name__}")
+    if place is None:
+        return _fail("give either --config, or --tenant and --db")
+    if not place.database.is_file():
+        return _fail("database not found")
+    try:
+        with _connect(place.database) as conn:
             version = int(conn.execute("PRAGMA user_version").fetchone()[0])
             if version > SCHEMA_VERSION:
                 return _fail(f"the database is of a newer program (schema version {version})")
-            health = check_health(conn, str(args.tenant), now())
-    except (sqlite3.Error, ValueError) as exc:  # ValueError: a time that is none
+            moment = now().astimezone(UTC)
+            health = check_health(conn, place.tenant, moment, place.commands)
+        unreadable = _add_drafts(health, place, moment) if health is not None else []
+    except Exception as exc:  # noqa: BLE001 - also here: 1 would mean "a person is needed"
         return _fail(f"the database cannot be read: {type(exc).__name__}")
     if health is None:
         return _fail("nothing stored for tenant")
     about = {"schema_version": version, "window_days": WINDOW.days}
-    print(json.dumps({"tenant_id": str(args.tenant), **about, **health.as_dict()}, sort_keys=True))
+    print(json.dumps({"tenant_id": place.tenant, **about, **health.as_dict()}, sort_keys=True))
+    if unreadable:
+        return _fail(f"cannot be read: {', '.join(unreadable)}")
     return 1 if health.problems else 0

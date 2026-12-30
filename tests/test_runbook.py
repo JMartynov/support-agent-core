@@ -102,7 +102,7 @@ def _exit_code(args: list[str]) -> Any:
 
 def test_no_command_escapes_the_checks(capsys: pytest.CaptureFixture[str]) -> None:
     fences = re.findall(r"^\s*```(\w*)$", TEXT, flags=re.MULTILINE)
-    assert {f for f in fences if f} == {"sh", "yaml", "sql", "python", "json"}
+    assert {f for f in fences if f} == {"sh", "yaml", "sql", "python", "json", "powershell", "text"}
     prose = re.sub(r"^```.*?^```$", "", TEXT, flags=re.MULTILINE | re.DOTALL)
     named = re.findall(r"saf-(?:cli|mcp-server|testkit)[^`\n]*", prose)
     assert named
@@ -215,6 +215,16 @@ def test_the_page_explains_each_number_of_the_health_check(tmp_path: Path) -> No
     found = check_health(conn, "TENANT", datetime.now(UTC))
     conn.close()
     assert found is not None and first_column("## The daily check") == set(found.numbers)
+
+
+def test_the_page_explains_each_reason_of_the_list() -> None:
+    section = TEXT.split("## Which ticket needs a person", 1)[1].split("\n## ", 1)[0]
+    rows = re.findall(r"^\| (`[^|]+) \|", section, flags=re.MULTILINE)
+    named = {name for row in rows for name in re.findall(r"`([a-z_]+)`", row)} - {"reason"}
+    assert named == {f"unclear_{what}" for what in ("note", "reply", "change")} | {
+        "set_aside",
+        "run_without_an_end",
+    }
 
 
 def test_the_flags_exist() -> None:
@@ -370,7 +380,7 @@ def _add_audit(db: Database, *runs: str) -> None:
 
 def examples(command: str) -> list[Any]:
     """The JSON examples between the block with ``command`` and the next block of commands."""
-    after = TEXT.split(f"saf-cli {command} ", 1)[1].split("```", 1)[1].split("```sh")[0]
+    after = TEXT.split(f"\nsaf-cli {command} ", 1)[1].split("```", 1)[1].split("```sh")[0]
     return [json.loads(e) for e in re.findall(r"^```json\n(.*?)^```$", after, re.M | re.S)]
 
 
@@ -411,7 +421,8 @@ def test_the_expected_output_is_what_the_program_prints(
     for run, state in (("r1", "DONE"), ("r2", "DONE"), ("r3", "DEAD_LETTER")):
         conn.execute(
             "INSERT INTO workflow_runs (run_id, tenant_id, trigger_event_id, ticket_id, fsm_state, "
-            "error_code, started_at) VALUES (?, 'TENANT', 'e', 't', ?, 'TICKET_PARSE_ERROR', 'x')",
+            "error_code, started_at) VALUES (?, 'TENANT', 'e', 't', ?, 'TICKET_PARSE_ERROR', "
+            "'2026-12-01T00:00:00+00:00')",
             (run, state),
         )
     conn.close()
@@ -424,6 +435,10 @@ def test_the_expected_output_is_what_the_program_prints(
     assert_shown(intact, run_cli(capsys, "audit verify", path))
     (dead,) = examples("dlq list")
     assert_shown(dead, run_cli(capsys, "dlq list", path))
+    main_cli.main(["health", "--tenant", "TENANT", "--db", str(path)])
+    after = TEXT.split("## Which ticket needs a person", 1)[1]
+    listed = json.loads(after.split("```json\n", 1)[1].split("```", 1)[0])
+    assert_shown(listed, json.loads(capsys.readouterr().out)["needs_a_person"])
     (released,) = examples("dlq replay")
     assert_shown(released, run_cli(capsys, "dlq replay", path, "--run-id", "r3"))
     assert run_cli(capsys, "dlq list", path) == []
