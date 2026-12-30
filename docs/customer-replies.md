@@ -127,8 +127,9 @@ Another approver who has these rights gives them again with `rights --by`. **If 
 the approver file away, and everybody registers again.
 
 `approver_file_not_writable`: nothing was changed. The file is read-only, or open in another program. Try again after that.
-`audit_trail_not_found`: `mcp.database` in `saf.yaml` names a database that does not exist; `confirm-rights` does not create
-it. `audit_trail_not_available`: the database is damaged, from a newer version, or its folder is missing.
+`audit_trail_not_found`: `mcp.database` in `saf.yaml` names a database that does not exist, or its folder is missing; `confirm-rights` does not create
+it. `audit_trail_not_available`: the database is damaged or from a newer version, or a command that only
+records, such as `register`, finds no folder for it.
 
 ### Keep the sending credential away from the model
 

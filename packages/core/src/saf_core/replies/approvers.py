@@ -202,7 +202,9 @@ _Entry = dict[str, Any]
 def _entry(raw: _Entry) -> _Entry:
     """A complete, well-formed entry with every key it has, also an unknown one; anything else
     raises ``ValueError`` or ``KeyError``."""
-    if len(bytes.fromhex(raw["salt"])) != 16 or len(bytes.fromhex(raw["check"])) != 32:
+    # One spelling: otherwise the same key could show another fingerprint.
+    salt, check = bytes.fromhex(raw["salt"]), bytes.fromhex(raw["check"])
+    if len(salt) != 16 or len(check) != 32:
         raise ValueError("salt or check has a wrong length")
     cost = raw.get("scrypt", _OLD_COST)
     if cost not in _COSTS:
@@ -211,7 +213,7 @@ def _entry(raw: _Entry) -> _Entry:
     names = {"registered_by": str(raw["registered_by"]), "registered_at": since}
     if _RIGHTS in raw:
         _require_rights_form(raw[_RIGHTS])
-    return {**raw, "scrypt": cost, **names}
+    return {**raw, "salt": salt.hex(), "check": check.hex(), "scrypt": cost, **names}
 
 
 def _require_rights_form(rights: _Entry) -> None:
@@ -487,6 +489,9 @@ class ApproverFile:
         except OSError:  # read-only, or open in another program
             self._take_back(change)
             raise ReplyRefused(NOT_WRITABLE) from None
+        except ReplyRefused:  # it could not be read a second time
+            self._take_back(change)
+            raise
 
     def _take_back(self, change: RightsChange) -> None:
         """Otherwise the next ``confirm_rights`` would find rights that nobody ever had."""

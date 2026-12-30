@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 from saf_core.config import load_config
 from saf_core.picture_release.desk import ScriptedReleaser
 from saf_core.replies import approvers
+from saf_core.replies.approvers import ApproverFile
 from saf_core.replies.console import identity
+from saf_core.replies.models import ReplyRefused
 from test_h07_cli import Install, Terminal
 from test_h07_guards import refused
 from test_issue28_approver_limits import PASS, edit, quick, version_1
@@ -55,6 +58,33 @@ def test_a_failed_save_can_be_repeated(
     assert confirm(updated)[0] == 0
     # now it is stored: deleted rights are not confirmed again
     edit(approvers_of(updated), lambda data: data["staff_dora"].pop("rights"))
+    assert confirm(updated)[0] == 1 and refusal(capsys) == ["approver_had_rights_before"]
+
+
+def test_a_file_that_cannot_be_read_again_can_be_repeated(
+    updated: Install, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fails(*_: object) -> None:
+        raise ReplyRefused("approver_file_unreadable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ApproverFile, "_save", fails)
+        assert confirm(updated)[0] == 1
+    assert refusal(capsys) == ["approver_file_unreadable"]
+    assert confirm(updated)[0] == 0
+
+
+def test_the_same_key_in_capital_letters_is_the_same_entry(
+    updated: Install, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert confirm(updated)[0] == 0
+
+    def changed(data: dict[str, Any]) -> None:
+        entry = data["staff_dora"]
+        del entry["rights"]
+        entry["salt"] = entry["salt"].upper()
+
+    edit(approvers_of(updated), changed)
     assert confirm(updated)[0] == 1 and refusal(capsys) == ["approver_had_rights_before"]
 
 
