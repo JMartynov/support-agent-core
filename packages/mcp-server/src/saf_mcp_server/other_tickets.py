@@ -80,12 +80,12 @@ OWN_FIELDS = frozenset(
 FILE_FIELDS = frozenset({"extract", "name"})
 _DATE = re.compile(r"\d{4}-\d\d-\d\d(?!\d)")
 _WORD = re.compile(r"\w+")
-#: Thai, Lao, Myanmar, Khmer, Japanese and Chinese are written without spaces between the words.
-_UNSPACED = re.compile(
-    "[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3041-\u30ff\u3400-\u9fff\U00020000-\U0003ffff]"
+#: Scripts without spaces between the words, and how many characters in a row are more than a usual
+#: phrase [proposed]. Thai, Lao, Burmese and Khmer spell words out, so they need more of them.
+_UNSPACED = (
+    (re.compile("[\u3041-\u30ff\u3400-\u9fff\U00020000-\U0003ffff]"), 24),
+    (re.compile("[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]"), 40),
 )
-#: [proposed] About as much as eight words: a sentence, not a usual phrase.
-UNSPACED_RUN = 16
 #: Between two words. The dots inside "2026.11.0" are none.
 _BREAK = re.compile(r"[.,;:!?()]\s|\s\(|\n")
 #: After ``fold``: "Kündigung", "Kuendigung" and "Kundigung" are one spelling. Also "blue" loses its
@@ -185,11 +185,11 @@ def _is_own(piece: list[str], own_runs: Collection[int]) -> bool:
 
 def shares_words(text: str, source: str, size: int) -> bool:
     """Whether ``text`` repeats ``size`` words in a row of ``source``, or in a script without spaces
-    ``UNSPACED_RUN`` characters."""
+    as many characters as ``_UNSPACED`` says."""
     ours, theirs = _with_decoded(text), _with_decoded(source)
-    return bool(
-        _runs(ours, size) & _runs(theirs, size)
-        or _runs(ours, UNSPACED_RUN, unit=_UNSPACED) & _runs(theirs, UNSPACED_RUN, unit=_UNSPACED)
+    return bool(_runs(ours, size) & _runs(theirs, size)) or any(
+        _runs(ours, most, unit=script) & _runs(theirs, most, unit=script)
+        for script, most in _UNSPACED
     )
 
 

@@ -22,8 +22,8 @@ _LINE_BREAK = re.compile("\r\n|[\r\x85\u2028\u2029]")
 
 
 def with_line_breaks(text: str) -> str:
-    """Every kind of line break as ``\\n``."""
-    return _LINE_BREAK.sub("\n", text)
+    """Every kind of line break as ``\\n``, and tabs as spaces: the approval screen shows no tab."""
+    return _LINE_BREAK.sub("\n", text).replace("\t", "    ")
 
 
 def _is_unseen(char: str) -> bool:

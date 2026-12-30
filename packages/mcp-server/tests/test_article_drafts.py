@@ -92,7 +92,7 @@ def test_a_confirmed_correction_is_a_draft_that_the_search_does_not_find(h: Harn
     assert found(h) == [draft["chunk_id"]] and found(h, visibility="public") == []
 
 
-def approve(h: Harness, draft_id: str) -> None:
+def approve(h: Harness, draft_id: str, *more: str) -> None:
     """A person in another window."""
     phrase = "FAKE correct horse battery"
     file = h.tmp_path / "saf_approvers.json"
@@ -103,7 +103,7 @@ def approve(h: Harness, draft_id: str) -> None:
     day = (REF - timedelta(days=1)).isoformat()
     who = ["--approver", "staff_alice", "--reviewer", "lead_support", "--effective-from", day]
     person = Console(lambda: True, lambda _: phrase, lambda _: None, lambda _: "", lambda: 80)
-    argv = ["kb", "approve", "--id", draft_id, *who, "--config", str(config)]
+    argv = ["kb", "approve", "--id", draft_id, *who, *more, "--config", str(config)]
     assert review_queue_cli.main(argv, person) == 0
 
 
@@ -336,15 +336,42 @@ def test_a_correction_shown_on_the_wrong_ticket_fits_the_right_one(tmp_path: Pat
     assert propose(h)["status"] == "DRY_RUN"
 
 
-def test_text_without_spaces_is_compared_by_characters(tmp_path: Path) -> None:
-    said = (
-        "\u661f\u671f\u4e00\u4e0a\u5348\u6211\u4eec\u7684\u540c\u6b65\u7a0b\u5e8f"
-        "\u7a81\u7136\u505c\u6b62\u5e76\u663e\u793a\u5947\u602a\u7684\u6d88\u606f"
-    )
-    h = switched_on(Harness(tmp_path, [ticket("t_cjk", "Sync", said)]))
-    copied = propose(h, on="t_cjk", text=f"\u95ee\u9898\uff1a{said[2:20]}\u3002")
+THAI_PHRASE = (
+    "\u0e40\u0e02\u0e49\u0e32\u0e2a\u0e39\u0e48\u0e23\u0e30\u0e1a\u0e1a"
+    "\u0e44\u0e21\u0e48\u0e44\u0e14\u0e49"
+)
+JAPANESE_PHRASE = (
+    "\u30a8\u30e9\u30fc\u30e1\u30c3\u30bb\u30fc\u30b8\u304c\u8868\u793a\u3055\u308c\u305f"
+)
+
+
+@pytest.mark.parametrize(
+    ("phrase", "sentence"),
+    [
+        (JAPANESE_PHRASE, "".join(chr(0x4E00 + 7 * n) for n in range(30))),
+        (THAI_PHRASE, "".join(chr(0x0E01 + 5 * n % 46) for n in range(46))),
+    ],
+)
+def test_without_spaces_a_sentence_is_refused_and_a_usual_phrase_is_not(
+    tmp_path: Path, phrase: str, sentence: str
+) -> None:
+    h = switched_on(Harness(tmp_path, [ticket("t_x", "Sync", f"{phrase}\n{sentence}")]))
+    copied = propose(h, on="t_x", text=f"Tip: {sentence}.")
     assert copied["reasons"] == ["text_of_the_customer"]
-    assert propose(h, on="t_cjk", text=f"{said[:8]}\u3002")["status"] == "DRY_RUN"
+    assert propose(h, on="t_x", text=f"Tip: {phrase}.")["status"] == "DRY_RUN"
+
+
+def test_an_expired_article_can_be_stored_again(h: Harness) -> None:
+    old = stored(h)["article"]["draft_id"]
+    approve(h, old, "--effective-to", (REF - timedelta(hours=1)).isoformat())
+    assert found(h) == []
+    again = stored(h)
+    assert again["reasons"][0] == "stored_as_draft" and again["article"]["draft_id"] != old
+
+
+def test_the_answer_says_that_an_approved_article_is_public(h: Harness) -> None:
+    approve(h, stored(h)["article"]["draft_id"], "--public")
+    assert stored(h)["article"]["visibility"] == "public"
 
 
 def test_text_of_an_opened_file_is_not_taken_over(tmp_path: Path) -> None:

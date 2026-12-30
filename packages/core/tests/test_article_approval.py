@@ -24,6 +24,7 @@ from saf_core.memory import MemoryManager
 from saf_core.models import AuthContext
 from saf_core.reliability.cli import main as saf_cli
 from saf_core.replies.cli import unlock
+from saf_core.replies.screen import MIN_COLUMNS
 from saf_storage_sqlite import Database, init_db
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
@@ -298,7 +299,7 @@ def test_the_approver_sees_the_code_of_every_hidden_character(bench: Bench, colu
 
 def test_usual_text_of_other_languages_and_a_plain_emoji_are_allowed(bench: Bench) -> None:
     text = "Gr\u00fc\u00dfe,\t\u4f60\u597d \u0928\u092e\u0938\u094d\u0924\u0947 \U0001f600"
-    assert bench.drafts.checked("Tip", text, "support").body == text
+    assert bench.drafts.checked("Tip", text, "support").body == text.replace("\t", "    ")
 
 
 @pytest.mark.parametrize("sign", ["\r\n", "\r", "\x85", "\u2028", "\u2029"])
@@ -367,3 +368,11 @@ def test_a_crash_before_the_draft_leaves_no_feedback(
         bench.drafts.store(SOURCE, article)
     assert rows(bench.db, "SELECT COUNT(*) FROM feedback_events") == [(1,)]
     assert rows(bench.db, "SELECT COUNT(*) FROM saf_feedback_subjects") == [(1,)]
+
+
+def test_no_row_is_wider_than_the_narrowest_window(bench: Bench) -> None:
+    person = Person()
+    long = ("--staging-file", str(bench.db.path.parent / f"{'x' * 90}.jsonl"))
+    bench.approve(person, *long)
+    assert "TESTFILE" in person.text
+    assert max(map(len, person.text.splitlines())) <= MIN_COLUMNS

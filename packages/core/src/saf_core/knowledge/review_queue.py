@@ -360,7 +360,7 @@ class ReviewQueue:
         an approved article). Two programs cannot both store it, and a crash leaves nothing."""
         checked = _as_stored(proposal)
         with self._tx() as conn:
-            same = _same_article(conn, tenant_id, feedback.subject_ref, checked)
+            same = _same_article(conn, (tenant_id, feedback.subject_ref, self._now()), checked)
             if same is not None:
                 return self._get(conn, tenant_id, same), True
             number = self._insert_feedback(conn, tenant_id, feedback)
@@ -596,11 +596,15 @@ def _body(conn: sqlite3.Connection, row_id: int) -> str:
 
 
 def _same_article(
-    conn: sqlite3.Connection, tenant_id: str, subject_ref: str | None, proposal: Proposal
+    conn: sqlite3.Connection, whose: tuple[str, str | None, str], proposal: Proposal
 ) -> str | None:
+    """``whose``: tenant, customer and the time now. An expired article is not found by the search,
+    so it does not count."""
+    tenant_id, subject_ref, now = whose
     row = conn.execute(
         "SELECT chunk_id FROM knowledge_chunks WHERE tenant_id = ? AND subject_ref IS ? "  # noqa: S608
         "AND source_hash = ? AND acl_scope = ? AND language = ? "
+        "AND (effective_to IS NULL OR julianday(effective_to) >= julianday(?)) "
         f"AND status IN ('draft', 'active') AND {_IS_QUEUE_ITEM} ORDER BY id",
         (
             tenant_id,
@@ -608,6 +612,7 @@ def _same_article(
             text_hash(proposal.title, proposal.body),
             proposal.acl_scope,
             proposal.language,
+            now,
         ),
     ).fetchone()
     return None if row is None else str(row["chunk_id"])

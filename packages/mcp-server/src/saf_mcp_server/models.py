@@ -447,7 +447,8 @@ class ArticleDraft(Out):
     text: str | None = None
     scope: str
     language: str
-    visibility: Literal["internal"] = "internal"
+    #: ``public`` only for an article that is approved already.
+    visibility: Literal["internal", "public"] = "internal"
     #: Stands for exactly this title, text, scope and language.
     confirm: str | None = None
 

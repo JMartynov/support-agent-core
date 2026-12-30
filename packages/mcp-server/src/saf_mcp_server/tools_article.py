@@ -207,6 +207,8 @@ async def _confirmed(run: WriteRun, article: Article, confirm: str | None) -> Wr
         "WRITTEN",
         reasons=["stored_as_draft" if waits else "already_approved", draft.chunk_id],
         already_existed=existed,
-        article=shown.model_copy(update={"draft_id": draft.chunk_id}),
+        article=shown.model_copy(
+            update={"draft_id": draft.chunk_id, "visibility": draft.visibility}
+        ),
         next_step=step.format(id=draft.chunk_id, day=run.backend.now().date()),
     )

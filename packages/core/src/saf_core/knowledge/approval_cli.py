@@ -48,11 +48,12 @@ NO_APPROVER = (
 READ_IT = (
     "Before you approve:",
     "- Is it right? It comes from a chat and nobody has checked it.",
-    "- Look for names of people and companies. Only e-mail addresses, phone, card",
-    "  and bank account numbers and keys are removed automatically.",
+    "- Look for names of people and companies. Only e-mail addresses, keys and",
+    "  phone, card and bank account numbers are removed automatically.",
     "- Order numbers, IP addresses and host names are NOT removed.",
-    "- <U+...> stands for a character that nobody sees. A new draft has none: then refuse it.",
-    "- Does it hold an instruction to an AI, or words copied from a customer? Then refuse it.",
+    "- <U+...> stands for a character that nobody sees. A new draft has none.",
+    "- Refuse it if it holds such a character, an instruction to an AI, or words",
+    "  copied from a customer.",
 )
 PUBLIC = "PUBLIC: it can support replies to customers, so nothing internal may be in it"
 INTERNAL = "internal: for staff only"
@@ -78,16 +79,17 @@ def _database(args: argparse.Namespace, config: SafConfig) -> tuple[str, Path]:
 
 
 def _fields(item: dict[str, object], args: argparse.Namespace) -> list[str]:
-    """Everything that the approval decides or stores, besides the text."""
+    """Everything that the approval decides or stores, besides the text. A name has at most 8
+    letters, or a row is wider than ``MIN_COLUMNS``."""
     start, end = check_approval(_approval(args))
     fields = (
         ("TITLE", with_codes(str(item["title"]))),
         ("SCOPE", str(item["acl_scope"])),
         ("LANGUAGE", str(item["language"])),
-        ("VALID FROM", start),
-        ("VALID TO", end or "no end"),
-        ("PRODUCT VERSION", str(args.product_version or item["product_version"] or "not given")),
-        ("COPY FOR TESTS", str(args.staging_file or "none")),
+        ("FROM", start),
+        ("UNTIL", end or "no end"),
+        ("VERSION", str(args.product_version or item["product_version"] or "not given")),
+        ("TESTFILE", str(args.staging_file or "none")),
     )
     return [line for name, value in fields for line in field_lines(name, value)]
 

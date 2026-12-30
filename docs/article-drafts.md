@@ -49,7 +49,7 @@ they need no passphrase.
 | Check | Result |
 | --- | --- |
 | Scope | The one of the ticket, no other one. A ticket without a scope: one of `mcp.acl_scopes`, the engineer chooses if there are several |
-| Words of the customer | Refused when 8 words in a row [proposed] stand in the customer's messages or form fields that the server has read. Shorter pieces, retold text and older messages that were not loaded are not recognised. In Chinese, Japanese, Thai, Lao, Khmer and Burmese: 16 characters in a row [proposed] |
+| Words of the customer | Refused when 8 words in a row [proposed] stand in the customer's messages or form fields that the server has read. Shorter pieces, retold text and older messages that were not loaded are not recognised. In Chinese and Japanese: 24 characters in a row, in Thai, Lao, Khmer and Burmese: 40 [proposed] |
 | Text of an opened file of the ticket | Refused by the same rule, as far as the server has shown the file since its start |
 | Another ticket's text | Refused as in a note, also when the ticket search is off. After a restart the server does not know what it showed before. In a text without spaces between words a copy is not recognised. If the memory is full, no article is stored |
 | Characters that nobody sees | Refused with their codes: control and zero-width characters, variation selectors, blank fillers. This also refuses some emoji, and words in Persian or Indian scripts that need a joiner |
