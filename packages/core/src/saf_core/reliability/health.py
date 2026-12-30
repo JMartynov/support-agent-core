@@ -1,4 +1,4 @@
-"""``saf-cli health --tenant <id> --db <path>``: is the agent getting worse?
+"""``saf-cli health --config saf.yaml``, or ``--tenant <id> --db <path>``: is it getting worse?
 
 Six numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
 Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it cannot be checked
@@ -8,6 +8,9 @@ Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it c
   program, and one of a newer program cannot be checked.
 - A dead-lettered event and a write with an unclear outcome are a problem at once.
 - So is a search without a single readable article: the import is broken, whatever was asked.
+- ``needs_a_person`` names the ticket behind each of these findings, see ``needs_person``.
+- With ``--config`` the replies and ticket changes in their own databases are looked at, too.
+- A run that was stopped counts no longer when a later run for the same event has ended.
 - Shares are numbers only until ``MIN_RUNS`` runs: one empty search of two says nothing.
 - Nobody knows whether a run without an end has stopped or still works (there is no heartbeat). It
   is a problem after ``OPEN_RUN_GRACE``, and no longer after ``WINDOW``.
@@ -21,11 +24,14 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePath
 
 from saf_storage_sqlite.engine import SCHEMA_VERSION
+
+from . import needs_person
+from .needs_person import Commands, DraftTable, Item
 
 MIN_RUNS = 20
 WINDOW = timedelta(days=7)
@@ -35,7 +41,7 @@ MAX_EMPTY_PERCENT = 50
 UNKNOWN = "stopped or still working: unknown"
 NOT_MEASURED = (
     "The searches and hand-overs of the chat are not measured. Its writes and open runs are.",
-    "Failed runs: see the runbook, section 6. Ticket changes: saf-cli change list.",
+    "Failed runs: see the runbook, section 6.",
     "The cost is an estimate for ended runs. Failed calls are only in saf-cli spend today.",
     "Of the local models, only those of Ollama are known to cost nothing; others need a price.",
 )
@@ -75,7 +81,10 @@ _OPEN = """
 SELECT COUNT(*) FILTER (WHERE started_at >= :since) AS count,
        MIN(started_at) FILTER (WHERE started_at >= :since) AS oldest,
        COUNT(*) FILTER (WHERE started_at < :since) AS older
-FROM workflow_runs WHERE tenant_id = :tenant AND finished_at IS NULL
+FROM workflow_runs w WHERE tenant_id = :tenant AND finished_at IS NULL AND NOT EXISTS (
+    SELECT 1 FROM workflow_runs l WHERE l.tenant_id = w.tenant_id AND l.ticket_id = w.ticket_id
+      AND l.trigger_event_id = w.trigger_event_id AND l.finished_at IS NOT NULL
+      AND l.started_at > w.started_at)
 """
 _COST = """
 SELECT COALESCE(currency, 'unknown') AS currency, SUM(estimated_cost_usd) AS amount
@@ -113,6 +122,7 @@ def _utc_now() -> datetime:
 class Health:
     numbers: dict[str, object] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    items: list[Item] = field(default_factory=list)
 
     def add(self, name: str, number: object, problem: bool) -> None:
         self.numbers[name] = number
@@ -121,7 +131,8 @@ class Health:
 
     def as_dict(self) -> dict[str, object]:
         checked = {"ok": not self.problems, "problems": self.problems}
-        return {**checked, **self.numbers, "not_measured": list(NOT_MEASURED)}
+        listed = needs_person.shown(self.items)
+        return {**checked, **self.numbers, **listed, "not_measured": list(NOT_MEASURED)}
 
 
 @dataclass(frozen=True)
@@ -136,11 +147,11 @@ class _Database:
         found: sqlite3.Row = self.rows(sql)[0]
         return found
 
-    def rows(self, sql: str) -> list[sqlite3.Row]:
+    def rows(self, sql: str, **more: str) -> list[sqlite3.Row]:
         midnight = self.now.replace(hour=0, minute=0, second=0, microsecond=0)
         times = {"now": self.now, "since": self.now - WINDOW, "today": midnight}
         params = {name: value.isoformat() for name, value in times.items()}
-        return self.conn.execute(sql, {"tenant": self.tenant, **params}).fetchall()
+        return self.conn.execute(sql, {"tenant": self.tenant, **params, **more}).fetchall()
 
     def minutes_since(self, started: str | None) -> int | None:
         if started is None:
@@ -179,7 +190,9 @@ def _count_open_runs(db: _Database, health: Health) -> None:
     health.add("runs_without_an_end", number, is_late)
 
 
-def check_health(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> Health | None:
+def check_health(
+    conn: sqlite3.Connection, tenant_id: str, now: datetime, commands: Commands | None = None
+) -> Health | None:
     """``None``: nothing is stored for the tenant. A wrong tenant id must not look healthy."""
     db = _Database(conn, tenant_id, now.astimezone(UTC))
     if not db.row(_KNOWN)[0]:
@@ -194,13 +207,57 @@ def check_health(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> Hea
     amounts = {row["currency"]: round(row["amount"], 6) for row in db.rows(_COST)}
     cost = {"amounts": amounts, "runs_without_a_price": db.row(_NO_PRICE)[0]}
     health.add("cost_today", cost, False)
+    grace = OPEN_RUN_GRACE.total_seconds() / 60
+    how = commands or Commands(tenant_id, "PATH")
+    health.items = needs_person.in_main_database(db.rows, db.minutes_since, how, grace)
     return health
 
 
 def add_parser(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    parser = groups.add_parser("health", help="six numbers and an exit code; reads only")
-    parser.add_argument("--tenant", required=True, help="tenant id")
-    parser.add_argument("--db", required=True, type=Path, help="path of the SQLite database")
+    text = "numbers, what needs a person, and an exit code; reads only"
+    parser = groups.add_parser("health", help=text)
+    parser.add_argument("--config", type=Path, help="saf.yaml; replaces --tenant and --db")
+    parser.add_argument("--tenant", help="tenant id")
+    parser.add_argument("--db", type=Path, help="path of the SQLite database")
+
+
+@dataclass(frozen=True)
+class _Place:
+    """What is looked at. Without ``saf.yaml`` nobody knows where the replies are."""
+
+    tenant: str
+    database: Path
+    config: Path | None = None
+    drafts: tuple[tuple[Path, DraftTable], ...] = ()
+
+    @property
+    def commands(self) -> Commands:
+        return Commands(self.tenant, str(self.database), str(self.config or "saf.yaml"))
+
+
+def _place(args: argparse.Namespace) -> _Place | None:
+    """``None``: a usage error."""
+    if args.config is None:
+        return _Place(str(args.tenant), args.db) if args.tenant and args.db else None
+    if args.tenant or args.db:
+        return None
+    # Only here: the numbers alone must not depend on the settings of replies and changes.
+    from ..changes.config import load_changes_config
+    from ..changes.models import UNSETTLED as OPEN_CHANGES
+    from ..config import load_config
+    from ..replies.cli import identity
+    from ..replies.config import load_replies_config
+    from ..replies.models import UNSETTLED as OPEN_REPLIES
+
+    config = load_config(args.config)
+    auth, database = identity(config)
+    replies = DraftTable("reply_drafts", "reply_id", "unclear_reply", "unclear_replies", OPEN_REPLIES)
+    changes = DraftTable("ticket_changes", "change_id", "unclear_change", "unclear_changes", OPEN_CHANGES)
+    where = (
+        (load_replies_config(config).database, replies),
+        (load_changes_config(config).database, changes),
+    )
+    return _Place(auth.tenant_id, database, args.config, where)
 
 
 def _fail(message: str) -> int:
@@ -216,19 +273,49 @@ def read_only_address(path: PurePath) -> str:
     return f"{address}?mode=ro"
 
 
+def _connect(path: Path) -> closing[sqlite3.Connection]:
+    conn = sqlite3.connect(read_only_address(path.resolve()), uri=True, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return closing(conn)
+
+
+def _add_drafts(health: Health, place: _Place, now: datetime) -> None:
+    """A file that does not exist: no reply or change was ever prepared."""
+    for path, where in place.drafts:
+        if not path.is_file():
+            continue
+        with _connect(path) as conn:
+            minutes_since = _Database(conn, place.tenant, now).minutes_since
+            found = needs_person.open_drafts(conn, place.tenant, where, minutes_since)
+        settle = place.commands.reply if where.id_column == "reply_id" else place.commands.change
+        items = [replace(item, settle_with=settle(item.id, state)) for item, state in found]
+        health.items += items
+        oldest = max((item.age_min for item in items), default=None)
+        health.add(where.number, {"count": len(items), "oldest_age_min": oldest}, bool(items))
+
+
 def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int:
-    uri = read_only_address(Path(args.db).resolve())
     try:
-        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
-            conn.row_factory = sqlite3.Row
+        place = _place(args)
+    except Exception as exc:  # noqa: BLE001 - a monitor needs exit code 2, never 1
+        return _fail(f"the configuration cannot be used: {type(exc).__name__}")
+    if place is None:
+        return _fail("give either --config, or --tenant and --db")
+    if not place.database.is_file():
+        return _fail("database not found")
+    try:
+        with _connect(place.database) as conn:
             version = int(conn.execute("PRAGMA user_version").fetchone()[0])
             if version > SCHEMA_VERSION:
                 return _fail(f"the database is of a newer program (schema version {version})")
-            health = check_health(conn, str(args.tenant), now())
+            moment = now().astimezone(UTC)
+            health = check_health(conn, place.tenant, moment, place.commands)
+        if health is not None:
+            _add_drafts(health, place, moment)
     except (sqlite3.Error, ValueError) as exc:  # ValueError: a time that is none
         return _fail(f"the database cannot be read: {type(exc).__name__}")
     if health is None:
         return _fail("nothing stored for tenant")
     about = {"schema_version": version, "window_days": WINDOW.days}
-    print(json.dumps({"tenant_id": str(args.tenant), **about, **health.as_dict()}, sort_keys=True))
+    print(json.dumps({"tenant_id": place.tenant, **about, **health.as_dict()}, sort_keys=True))
     return 1 if health.problems else 0
