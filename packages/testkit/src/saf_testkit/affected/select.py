@@ -67,7 +67,7 @@ class Selector:
     def select(self, changes: list[Change]) -> Selection:
         selection = Selection(total=len(self.project.tests()))
         reasons = (self._why_everything(change) for change in changes)
-        why = next((reason for reason in reasons if reason), None)
+        why = next((reason for reason in reasons if reason), None) or self._lost_helper(changes)
         if why is None:
             why = self._reached(changes, selection)
         if why is not None:
@@ -77,7 +77,32 @@ class Selector:
             self._scanning(changes, selection)
             self._always(selection)
             selection.modules = self._modules(changes)
+        self._deleted(changes, selection)
         return selection
+
+    def _lost_helper(self, changes: list[Change]) -> str | None:
+        root = self.project.root
+        own = [root / f for f in self.project.files if f.endswith(".py")]
+        gone = [root / c.path for c in changes if c.deleted and not self.foreign]
+        lost = self.graph.lost_helper([f for f in own if f in self.graph.tests], gone)
+        if lost is None:
+            return None
+        return (
+            f"{self._own(lost[0])} imports the helper {lost[1]}, but it is deleted, or no "
+            f"folder in pytest's 'pythonpath' leads to it"
+        )
+
+    def _left_out(self, tests: Iterable[str], path: str) -> set[str]:
+        """The slow tests whose cases do not depend on this file (``only`` in the settings)."""
+        if self.foreign:
+            return set()
+        listed = self.project.only
+        return {t for t in tests if t in listed and not _any(path, [t, *listed[t]])}
+
+    def _deleted(self, changes: list[Change], selection: Selection) -> None:
+        for change in changes:
+            if change.deleted and self.changed_in.is_test(change.path):
+                selection.notes.append(f"the test file {change.path} is deleted: is that intended?")
 
     def _why_everything(self, change: Change) -> str | None:
         path = change.path
@@ -102,6 +127,9 @@ class Selector:
         paths = [c.path for c in changes if not c.deleted and not self._of_no_use_here(c.path)]
         for path in paths:
             tests = self._tests_for(path)
+            slow = self._left_out(tests, path)
+            if slow != tests.keys():  # a slow test stays when nothing else tests this file
+                tests = {test: reason for test, reason in tests.items() if test not in slow}
             for test, reason in tests.items():
                 selection.tests.setdefault(test, reason)
             if tests or _is_text(path):
@@ -135,11 +163,13 @@ class Selector:
         """Tests that scan the source. They do not count as tests that reach a module: they look at
         its text, not at what it does."""
         changed = [self.changed_in.root / change.path for change in changes]
-        if any(file in self.graph.sources for file in changed):
-            for file in self.graph.reached_from(self.graph.scanning):
-                test = self._own(file)
-                if test is not None and self.project.is_test(test):
-                    selection.tests.setdefault(test, "scans the source files")
+        if not any(file in self.graph.sources for file in changed):
+            return
+        found = {self._own(file) for file in self.graph.reached_from(self.graph.scanning)}
+        tests = {test for test in found if test is not None and self.project.is_test(test)}
+        left_out = [self._left_out(tests, change.path) for change in changes]
+        for test in sorted(tests - set.intersection(*left_out)):
+            selection.tests.setdefault(test, "scans the source files")
 
     def _modules(self, changes: list[Change]) -> set[str] | None:
         """``None`` when the change touches a test that uses the list, or one of its helpers."""
@@ -166,5 +196,7 @@ class Selector:
                 selection.notes.append(f"'always' names {pattern}, but there is no such test file")
             for test in matching:
                 selection.tests.setdefault(test, "always runs")
+        for test in self.project.only.keys() - set(tests):
+            selection.notes.append(f"'only' names {test}, but there is no such test file")
         if not self.project.always:
             selection.notes.append("no list of tests that always run ([tool.saf-affected])")

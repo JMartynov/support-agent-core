@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -9,6 +10,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .changes import files
+
+#: Not every ``src``: a sample project below ``tests`` has one, too.
+_SOURCES = re.compile(r"((?:packages/[^/]+/)?src)/")
 
 
 def _table(data: dict[str, Any], *keys: str) -> dict[str, Any]:
@@ -31,6 +35,8 @@ class Project:
     everything: list[str]
     test_roots: list[str]
     python_path: list[str]
+    #: test file -> the only files that its cases depend on, whatever its source seems to read
+    only: dict[str, list[str]] = field(default_factory=dict)
     #: distribution, command and entry-point names, with the modules they stand for
     names: dict[str, set[str]] = field(default_factory=dict)
     siblings: list[Path] = field(default_factory=list)
@@ -52,6 +58,12 @@ class Project:
             if path.endswith(".py"):
                 found.update({name: path for name in self._names_of(path) if name not in found})
         return found
+
+    def source_folders(self) -> list[Path]:
+        """The folders that hold the packages of this checkout."""
+        ours = (_SOURCES.match(f) for f in self.files if f.endswith(".py"))
+        found = {match.group(1) for match in ours if match}
+        return [self.root / folder for folder in sorted(found)]
 
     def _names_of(self, path: str) -> list[str]:
         folders = ["", *(f"{p.strip('./')}/" for p in self.python_path if p.strip("./"))]
@@ -120,6 +132,7 @@ def load(root: Path) -> Project:
         everything=list(own.get("everything", [])),
         test_roots=[str(p).strip("/") for p in pytest.get("testpaths", ["tests"])],
         python_path=list(pytest.get("pythonpath", [])),
+        only={test: list(paths) for test, paths in _table(own, "only").items()},
     )
     _add_names(project)
     _add_siblings(project, settings)

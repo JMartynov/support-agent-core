@@ -67,7 +67,7 @@ mypy_path = ["scripts", "packages/adapter-sdk/src", "packages/storage-sqlite/src
 # boundaries, adapter contract, kill switch, masking, one real server start over stdio
 always = [
   "tests/test_architecture.py",
-  "tests/test_repo_boundaries.py",
+  "tests/test_boundaries_now.py",
   "packages/adapter-sdk/tests/test_sdk_contract.py",
   "packages/core/tests/test_kill_switch_degrade.py",
   "packages/core/tests/test_issue58_same_results.py",
@@ -84,6 +84,18 @@ everything = [
   "packages/adapter-sdk/src/saf_adapter_sdk/registry.py",
   "packages/adapter-sdk/src/saf_adapter_sdk/replies.py",
   "packages/adapter-sdk/src/saf_adapter_sdk/version.py",
+]
+
+# slow cases that prove the boundary script itself; test_boundaries_now.py runs the script on this repository
+[tool.saf-affected.only]
+"tests/test_repo_boundaries.py" = ["scripts/check_repo_boundaries.py", "tests/conftest.py", ".gitleaks.toml"]
+
+[tool.saf-check]
+commands = [
+  "python -m ruff check .",
+  "python -m ruff format --check .",
+  "python -m mypy",
+  "python scripts/check_repo_boundaries.py",
 ]
 
 [tool.pytest.ini_options]

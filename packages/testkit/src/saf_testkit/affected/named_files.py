@@ -16,10 +16,12 @@ def _folders(file: Path, changed: Path) -> set[str]:
 
 
 def _has_pattern(folders: set[str], parts: set[str], name: str) -> bool:
-    """A pattern such as ``*.md``, together with one of the folders if there are any."""
+    """A pattern such as ``*.md``, together with one of the folders if there are any. Signs alone,
+    such as ``*``, are ordinary text in most strings: they count only with a folder."""
     if folders and not folders & parts:
         return False
-    return any(fnmatch(name, part) for part in parts if "*" in part and part != "**")
+    patterns = (part for part in parts if "*" in part and part != "**")
+    return any(fnmatch(name, p) for p in patterns if folders or any(map(str.isalnum, p)))
 
 
 def _names(file: Path, source: Source, changed: Path, text: bool) -> bool:

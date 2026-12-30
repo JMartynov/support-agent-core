@@ -125,7 +125,11 @@ def _change(repo: Path, *names: str) -> None:
 
 
 def _selected(repo: Path) -> set[str]:
-    selection, _ = choose(repo, "main")
+    return _selected_from(repo, "main")
+
+
+def _selected_from(repo: Path, base: str) -> set[str]:
+    selection, _ = choose(repo, base)
     assert selection.everything is None, selection.everything
     return {name.removeprefix("tests/test_").removesuffix(".py") for name in selection.tests}
 
@@ -190,9 +194,127 @@ def test_a_deleted_or_renamed_module_runs_everything(repo: Path) -> None:
     assert selection.everything == "src/shop/tax.py is deleted or renamed"
 
 
-def test_a_deleted_test_needs_no_run(repo: Path) -> None:
+def test_a_deleted_test_needs_no_run_but_is_named(repo: Path) -> None:
     (repo / "tests/test_price.py").unlink()
     assert _selected(repo) == {"boundary"}
+    notes = choose(repo, "main")[0].notes
+    assert notes == ["the test file tests/test_price.py is deleted: is that intended?"]
+
+
+@pytest.mark.parametrize("line", ["import tools", "from tools import x", "import far.tools"])
+def test_a_helper_that_no_known_folder_leads_to_runs_everything(repo: Path, line: str) -> None:
+    """pytest puts more folders on the path than its settings name, so the test itself works."""
+    (repo / "tests/far").mkdir()
+    (repo / "tests/far/tools.py").write_text("x = 1\n", "utf-8")
+    (repo / "tests/sub/test_far.py").write_text(f"{line}\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "helper")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "src/shop/price.py")
+    why = choose(repo, "now")[0].everything
+    assert why and "tests/sub/test_far.py imports the helper" in why and "pythonpath" in why
+    settings = (repo / "pyproject.toml").read_text("utf-8")
+    more = settings.replace('["src"]', '["src", "tests", "tests/far"]')
+    (repo / "pyproject.toml").write_text(more, "utf-8")
+    _git(repo, "commit", "-qam", "path")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "tests/far/tools.py")
+    assert "tests/sub/test_far" in _selected_from(repo, "now")
+
+
+def test_a_helper_in_a_folder_without_init_is_not_lost_in_silence(repo: Path) -> None:
+    (repo / "tests/tools").mkdir()
+    (repo / "tests/tools/money.py").write_text("x = 1\n", "utf-8")
+    (repo / "tests/sub/test_far.py").write_text("from tools import money\n", "utf-8")
+    (repo / "tests/test_near.py").write_text("import tests.tools.money\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "helper")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "tests/tools/money.py")
+    why = choose(repo, "now")[0].everything
+    assert why and "test_far.py imports the helper tools.money" in why
+
+
+def test_a_deleted_test_that_another_one_imports_runs_everything(repo: Path) -> None:
+    (repo / "tests/test_user.py").write_text("from test_price import test_p\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "user")
+    _git(repo, "branch", "-f", "now")
+    (repo / "tests/test_price.py").unlink()
+    why = choose(repo, "now")[0].everything
+    assert why and "test_user.py imports the helper test_price" in why
+
+
+@pytest.mark.parametrize("line", ["from .test_price import test_p", "from . import test_price"])
+def test_a_deleted_test_that_is_imported_from_the_same_package(repo: Path, line: str) -> None:
+    (repo / "tests/__init__.py").write_text("", "utf-8")
+    (repo / "tests/test_user.py").write_text(f"{line}\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "user")
+    _git(repo, "branch", "-f", "now")
+    (repo / "tests/test_price.py").unlink()
+    why = choose(repo, "now")[0].everything
+    assert why and "test_user.py imports the helper .test_price" in why
+
+
+def test_the_sources_of_a_sample_project_are_not_ours(repo: Path) -> None:
+    for name in ("tests/sample/src/shop.py", "packages/ink/src/ink.py"):
+        (repo / name).parent.mkdir(parents=True)
+        (repo / name).write_text("", "utf-8")
+    _git(repo, "add", "-A")
+    found = [p.relative_to(repo).as_posix() for p in load(repo).source_folders()]
+    assert found == ["packages/ink/src", "src"]
+
+
+def test_a_module_of_python_is_no_lost_helper(repo: Path) -> None:
+    (repo / "tests/far").mkdir()
+    (repo / "tests/far/json.py").write_text("", "utf-8")
+    (repo / "tests/test_json.py").write_text("import json\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "json")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "src/shop/price.py")
+    assert "price" in _selected_from(repo, "now")
+
+
+def test_signs_alone_are_no_pattern_for_a_file(repo: Path) -> None:
+    (repo / "src/shop/marks.py").write_text("SIGNS = ('*', '-*')\n", "utf-8")
+    (repo / "tests/test_marks.py").write_text("import shop.marks\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "marks")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "README.md")
+    assert "marks" not in _selected_from(repo, "now")
+
+
+def test_slow_cases_run_only_for_the_files_that_they_prove(repo: Path) -> None:
+    more = """
+[tool.saf-affected.only]
+"tests/test_scan.py" = ["src/shop/tax.py"]
+"""
+    settings = (repo / "pyproject.toml").read_text("utf-8")
+    (repo / "pyproject.toml").write_text(settings + more, "utf-8")
+    _git(repo, "commit", "-qam", "only")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "src/shop/price.py")
+    assert "scan" not in _selected_from(repo, "now")
+    _change(repo, "src/shop/tax.py")
+    assert "scan" in _selected_from(repo, "now")
+    _git(repo, "checkout", "--", ".")
+    _change(repo, "tests/test_scan.py")
+    assert "scan" in _selected_from(repo, "now")
+
+
+def test_a_slow_test_stays_when_nothing_else_tests_the_file(repo: Path) -> None:
+    more = '\n[tool.saf-affected.only]\n"tests/test_case.py" = ["lint.py"]\n"tests/none.py" = []\n'
+    settings = (repo / "pyproject.toml").read_text("utf-8")
+    (repo / "pyproject.toml").write_text(settings + more, "utf-8")
+    _git(repo, "commit", "-qam", "only")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "tests/data/case.json")
+    selection, _ = choose(repo, "now")
+    assert "tests/test_case.py" in selection.tests
+    assert "'only' names tests/none.py, but there is no such test file" in selection.notes
 
 
 def test_a_broken_file_runs_everything(repo: Path) -> None:
@@ -313,6 +435,16 @@ def test_a_list_left_over_in_the_shell_does_not_shorten_a_full_run(
     assert run(repo, ["tests/test_env.py"], 1) == 0
 
 
+def test_the_code_of_this_checkout_is_tested(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worktree borrows an environment in which another checkout is installed."""
+    other = shutil.copytree(repo, tmp_path / "other")
+    (repo / "src/shop/price.py").write_text("def price():\n    return 99\n", "utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(other / "src"))
+    assert run(repo, ["tests/test_price.py"], 1) == 1
+
+
 def test_the_longest_files_come_first() -> None:
     times = {"a": 1.0, "b": 9.0, "c": 2.0, "d": 3.0, "e": 3.0}
     assert split(times, 2) == [["b"], ["d", "e", "c", "a"]]
@@ -368,5 +500,6 @@ def test_the_command_starts() -> None:
 
 def test_the_lists_of_this_repository_name_existing_files() -> None:
     own = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]["saf-affected"]
-    for pattern in (*own["always"], *own["everything"]):
+    only = [name for test, files in own["only"].items() for name in (test, *files)]
+    for pattern in (*own["always"], *own["everything"], *only):
         assert list(ROOT.glob(pattern)), pattern

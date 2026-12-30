@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from html import unescape
 from pathlib import Path
 
 from .changes import GitError, git_folder
@@ -11,6 +12,9 @@ from .changes import GitError, git_folder
 _NAME = "saf-affected-times.json"
 #: Written by pytest itself in this run.
 _CASE = re.compile(r'<testcase classname="([^"]*)" name=.*? time="([0-9.]+)"')
+_SKIPPED = re.compile(
+    r'<testcase classname="[^"]*" name="([^"]*)"[^>]*><skipped [^>]*?message="([^"]*)"'
+)
 
 
 def _file(repo: Path) -> Path | None:
@@ -45,6 +49,12 @@ def read_report(report: Path, tests: list[str]) -> dict[str, float]:
         if test:
             found[test] = found.get(test, 0.0) + float(seconds)
     return {test: round(seconds, 1) for test, seconds in found.items()}
+
+
+def read_skips(report: Path) -> list[str]:
+    """``test: reason`` for each skipped test of a JUnit report."""
+    text = report.read_text("utf-8") if report.is_file() else ""
+    return [f"{unescape(name)}: {unescape(why)}" for name, why in _SKIPPED.findall(text)]
 
 
 def expected(repo: Path, tests: list[str]) -> dict[str, float]:

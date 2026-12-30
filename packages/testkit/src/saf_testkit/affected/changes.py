@@ -19,7 +19,7 @@ class Change:
     deleted: bool = False
 
 
-def _git(repo: Path, *args: str) -> list[str]:
+def git(repo: Path, *args: str) -> list[str]:
     program = find_program("git")
     if program is None:
         raise GitError("git was not found in PATH")
@@ -37,21 +37,21 @@ def _git(repo: Path, *args: str) -> list[str]:
 
 def git_folder(repo: Path) -> Path:
     """The one folder that all worktrees of a repository share."""
-    folder = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")[0]
+    folder = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")[0]
     return Path(folder.strip())
 
 
 def files(repo: Path) -> list[str]:
     """Every file that git knows or would add."""
-    listed = _git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    listed = git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     return sorted({name for name in listed if (repo / name).is_file()})
 
 
 def changes(repo: Path, base: str) -> list[Change]:
     """Commits since the common ancestor with ``base``, uncommitted and new files. A renamed file
     is a deleted and a new one."""
-    common = _git(repo, "merge-base", base, "HEAD")[0].strip()
-    parts = _git(repo, "diff", "--name-status", "--no-renames", "-z", common, "--")
+    common = git(repo, "merge-base", base, "HEAD")[0].strip()
+    parts = git(repo, "diff", "--name-status", "--no-renames", "-z", common, "--")
     found = [Change(n, s == "D") for s, n in zip(parts[::2], parts[1::2], strict=True)]
-    new = _git(repo, "ls-files", "-z", "--others", "--exclude-standard")
+    new = git(repo, "ls-files", "-z", "--others", "--exclude-standard")
     return sorted({*found, *(Change(name) for name in new)}, key=lambda c: c.path)
