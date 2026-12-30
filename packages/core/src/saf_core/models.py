@@ -137,11 +137,16 @@ class DedupResult(Frozen):
     recommend_parent_incident: bool = False
 
 
+Visibility = Literal["public", "internal"]
+
+
 class KnowledgeHit(Frozen):
     kb_id: str
     title: str
     source_type: str
     body: str
+    #: Internal until the source says otherwise: such text must not reach a customer.
+    visibility: Visibility = "internal"
 
 
 LedgerOutcome = Literal["SUCCEEDED", "FAILED", "AMBIGUOUS", "STALE_CONTEXT_ABORT", "SKIPPED"]

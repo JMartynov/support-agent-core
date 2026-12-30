@@ -141,6 +141,7 @@ def note_request(ctx: RunContext, body: str, action: str = ACTION_TYPE) -> NoteR
         correlation_id=note_correlation_id(key),
         expected_version=ctx.ticket_version or bundle.version_token,
         own_note=own_note_search(ctx, action),
+        still_allowed=ctx.still_on if ctx.has_model_text else None,
     )
 
 

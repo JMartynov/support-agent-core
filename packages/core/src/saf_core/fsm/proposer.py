@@ -7,6 +7,7 @@ retry with the schema error as feedback; a second failure returns ``None`` (→ 
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ValidationError
 from saf_adapter_sdk import AdapterError
 
 from ..gateway.circuit_breaker import CircuitOpenError
+from ..gateway.errors import RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import ToolNotAllowedError
 from ..guardrails import grounding
 from ..guardrails.pii_strip import mask
@@ -36,6 +38,8 @@ from .context import RunContext
 log = logging.getLogger(__name__)
 M = TypeVar("M", bound=BaseModel)
 Grounded = DraftReplyProposal | HandoffCard
+#: No model call is started with less time than this.
+SHORTEST_CALL_SEC = 5.0
 #: System hint added when the model repeats an identical read (served from the session cache).
 LOOP_WARNING_HINT = (
     "loop_warning: {tool} was already called with the same arguments and its result is above; "
@@ -97,6 +101,21 @@ class Proposer:
         self._account = account_ref
 
     # ------------------------------------------------------------------ model call
+    async def _answer(self, ctx: RunContext, request: LLMRequest) -> LLMResponse:
+        """One request, only while the AI is on, and never longer than the run may still take."""
+        if not ctx.still_on():
+            raise SwitchedOffError("the AI was switched off during the run")
+        left = ctx.gateway.seconds_left()
+        if left < min(SHORTEST_CALL_SEC, ctx.gateway.budget.wall_clock_sec / 10):
+            raise RunTimeUpError("too little time left for a model call")
+        try:
+            async with asyncio.timeout(left) as limit:
+                return await self._llm.complete(replace(request, tenant_id=ctx.auth.tenant_id))
+        except TimeoutError:
+            if limit.expired():
+                raise RunTimeUpError("the model did not answer within the time left") from None
+            raise
+
     async def _call(self, ctx: RunContext, request: LLMRequest) -> str:
         with self._recorder.span(
             "saf.llm",
@@ -106,7 +125,7 @@ class Proposer:
             operation="chat",
         ) as span:
             try:
-                response = await self._llm.complete(replace(request, tenant_id=ctx.auth.tenant_id))
+                response = await self._answer(ctx, request)
             except Exception as exc:
                 ctx.model_calls.failed_attempts += failed_attempts(exc)
                 raise

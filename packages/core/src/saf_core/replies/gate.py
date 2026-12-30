@@ -221,12 +221,13 @@ class ReplyGate:
         hits = self._articles(draft)
         articles = [Source(hit.kb_id, f"{hit.title}\n\n{hit.body}") for hit in hits]
         sources = [*articles, *await self._templates(draft)]
+        texts = await asyncio.to_thread(self.knowledge.article_texts, self.rules.auth.tenant_id)
         replies = self.rules.replies
         domains = tuple(d.lower().rstrip(".") for d in replies.allowed_domains)
         found = await asyncio.to_thread(
             text_findings,
             draft,
-            ReplyFacts.of(context, own),
+            replace(ReplyFacts.of(context, own), articles=texts),
             sources,
             Listed(domains, replies.harmless_names, replies.languages),
         )

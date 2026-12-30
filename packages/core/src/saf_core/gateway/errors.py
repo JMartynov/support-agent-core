@@ -17,6 +17,18 @@ class ToolBudgetExceededError(GatewayError):
     code = "TOOL_BUDGET_EXCEEDED"
 
 
+class RunTimeUpError(ToolBudgetExceededError):
+    """The time of the run is used up, or too little is left for a model call."""
+
+    code = "RUN_TIME_LIMIT"
+
+
+class SwitchedOffError(GatewayError):
+    """The AI was switched off while the run was working. Nothing was sent."""
+
+    code = "SWITCHED_OFF"
+
+
 #: The name for the hard loop cutoff.
 BudgetExceededError = ToolBudgetExceededError
 

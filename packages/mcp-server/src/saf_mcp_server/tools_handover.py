@@ -16,6 +16,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from saf_adapter_sdk import AdapterError, ReplyNotPossibleError, storable
 from saf_core.fsm.note import HEADER
+from saf_core.gateway.errors import SwitchedOffError
 from saf_core.gateway.gateway import GatewayError
 from saf_core.guardrails.grounding import ungrounded
 from saf_core.models import DraftReplyProposal
@@ -225,6 +226,17 @@ def _slot(draft: HitlDraft, may_show_draft: bool) -> str:
 async def _queue(
     run: WriteRun, reason: HitlReason, draft_bundle: Mapping[str, Any]
 ) -> WriteOutcome:
+    first = run.marker
+    try:
+        return await _queue_once(run, reason, draft_bundle)
+    except SwitchedOffError:  # nothing was sent: hand over without what the client wrote
+        run.marker = first
+        return await _queue_once(run, reason, draft_bundle)
+
+
+async def _queue_once(
+    run: WriteRun, reason: HitlReason, draft_bundle: Mapping[str, Any]
+) -> WriteOutcome:
     try:
         draft = HitlDraft.model_validate(dict(draft_bundle))
     except ValidationError as exc:
@@ -239,6 +251,7 @@ async def _queue(
     draft_lines += about_reply
     withheld = bool(summary.withheld) or DRAFT_FAILED in draft_lines
     blocked = _model_text_blocked(run)
+    run.stops_when_off = not blocked
     reasons = [reason, *blocked, *([] if blocked else summary.reasons(bool(cited)))]
     lines = [f"Queued for human approval: {reason}"]
     if not blocked:

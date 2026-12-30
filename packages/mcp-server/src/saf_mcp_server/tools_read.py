@@ -486,6 +486,7 @@ def _knowledge_result(hit: KnowledgeHit, stage: Stage) -> KnowledgeResult:
         kb_id=hit.kb_id,
         title=wrap_untrusted(stage.cut(clean_text(hit.title), NAME_LIMIT), UNTRUSTED_KNOWLEDGE_TAG),
         source_type=hit.source_type,
+        visibility=hit.visibility,
         text=wrap_untrusted(stage.cut(clean_text(hit.body)), UNTRUSTED_KNOWLEDGE_TAG),
     )
 

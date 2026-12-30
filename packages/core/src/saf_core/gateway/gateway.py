@@ -58,6 +58,8 @@ from .egress import EgressGuard, unlimited_guard
 from .errors import (
     BudgetExceededError,
     GatewayError,
+    RunTimeUpError,
+    SwitchedOffError,
     ToolBudgetExceededError,
     ToolNotAllowedError,
     WriteOutcomeUnknownError,
@@ -142,9 +144,13 @@ class ToolGateway:
         self.writes = 0
 
     # ------------------------------------------------------------------ guards
+    def seconds_left(self) -> float:
+        """What is left of the time of this run; never below 0."""
+        return max(0.0, self.budget.wall_clock_sec - (self._clock() - self._started))
+
     def _check_clock(self) -> None:
-        if self._clock() - self._started > self.budget.wall_clock_sec:
-            raise ToolBudgetExceededError("per-ticket wall-clock budget exceeded")
+        if self.seconds_left() <= 0:
+            raise RunTimeUpError("per-ticket wall-clock budget exceeded")
 
     def _admit_read(self, tool: str, args: Mapping[str, Any]) -> None:
         _check_arguments(tool, args)
@@ -338,6 +344,8 @@ class ToolGateway:
         self._check_ticket(request.ticket_id)
 
         async def post(correlation_id: str) -> str:  # the ledger row's id
+            if request.still_allowed is not None and not request.still_allowed():
+                raise SwitchedOffError("the AI was switched off before the note was sent")
             self._admit_write(request.ticket_id)
             result = await self._add_note(
                 request.ticket_id, request.body, correlation_id, request.expected_version
@@ -384,6 +392,8 @@ class NoteRequest:
     expected_version: str | None
     #: How to recognise this note after a restore, whatever version wrote it.
     own_note: OwnNoteSearch | None = None
+    #: Asked directly before the note is sent; ``None``: the note holds no text of a model.
+    still_allowed: Callable[[], bool] | None = None
 
 
 #: Errors of a ledger-guarded note write that mean nothing was sent (the step becomes FAILED):

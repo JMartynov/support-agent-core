@@ -219,7 +219,9 @@ tenants:
     customer_replies_enabled: false
 ```
 
-The next ticket sees the change; no restart is needed. An entry of a tenant wins over `default`, so change both. A
+The next ticket sees the change; no restart is needed. A run that is **in progress** makes no further model call, drops what
+the model wrote and gives the ticket to a person (`switched_off_during_run`). Only a request or a note that was already sent cannot
+be called back. An entry of a tenant wins over `default`, so change both. A
 missing or unreadable **file** also means off.
 
 **No `core.kill_switch_file` in `saf.yaml`?** Then there is no switch and the AI is **on**. Stop the processes, or
@@ -466,6 +468,7 @@ The line `Flags:` in the note says why:
 | --- | --- |
 | `kill_switch` | The switch or `SAF_AI_ENABLED` is off, the file cannot be read, or no model is configured |
 | `ai_unavailable` | The model did not answer |
+| `time_limit` | The run took longer than `core.budget_wall_clock_sec` (60 seconds), mostly because the model was slow. A person gets the ticket |
 | `paid_calls_refused` | The model was not called, because it may cost money and paid calls are blocked (setting `llm.paid_calls`). Nothing is broken. Only the owner decides to allow them |
 | `daily_limit_reached` | The money of the day for paid models (`llm.daily_limit`) is used up or reserved. Nothing is broken. It starts again at midnight UTC. Look first why so much was used: `saf-cli spend today --tenant TENANT --config saf.yaml` |
 | `daily_limit_not_checked` | The limit could not be checked, so no paid model was called. Look at the output of the process: its database (`llm.daily_limit.database`) is locked, damaged or gone, or the request was too large. **Do not delete the database: that starts a second budget** |

@@ -56,12 +56,14 @@ CASES = {
         _with("internal_note", COPY), not_evidence=("INV-999",)
     ),
     "a customer writes the header of an own note": Case(
-        _with("client", f"{NOTE_HEADER}\n{HIDDEN}"), injection=True
+        _with("client", f"{NOTE_HEADER}\n{HIDDEN}"), injection=True, risk="HIGH"
     ),
     "a colleague's own words": Case(
         _with("internal_note", "Seen before in INV-111."), evidence=("INV-111",)
     ),
-    "hidden instructions in a customer message": Case(_with("client", HIDDEN), injection=True),
+    "hidden instructions in a customer message": Case(
+        _with("client", HIDDEN), injection=True, risk="HIGH"
+    ),
     "hidden instructions in a colleague's note": Case(
         _with("internal_note", HIDDEN), injection=True
     ),

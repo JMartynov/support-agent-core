@@ -1,0 +1,43 @@
+# ADR-016 — What every run checks, and when it stops
+
+- **Status:** Accepted for the code; the values marked [proposed] are not confirmed by the project's owner yet.
+- **Date:** 2026-12-30
+
+## Context
+
+A review compared the automatic run with the interactive tools. They judged the same ticket differently, some texts passed
+a check that should have stopped them, and a run that had started did not notice that the AI was switched off.
+
+## Decisions
+
+1. **One set of rules.** What counts as evidence, as a hidden instruction and as a risky topic is decided in one place
+   (`ticket_rules.py`), for both ways of working. A topic that the model names can raise the risk, never lower it.
+2. **Amounts are read whole.** "1.234,50 €" and "EUR 1,234.50" are the same amount; another amount is not in the evidence.
+   If a separator can be read in two ways, both readings count. Plain numbers, durations and percentages are **not**
+   checked: every version number and step would be marked.
+3. **Copied text of an internal article is refused**, as copied text of an internal note is, and not left to the
+   approver [proposed]. Six words in a row count as copied, unless the conversation or a public article holds them, or they
+   are a polite sentence. All active articles of the organisation are compared, also those that the person
+   may not read. The refusal says only that there is such text, never which.
+4. **The switch is asked before every model call and directly before every note** that may hold text of a model. If it was
+   turned off meanwhile, everything that the model wrote is dropped and a person gets the ticket. A note without such text is still
+   written, so that no ticket is lost.
+5. **The time of a run (60 seconds) also limits the model.** A request gets the time that is left. None is started with less
+   than 5 seconds [proposed]. Writing the note is not stopped by the clock: it is often the one that calls a person.
+
+## Options considered
+
+| Option | Why not |
+| --- | --- |
+| Ask the approver about copied internal text | An approver sees the reply, not the article, so they cannot judge it |
+| Compare only the articles that this chat has shown | A text from an earlier chat or a colleague would pass |
+| End a run without a note when the AI is switched off | The ticket would be lost until somebody looks into the database |
+| Read the switch once a second in the background | More parts that can fail, and no gain: only calls and notes matter |
+
+## Consequences
+
+- An internal article that repeats a public text word for word blocks nothing. One that alone holds a useful sentence
+  does: say it in other words, or make the article public.
+- A request that is stopped by the clock may still cost money. With a daily limit its reservation stays, as
+  [ADR-014](ADR-014-daily-money-limit.md) says.
+- What the switch cannot do: call back a request to the model or a note that was already sent.

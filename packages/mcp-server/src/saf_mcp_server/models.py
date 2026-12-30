@@ -229,6 +229,8 @@ class KnowledgeResult(Out):
     kb_id: str
     title: str
     source_type: str
+    #: "internal": its words must not be copied into a reply.
+    visibility: Literal["public", "internal"]
     text: str
 
 

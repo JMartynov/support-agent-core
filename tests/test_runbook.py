@@ -23,6 +23,7 @@ from saf_core.fsm.degrade import (
     KILL_SWITCH_MODE,
     LIMIT_NOT_CHECKED_MODE,
     PAID_CALLS_MODE,
+    TIME_LIMIT_MODE,
 )
 from saf_core.fsm.persistence import RunStore
 from saf_core.human_cases import cli as case_cli
@@ -243,6 +244,7 @@ def test_the_flags_exist() -> None:
         PAID_CALLS_MODE,
         DAILY_LIMIT_MODE,
         LIMIT_NOT_CHECKED_MODE,
+        TIME_LIMIT_MODE,
     }
     source = Path(inspect.getfile(RunContext)).read_text(encoding="utf-8")
     assert all(f'"{flag}"' in source for flag in shown - {AI_UNAVAILABLE_MODE})

@@ -17,14 +17,17 @@ from ..guardrails.normalize import normalize
 from ..guardrails.note_text import DRAFT_HEADING
 from ..guardrails.pii_strip import strip_pii
 from ..guardrails.rule_text import names_a_secret
+from ..knowledge.article_texts import ArticleTexts
 from ..models import DraftReplyProposal
 from .content_rules import broken_rules, unlisted_address_as_written
 from .doubts import DOUBTFUL, NOT_CHECKED, TOO_MANY, Finding, located, too_many
 from .german_unfit import claims_absolute_safety_in_german
+from .internal_articles import is_copied
 from .language import unchecked_parts
 from .placeholders import without_known_placeholders
 from .text_shape import fold, shape_problems
 from .unfit_wording import ABSOLUTE_SAFETY, LOG_ID, TOOL_NAME, claims_absolute_safety
+from .word_runs import runs
 
 #: An agent note may hold the draft the reply is made from, after ``DRAFT_HEADING``; that part is
 #: not internal text.
@@ -47,7 +50,6 @@ _URL = re.compile(
 _MARKUP = re.compile(
     r"<\s{0,5}/?\s{0,5}[a-z!][^>]{0,500}>|\]\(|!\[|\*\*|&(?:#\w{1,10}|[a-z]{2,8});", re.I
 )
-_SHINGLE = 6  # consecutive words of an internal note that count as copied
 _MIN_REF = 6  # shorter opaque ids would match ordinary numbers
 
 
@@ -98,6 +100,8 @@ class ReplyFacts:
     replies: tuple[str, ...] = ()  # its stored replies, see ``OwnWriting``
     #: Hashes of what support has already written to the customer, see ``_is_sent_again``.
     sent: frozenset[str] = frozenset()
+    #: For the comparison with internal articles.
+    articles: ArticleTexts = ArticleTexts()
 
     @classmethod
     def of(cls, context: ReplyContext, own: OwnWriting | None = None) -> ReplyFacts:
@@ -119,8 +123,8 @@ class ReplyFacts:
     def internal_words(self, known: str) -> set[tuple[str, ...]]:
         """Runs of words that only our notes hold. What a stored reply of ours says is no copy of
         our own notes; in a note of a person it stays internal."""
-        said = {run for reply in self.replies for run in _shingles(fold(reply))}
-        return (_shingles(self.notes) | (_shingles(self.own_notes) - said)) - _shingles(known)
+        said = {run for reply in self.replies for run in runs(fold(reply))}
+        return (runs(self.notes) | (runs(self.own_notes) - said)) - runs(known)
 
 
 def _without_draft(note: str) -> str:
@@ -133,11 +137,6 @@ def _without_draft(note: str) -> str:
 
 def _found(pattern: re.Pattern[str], text: str) -> set[str]:
     return {m.group(0).rstrip(".,;:").lower() for m in pattern.finditer(text)}
-
-
-def _shingles(text: str) -> set[tuple[str, ...]]:
-    words = re.findall(r"\w+", text.lower())
-    return {tuple(words[i : i + _SHINGLE]) for i in range(len(words) - _SHINGLE + 1)}
 
 
 def _private(text: str) -> list[str]:
@@ -160,7 +159,8 @@ def _internal(text: str, facts: ReplyFacts, cited: str) -> list[str]:
     checks = (
         (_issue_keys(text, facts, known), "issue_key"),
         (bool(_found(_SOURCE_PATH, text) - _found(_SOURCE_PATH, known)), "source_path"),
-        (bool(_shingles(text) & noted), "internal_note_text"),
+        (bool(runs(text) & noted), "internal_note_text"),
+        (is_copied(text, facts.articles, known), "internal_article_text"),
         (bool(_INTERNAL_MARKER.search(text)) or any(r in text for r in refs), "internal_id"),
         (bool(_found(LOG_ID, text) - _found(LOG_ID, known)), "log_id"),
         (bool(TOOL_NAME.search(text)), "tool_name"),

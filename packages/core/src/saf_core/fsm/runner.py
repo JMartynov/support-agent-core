@@ -48,6 +48,7 @@ from ..gateway.dlq import (
 )
 from ..gateway.echo_filter import EchoCheck, is_echo
 from ..gateway.egress import EgressGuard, EgressGuards
+from ..gateway.errors import RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import (
     GatewayError,
     SessionScope,
@@ -109,6 +110,8 @@ from .degrade import (
     mark_ai_unavailable,
     mark_paid_refused,
     mark_prefix_leak,
+    mark_switched_off,
+    mark_time_up,
 )
 from .flags import configured_flags, customer_flags
 from .ledger_write import (
@@ -601,7 +604,8 @@ class AgentRunner:
     def _kill_switch(self, ctx: RunContext) -> None:
         """Step 4 CHECK_KILL_SWITCH_AND_DEGRADE: the hot-reloaded switch is read for
         every run; AI off means 0 model calls and deterministic enrichment only."""
-        ctx.ai_enabled = self.llm is not None and self._ai_enabled(ctx.auth.tenant_id)
+        ctx.still_on = lambda: self._ai_enabled(ctx.auth.tenant_id)
+        ctx.ai_enabled = self.llm is not None and ctx.still_on()
         if not ctx.ai_enabled:
             ctx.degraded_mode = KILL_SWITCH_MODE
 
@@ -617,6 +621,12 @@ class AgentRunner:
         AI_UNAVAILABLE; the ticket continues deterministically to a human."""
         try:
             await step()
+        except SwitchedOffError as exc:
+            mark_switched_off(ctx, exc)
+            self._compute_sla(ctx)
+        except RunTimeUpError as exc:
+            mark_time_up(ctx, exc)
+            self._compute_sla(ctx)
         except PaidCallRefusedError as exc:  # Nothing was sent
             mark_paid_refused(ctx, exc)
             self._compute_sla(ctx)
@@ -641,8 +651,8 @@ class AgentRunner:
             if ctx.ai_active:
                 rounds = self.settings.max_investigation_rounds
                 await self._model_step(ctx, lambda: self._proposer(ctx).investigate(ctx, rounds))
-        except ToolBudgetExceededError:
-            ctx.budget_exceeded, ctx.error_code = True, "TOOL_BUDGET_EXCEEDED"
+        except ToolBudgetExceededError as exc:
+            ctx.budget_exceeded, ctx.error_code = True, exc.code
         self._compute_sla(ctx)
 
     def _proposer(self, ctx: RunContext) -> Proposer:
@@ -740,7 +750,13 @@ class AgentRunner:
         if step_key(ctx) is None:  # no customer/staff entry left in the trimmed bundle
             await ledger_write.nothing_to_answer(ctx)
             return
-        await ledger_write.execute(ctx, render_note(ctx))
+        try:
+            await ledger_write.execute(ctx, render_note(ctx))
+        except SwitchedOffError as exc:  # nothing was sent: the note goes without the model's text
+            mark_switched_off(ctx, exc)
+            self._compute_sla(ctx)
+            await self._policy(ctx)
+            await ledger_write.execute(ctx, render_note(ctx))
 
     async def _reconcile(self, ctx: RunContext) -> None:
         await (await self._ledger_write()).reconcile(ctx)

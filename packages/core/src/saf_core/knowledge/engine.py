@@ -15,17 +15,16 @@ import re
 import sqlite3
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime
-from typing import Literal
 from unicodedata import category, normalize
 
 from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_storage_sqlite import Database, upsert_knowledge_chunk
 
 from ..guardrails.web_form import problem_text, without_labels
-from ..models import AuthContext, KnowledgeHit
+from ..models import AuthContext, KnowledgeHit, Visibility
+from .article_texts import ArticleTexts
 
 log = logging.getLogger(__name__)
-Visibility = Literal["public", "internal"]
 #: Chunk ids of the curated review queue (``review_queue.py``). The helpdesk sync never
 #: writes or deprecates them: they are approved locally, not in the helpdesk.
 QUEUE_PREFIX = "kbq-"
@@ -139,7 +138,7 @@ SELECT id, title, body, search_words FROM knowledge_chunks WHERE id IN (SELECT i
 """
 )
 _SEARCH_SQL = """
-SELECT k.chunk_id, k.title, k.source_type, k.body
+SELECT k.chunk_id, k.title, k.source_type, k.body, k.visibility
 FROM own_fts f JOIN knowledge_chunks k ON k.id = f.rowid
 WHERE own_fts MATCH :query
 ORDER BY bm25(own_fts), k.chunk_id
@@ -166,10 +165,21 @@ WHERE k.id IN (SELECT id FROM allowed) AND k.chunk_id IN (SELECT value FROM json
 _ARTICLES_SQL = (  # constant SQL; every value is a bound parameter
     _ALLOWED_CTE  # noqa: S608
     + """
-SELECT k.chunk_id, k.title, k.source_type, k.body FROM knowledge_chunks k
+SELECT k.chunk_id, k.title, k.source_type, k.body, k.visibility FROM knowledge_chunks k
 WHERE k.id IN (SELECT id FROM allowed) AND k.chunk_id IN (SELECT value FROM json_each(:ids))
 """
 )
+
+_TEXTS_SQL = """
+SELECT visibility, title || char(10) || body FROM knowledge_chunks
+WHERE tenant_id = :tenant AND status = 'active'
+"""
+
+
+def _hit(row: sqlite3.Row) -> KnowledgeHit:
+    return KnowledgeHit(
+        kb_id=row[0], title=row[1], source_type=row[2], body=row[3], visibility=row[4]
+    )
 
 
 def one_form(text: str) -> str:
@@ -308,7 +318,16 @@ class KnowledgeEngine:
             return []
         finally:
             conn.close()
-        return [KnowledgeHit(kb_id=r[0], title=r[1], source_type=r[2], body=r[3]) for r in rows]
+        return [_hit(row) for row in rows]
+
+    def article_texts(self, tenant_id: str) -> ArticleTexts:
+        """All active articles of the organisation. Also those that this caller may not read: a
+        text can come from a colleague who may."""
+        rows = self._rows(_TEXTS_SQL, {"tenant": tenant_id})
+        by_kind = {
+            kind: tuple(r[1] for r in rows if r[0] == kind) for kind in ("internal", "public")
+        }
+        return ArticleTexts(**by_kind)
 
     def count_readable(
         self, auth_ctx: AuthContext, visibility: Visibility, ref_time: datetime
@@ -343,7 +362,7 @@ class KnowledgeEngine:
     ) -> list[KnowledgeHit]:
         """``admitted_ids`` with title and body."""
         rows = self._rows(_ARTICLES_SQL, _by_id(chunk_ids, auth_ctx, visibility, ref_time))
-        return [KnowledgeHit(kb_id=r[0], title=r[1], source_type=r[2], body=r[3]) for r in rows]
+        return [_hit(row) for row in rows]
 
     def _rows(self, sql: str, params: Mapping[str, object]) -> list[sqlite3.Row]:
         conn = self._db.connect("default")

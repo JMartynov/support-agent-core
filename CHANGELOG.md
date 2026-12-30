@@ -25,6 +25,9 @@ The first public version.
   who took it, and can write one internal note about it ([runbook](docs/runbook.md#store-the-cases-and-tell-a-person)).
 - **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
   no second note after a repeated request, audit trail without ticket text, off switch.
+- **The same rules everywhere:** the automatic run and the chat judge a ticket alike, amounts are compared as a whole, copied
+  text of an internal article is refused, and switching the AI off or the time limit also stops a run in progress
+  ([ADR-016](docs/adr/ADR-016-what-both-ways-check.md)).
 - **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
   push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

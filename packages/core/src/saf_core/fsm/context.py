@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -65,7 +66,10 @@ class RunContext:
     #: The end of the audit trail when the run started (``EarlierCases.audit_seq``).
     audit_seq: int | None = None
     ai_enabled: bool = True
-    #: None, "kill_switch" (AI off for the tenant), "ai_unavailable" (every LLM upstream
+    #: Reads the switch again; the runner sets it. Asked before each model call and each note.
+    still_on: Callable[[], bool] = lambda: True
+    #: None, "kill_switch" (AI off for the tenant), "switched_off" (AI was switched off during the
+    #: run), "time_limit" (the time of the run is used up), "ai_unavailable" (every LLM upstream
     #: failed or is OPEN) or "prompt_guard" (per-ticket data in the static prompt prefix): the
     #: run continues with deterministic enrichment only.
     degraded_mode: str | None = None
@@ -125,6 +129,11 @@ class RunContext:
         return self.ai_enabled and self.degraded_mode is None
 
     @property
+    def has_model_text(self) -> bool:
+        """Something of what the model wrote or decided may be in the note."""
+        return self.ai_active and self.llm_calls > 0
+
+    @property
     def escalated(self) -> bool:
         return any(is_escalation(e) for e in self.audit_events)
 
@@ -140,7 +149,8 @@ class RunContext:
             (action == "HITL_PAUSE", "hitl_pause"),
             (self.prompt_injection, "taint_untrusted"),
             (self.handoff is not None, "handoff_card"),
-            (not self.ai_enabled, "kill_switch"),
+            (not self.ai_enabled or self.degraded_mode == "switched_off", "kill_switch"),
+            (self.degraded_mode == "time_limit", "time_limit"),
             (self.degraded_mode == "ai_unavailable", "ai_unavailable"),
             (self.degraded_mode == "paid_calls_refused", "paid_calls_refused"),
             (self.degraded_mode == "daily_limit_reached", "daily_limit_reached"),
