@@ -239,7 +239,8 @@ class ChangeApplier:
         require(approver, to_change(change.field for change in review.plan.changes))
         self._require_target(review.display)
         now = self.records.now()
-        if not 0 <= (now - review.shown_at).total_seconds() <= self.config.review_ttl_sec:
+        read_for = (now - review.shown_at).total_seconds()
+        if not 0 <= read_for <= self.config.review_ttl_sec:
             raise ReplyRefused("review_expired")
         approval = ChangeApproval(
             approval_id=f"approval_{uuid.uuid4().hex}",
@@ -255,7 +256,8 @@ class ChangeApplier:
             expires_at=now + timedelta(seconds=self.config.approval_ttl_sec),
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
-        self._record(draft, "change_approved", approval, review.display)
+        about = _about(approval, review.display)
+        self.records.record(draft, "change_approved", **about, decision_seconds=int(read_for))
         self.records.store.add_approval(approval)
         return approval
 
@@ -284,7 +286,7 @@ class ChangeApplier:
             raise
         self.records.store.consume(approval, self.records.now())
         try:
-            self._record(draft, "change_applying", approval, display)
+            self.records.record(draft, "change_applying", **_about(approval, display))
         except BaseException:  # no audit record, no change
             self._settle(draft, Outcome(S.PREPARED, "audit_failed"), {S.APPLYING})
             raise
@@ -495,14 +497,12 @@ class ChangeApplier:
             log.error("audit record of a ticket change failed: %s", type(exc).__name__)
         return now
 
-    def _record(
-        self, draft: ChangeDraft, action: str, approval: ChangeApproval, display: ChangeDisplay
-    ) -> None:
-        target = "test_target" if display.is_test_target else "live_ticket"
-        reasons = [target, *filter(None, [display.test_target_basis])]
-        self.records.record(
-            draft, action, approved_by=approval.approver_id, mode="person", reasons=reasons
-        )
+
+def _about(approval: ChangeApproval, display: ChangeDisplay) -> dict[str, object]:
+    """For the audit trail: who approved, and for what kind of target."""
+    target = "test_target" if display.is_test_target else "live_ticket"
+    reasons = [target, *filter(None, [display.test_target_basis])]
+    return {"approved_by": approval.approver_id, "mode": "person", "reasons": reasons}
 
 
 @dataclass(frozen=True)

@@ -81,11 +81,34 @@ from 20 runs on; before that it would say nothing.
 | `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
 | `runs_without_an_end` | The oldest of the last 7 days is older than an hour | Nobody knows whether such a run has stopped or still works. Look at its ticket: [section 6](#6-the-helpdesk-does-not-answer) | Technical owner |
 | `cost_today` | Never here. The limit is `llm.daily_limit` | [Section 5](#5-the-model-does-not-answer) | Technical owner |
+| `approvals` | Never: a hint, not a proof | [How persons decide](#how-persons-decide) | Technical owner |
 
 `schema_version` is the version of the database, not a problem by itself. If it is lower than that of the program, the next
 start upgrades it. If it is higher, the call ends with exit code 2: use the newer program.
 
 That the technical owner also looks after these numbers is proposed, not decided.
+
+### How persons decide
+
+`approvals` counts the last 7 days for replies, ticket changes and pictures: approvals, and for replies and changes how
+many a person rejected or cancelled. For replies also texts replaced with `reply edit`, and drafts that the rules refused.
+`seconds_to_decide` is the time from the display to the passphrase: the median, and how many took up to 10 seconds
+[proposed]. Approvals of the test script are not counted.
+
+With fewer than five approvals of a kind there is only "too few" [proposed]. There is never a number for one person. **But if
+only one or two people approve, the totals describe them.** The audit trail stores the seconds next to the id of the
+approver, so whoever can read the database can work out times of single persons. Clarify before real use whether this
+is allowed for data about employees, and whether a works council must agree.
+
+| What you see | What it can mean |
+| --- | --- |
+| Many decisions within 10 seconds | Texts are approved without reading. Or they are short and look alike |
+| No refusals and no replaced texts for weeks | Nobody looks critically. Or the drafts are good, or people correct them in the chat before the reply is prepared, which the program cannot see |
+| Many drafts refused by the rules | The model rewords a text until no rule finds anything. Or a rule is too strict |
+
+**This is a hint, not a proof.** Talk to the team and read some approved replies before you conclude anything. The time
+includes loading the ticket and any break, and it does not show whether somebody read the text. `reject` and `cancel` need no
+passphrase, so a program could have done them. Pictures that a person looked at and did not release are not recorded.
 
 **Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6). Without `--config` also
 replies and ticket changes that stopped before anything was written. The cost is an estimate for ended runs, without failed calls.

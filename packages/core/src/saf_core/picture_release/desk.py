@@ -102,7 +102,13 @@ class ReleaseDesk:
         release = new_release(who, where, look.fetched.sha256, (now, until))
         # Before the row: no release that nobody can trace.
         why = [look.basis or "live_ticket"]
-        self._record(release, "released", {"approved_by": approver_id, "reasons": why})
+        about: dict[str, Any] = {"approved_by": approver_id, "reasons": why}
+        if approver.scripted:
+            about["mode"] = "scripted_test"
+        else:
+            seconds = int((now - look.shown_at).total_seconds())
+            about |= {"mode": "person", "decision_seconds": seconds}
+        self._record(release, "released", about)
         self.store.add(release)
         return release
 

@@ -44,6 +44,7 @@ AUDIT_FIELDS = frozenset(
         "grounding_verdict",
         "policy_verdict",
         "approved_by",
+        "decision_seconds",  # from display to decision, only with an approval by a person
         # Mode A run summary
         "ticket_id",
         "previous_ticket_id",  # the ticket chat moved on from it

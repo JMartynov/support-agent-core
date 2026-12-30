@@ -16,6 +16,7 @@ replies or of the ticket changes cannot be read, the report is shown, with exit 
 - Shares are numbers only until ``MIN_RUNS`` runs: one empty search of two says nothing.
 - Nobody knows whether a run without an end has stopped or still works (there is no heartbeat). It
   is a problem after ``GRACE_MIN``, and no longer after ``WINDOW``.
+- ``approvals`` is beside the six numbers and never a problem, see ``approval_counts``.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from pathlib import Path, PurePath
 from saf_storage_sqlite.engine import SCHEMA_VERSION
 
 from . import needs_person
+from .approval_counts import count_approvals
 from .needs_person import Commands, DraftTable, Item
 
 MIN_RUNS = 20
@@ -201,6 +203,7 @@ def check_health(
     amounts = {row["currency"]: round(row["amount"], 6) for row in db.rows(_COST)}
     cost = {"amounts": amounts, "runs_without_a_price": db.row(_NO_PRICE)[0]}
     health.add("cost_today", cost, False)
+    health.add("approvals", count_approvals(db.rows), False)
     how = commands or Commands(tenant_id, "PATH")
     health.items = needs_person.in_main_database(db.rows, db.minutes_since, how, stopped, GRACE_MIN)
     return health

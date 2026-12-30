@@ -202,7 +202,9 @@ class ReplySender:
             rules_version=RULES_VERSION,
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
-        self._record(draft, "reply_approved", approval, review.context)
+        seconds = None if approver.scripted else int(read_for)
+        about = _about(approval, review.context)
+        self.records.record(draft, "reply_approved", **about, decision_seconds=seconds)
         self.records.store.add_approval(approval)
         return approval
 
@@ -224,7 +226,7 @@ class ReplySender:
             raise
         self.records.store.consume(approval, self.records.now())
         try:
-            self._record(draft, "reply_sending", approval, context)
+            self.records.record(draft, "reply_sending", **_about(approval, context))
         except BaseException:  # no audit record, no message
             self.records.store.settle(
                 draft, Outcome(S.PREPARED, "audit_failed"), {S.SENDING}, self.records.now()
@@ -501,13 +503,13 @@ class ReplySender:
             log.error("audit record of a customer reply failed: %s", type(exc).__name__)
         return done
 
-    def _record(self, draft: Draft, action: str, approval: Approval, context: ReplyContext) -> None:
-        mode = "scripted_test" if approval.scripted else "person"
-        target = "test_target" if context.is_test_target else "live_customer"
-        reasons = [target, *filter(None, [context.test_target_basis])]
-        reasons += _confirmations(approval)
-        who = approval.approver_id
-        self.records.record(draft, action, approved_by=who, mode=mode, reasons=reasons)
+
+def _about(approval: Approval, context: ReplyContext) -> dict[str, object]:
+    """For the audit trail: who approved, and for what kind of recipient."""
+    mode = "scripted_test" if approval.scripted else "person"
+    target = "test_target" if context.is_test_target else "live_customer"
+    reasons = [target, *filter(None, [context.test_target_basis]), *_confirmations(approval)]
+    return {"approved_by": approval.approver_id, "mode": mode, "reasons": reasons}
 
 
 def _labels(doubts: Sequence[Finding]) -> tuple[str, ...]:

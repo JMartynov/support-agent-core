@@ -8,7 +8,8 @@
 - **Amended 2026-12-23** (owner decision of that day): doubtful wording is shown to the person,
   who confirms each passage, instead of being refused. Sections 2, 7 and 9. Nothing else in the decision above changes.
 - **Not decided by the owner:** everything marked as proposed below. It is used on the test portal as proposed.
-- **Added 2026-12-30** [proposed, not decided by the owner]: limits for each approver, section 10.
+- **Added 2026-12-30** [proposed, not decided by the owner]: limits for each approver and counting of approvals,
+  sections 10 and 11.
 - **Changes:** the earlier rule that the first version writes only internal notes.
 
 Choices below that the ticket did not prescribe and that change what is sent, kept or refused are marked as proposed.
@@ -448,6 +449,14 @@ The person who vouches cannot close these gaps with a second signature: HMAC key
 could not check it without the other person's passphrase. **The access rights of the file therefore remain the real
 protection against an approver who wants more rights.** Only the technical owner should be able to write it. The commands that change
 approvers then have to run under that account.
+
+### 11. Counting how persons decide [proposed]
+
+The audit record of an approval holds the seconds from display to decision, also for ticket changes and pictures.
+`saf-cli health` shows totals of the last 7 days: never for one person, no number below five approvals, never as a problem,
+and without the scripted approver. **The audit trail itself holds the seconds next to the approver's id**, so times of single
+persons can be worked out from the database. Whether that may be stored is a decision of each installation before real
+use (data about employees). What the numbers mean: [runbook](../runbook.md#how-persons-decide).
 
 ## Can the model approve? What this protects against
 
