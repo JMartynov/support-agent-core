@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from core_testkit import Harness, rule_based, run_sync, ticket
 from saf_core.form_fields import fields_left_out, form_fields
 from saf_core.guardrails.sla_math import SlaRules, missing_fields
@@ -38,6 +39,12 @@ def test_a_filled_field_is_not_missing() -> None:
     form = (("Operating system", "Windows 11"),)
     assert missing_fields("It hangs.", "export", RULES) == ["os", "order_number"]
     assert missing_fields("It hangs.", "export", RULES, form) == ["order_number"]
+
+
+@pytest.mark.parametrize("value", ["", " - ", "N/A", "Please select"])
+def test_an_empty_choice_is_no_answer(value: str) -> None:
+    form = (("Order number", value),)
+    assert "order_number" in missing_fields("It hangs.", "export", RULES, form)
 
 
 def test_the_label_answers_a_field_without_a_pattern() -> None:

@@ -70,7 +70,7 @@ class ChangeStore:
         self.path = path
         self.retention_days = retention_days
         with self._transaction() as conn:
-            check_file_version(conn, path, FILE_VERSION)
+            check_file_version(conn, path, "ticket_changes", FILE_VERSION)
             for statement in _SCHEMA:
                 conn.execute(statement)
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(change_approvals)")}

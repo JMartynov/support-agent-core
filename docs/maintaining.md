@@ -23,9 +23,15 @@ For the person who releases the four repositories. Nobody has released with this
 
 ## Slow tests before a release
 
-`release-evidence.toml` of each repository names its slow tests. Run them on the commit that you want to release, and write
-suite, commit, result and date into the file. Then only this file and `CHANGELOG.md` may still change: the release job
-stops at a missing, failed or older result.
+`release-evidence.toml` of each repository names its slow tests. In this order:
+
+1. Merge everything that belongs to the release, also the new version number and `CHANGELOG.md`.
+2. Run the slow tests on exactly that commit of `main`.
+3. Write suite, commit, result and date into the file and merge only this change. For the connectors name in `note` which
+   commits of them were tested.
+
+After step 2 only this file and `CHANGELOG.md` may still change: the release job stops at a missing, failed or older result,
+and when the list of required suites has changed since the tests.
 
 | Repository | Suite | Command |
 | --- | --- | --- |
@@ -34,7 +40,8 @@ stops at a missing, failed or older result.
 | Core | connectors with this core | `uv run python scripts/check_connectors.py` |
 | The others | See their `release-evidence.toml` | See their README |
 
-A failed run counts, too. Do not repeat it until it passes: find the reason first.
+A failed run counts, too: write it down. Find the reason before you repeat it. A passed run of the same code after it needs
+the reason as `note`.
 
 ## Order
 
@@ -43,7 +50,7 @@ A failed run counts, too. Do not repeat it until it passes: find the reason firs
 3. **Connectors.** Write the tag of the released core into `core-version.txt`. The release job tests with exactly that core
    and stops without it. If the connector uses something new of the interface, raise `SAF_SDK_API_MIN` in its module.
 
-For each: set the version and `CHANGELOG.md` in a pull request, merge it, then
+For each, after the slow tests:
 
 ```bash
 git tag v0.1.0 && git push origin v0.1.0

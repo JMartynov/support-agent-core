@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from h07_testkit import ARTICLES, TENANT, ReplyBench, article, reply_ticket, run
 from saf_core.knowledge.article_texts import ArticleTexts
+from saf_core.models import DraftReplyProposal
+from saf_core.replies.checks import Listed, ReplyFacts, text_findings
 from saf_core.replies.internal_articles import is_copied
 
 INSIDE = "Restart worker nine by hand after the nightly cleanup has stopped it."
@@ -50,6 +52,27 @@ def test_what_the_customer_wrote_passes(tmp_path: Path) -> None:
     bench = ReplyBench(tmp_path / "a", ticket=reply_ticket(f"querySrv fails. {SHARED}"))
     bench.gate.knowledge.sync(TENANT, [article("kb_ops", SHARED, visibility="internal")])
     assert bench.propose(SHARED).problems == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Für größere Kunden müssen Prüfläufe nächtlich über Zürich ausgeführt werden.",
+        "Après l’échec réglé à Genève, déplacez l’élément créé à côté.",
+    ],
+)
+def test_umlauts_and_accents_hide_nothing(text: str) -> None:
+    def labels(facts: ReplyFacts) -> set[str]:
+        draft = DraftReplyProposal(text=text, cited_kb_ids=[], cited_template_ids=[])
+        found = text_findings(draft, facts, (), Listed(languages=("en", "de", "fr")))
+        return set(found.problems) & {LABEL, "internal_note_text"}
+
+    inside = ArticleTexts(internal=(text,))
+    assert labels(ReplyFacts("", "", (), articles=inside)) == {LABEL}
+    assert labels(ReplyFacts("", text, ())) == {"internal_note_text"}
+    both = ArticleTexts(internal=(text,), public=(text,))
+    assert labels(ReplyFacts("", "", (), articles=both)) == set()
+    assert labels(ReplyFacts(text, text, (), articles=inside)) == set()  # the customer wrote it
 
 
 @pytest.mark.parametrize(

@@ -36,8 +36,6 @@ def _problem(root: Path, entry: dict[str, Any]) -> str | None:
     commit = entry.get("commit")
     if set(entry) - _KEYS or not isinstance(entry.get("date"), date):
         return "needs suite, commit, result and date"
-    if entry.get("result") != "passed":
-        return "did not pass"
     if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         return "names no whole commit"
     if _git(root, "merge-base", "--is-ancestor", commit, "HEAD") is None:
@@ -47,6 +45,34 @@ def _problem(root: Path, entry: dict[str, Any]) -> str | None:
         return "cannot be compared with this release"
     later = sorted(set(changed.split("\n")) - PAPER - {""})
     return f"is older than a change of {later[0]}" if later else None
+
+
+def _required_then(root: Path, commit: str) -> object:
+    """The suites that the tested commit asked for: the list cannot be shortened afterwards."""
+    text = _git(root, "show", f"{commit}:{FILE}")
+    try:
+        return tomllib.loads(text or "").get("required")
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _suite(root: Path, entries: list[dict[str, Any]], required: list[Any]) -> str | None:
+    """What is wrong with a suite. A failed run of the released code blocks it, unless a later
+    passed one says in its ``note`` why it failed."""
+    why, failed = "has no result", False
+    for entry in entries:
+        problem = _problem(root, entry)
+        if problem is None and entry.get("result") != "passed":
+            why, failed = "did not pass", True
+        elif problem is None and failed and not str(entry.get("note") or "").strip():
+            why = "passed after a failed run, and no note says why it had failed"
+        elif problem is None and _required_then(root, entry["commit"]) != required:
+            why = "ran for a commit with another list of required suites"
+        elif problem is None:
+            why, failed = "", False
+        elif not failed:
+            why = why and problem
+    return why or None
 
 
 def problems(root: Path) -> list[str]:
@@ -62,8 +88,7 @@ def problems(root: Path) -> list[str]:
     found = []
     for suite in required:
         entries = [e for e in results if isinstance(e, dict) and e.get("suite") == suite]
-        reasons = [_problem(root, entry) for entry in entries]
-        if None not in reasons:
-            why = reasons[-1] if reasons else "has no result"
+        why = _suite(root, entries, required)
+        if why is not None:
             found.append(f"{FILE}: {suite!r} {why}")
     return found

@@ -4,6 +4,8 @@ CREATE TABLE held_articles (
     tenant_id   TEXT NOT NULL,
     chunk_id    TEXT NOT NULL,
     source_hash TEXT NOT NULL,
+    visibility  TEXT NOT NULL,
+    acl_scope   TEXT,
     state       TEXT NOT NULL CHECK (state IN ('held', 'cleared')),
     since       TEXT NOT NULL,
     decided_by  TEXT,

@@ -160,11 +160,11 @@ def _delete_expired(conn: sqlite3.Connection, tenant_id: str, at: str) -> list[i
     ]
 
 
-def _delete_old_marks(conn: sqlite3.Connection, tenant_id: str, now: datetime) -> int:
+def _delete_old_marks(conn: sqlite3.Connection, tenant_id: str, end: datetime) -> int:
     """By the creation of the ticket. One without a readable time goes too."""
     old = "COALESCE(julianday(external_updated_at) <= julianday(?), 1)"
     where = f"tenant_id = ? AND {old}"
-    values = (tenant_id, iso(now - MARKS_KEPT))
+    values = (tenant_id, iso(end))
     return conn.execute(f"DELETE FROM ticket_shadow WHERE {where}", values).rowcount  # noqa: S608
 
 
@@ -178,6 +178,7 @@ def purge_expired(
     tenant_id: str,
     now: datetime,
     cleanup: BlobCleanupHook | BlobStore | None = None,
+    marks_kept: timedelta = MARKS_KEPT,
 ) -> PurgeReport:
     """Delete the tenant's expired working and episodic memory. With a ``BlobStore``
     the blob names are recorded as pending in the same transaction (``clean_blobs`` removes
@@ -191,7 +192,7 @@ def purge_expired(
             if store is not None:
                 add_pending(conn, tenant_id, store, refs)
             counts = _delete_expired(conn, tenant_id, at)
-            marks = _delete_old_marks(conn, tenant_id, now)
+            marks = _delete_old_marks(conn, tenant_id, now - marks_kept)
         orphaned, errors = _orphaned_after_commit(conn, refs)
     if store is not None:
         recorded = tuple(sorted(refs))

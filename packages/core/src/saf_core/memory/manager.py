@@ -32,6 +32,7 @@ from .facts import (
     resolve_effective_fact,
 )
 from .retention import (
+    MARKS_KEPT,
     BlobCleanupHook,
     ErasedRows,
     PurgeReport,
@@ -189,14 +190,15 @@ class MemoryManager:
         tenant_id: str,
         now: datetime | None = None,
         blob_cleanup_hook: BlobCleanupHook | None = None,
+        marks_kept: timedelta = MARKS_KEPT,
     ) -> PurgeReport:
         """Delete expired rows; their unreferenced blobs go to ``blob_cleanup_hook`` or, by
         default, to the configured blob store: recorded as pending in the purge transaction and
         removed after the commit (the report then carries the file counts)."""
         at = now or self._clock()
         if blob_cleanup_hook is not None or self.blob_store is None:
-            return purge_expired(self._db, tenant_id, at, blob_cleanup_hook)
-        report = purge_expired(self._db, tenant_id, at, self.blob_store)
+            return purge_expired(self._db, tenant_id, at, blob_cleanup_hook, marks_kept)
+        report = purge_expired(self._db, tenant_id, at, self.blob_store, marks_kept)
         blobs = clean_blobs(self._db, self.blob_store, report.recorded, tenant_id)
         return replace(report, blobs=blobs)
 

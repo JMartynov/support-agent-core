@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from saf_storage_sqlite import engine, init_db
 
-ROW = "INSERT INTO held_articles VALUES ('t', 'a', 'h', ?, '2026-01-01', NULL)"
+ROW = "INSERT INTO held_articles VALUES ('t', 'a', 'h', 'public', NULL, ?, '2026-01-01', NULL)"
 
 
 def test_an_old_database_gets_the_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

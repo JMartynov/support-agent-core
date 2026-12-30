@@ -63,7 +63,7 @@ class ReleaseStore:
         self.path = path
         self.retention_days = retention_days
         with self._transaction() as conn:
-            check_file_version(conn, path, FILE_VERSION)
+            check_file_version(conn, path, "released_pictures", FILE_VERSION)
             conn.execute(_SCHEMA)
 
     @contextmanager

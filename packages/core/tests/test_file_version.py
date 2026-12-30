@@ -14,6 +14,8 @@ from saf_core.changes import store as changes
 from saf_core.human_cases import store as cases
 from saf_core.picture_release import store as pictures
 from saf_core.replies import store as replies
+from saf_storage_sqlite import init_db
+from saf_storage_sqlite.engine import SCHEMA_VERSION
 
 STORES: list[tuple[Callable[[Path], Any], int]] = [
     (replies.ReplyStore, replies.FILE_VERSION),
@@ -26,8 +28,9 @@ STORES: list[tuple[Callable[[Path], Any], int]] = [
 def _version(path: Path, new: int | None = None) -> int:
     with closing(sqlite3.connect(path)) as conn:
         if new is not None:
-            conn.execute(f"PRAGMA user_version = {new}")
-        return int(conn.execute("PRAGMA user_version").fetchone()[0])
+            conn.execute("UPDATE saf_store_versions SET version = ?", (new,))
+            conn.commit()
+        return int(conn.execute("SELECT version FROM saf_store_versions").fetchone()[0])
 
 
 def _tables(path: Path) -> list[Any]:
@@ -59,6 +62,22 @@ def test_a_file_without_a_number_still_opens(
 ) -> None:
     path = tmp_path / "file.sqlite"
     opened(path)
-    _version(path, 0)
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute("DROP TABLE saf_store_versions")
     opened(path)
     assert _version(path) == known
+
+
+@pytest.mark.parametrize("main_first", [True, False])
+def test_all_stores_and_the_main_database_can_share_one_file(
+    tmp_path: Path, main_first: bool
+) -> None:
+    """The main database counts its migrations in ``user_version``: a store must not touch it."""
+    path = tmp_path / "file.sqlite"
+    steps: list[Callable[[Path], Any]] = [init_db, *(opened for opened, _ in STORES)]
+    for opened in [*(steps if main_first else reversed(steps)), *steps]:
+        opened(path)
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+        rows = conn.execute("SELECT COUNT(*) FROM saf_store_versions").fetchone()
+    assert rows[0] == len(STORES)

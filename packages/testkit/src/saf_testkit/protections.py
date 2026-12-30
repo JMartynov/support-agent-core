@@ -25,7 +25,6 @@ LIST = Path("tests") / "protections.toml"
 _LEFT_OUT = shutil.ignore_patterns(
     ".git", ".venv", "node_modules", "__pycache__", ".*_cache", "dist", "state", "*.sqlite*"
 )
-_FAILED = 1  # of pytest: tests ran, and some failed
 SECONDS = 180
 
 
@@ -63,22 +62,30 @@ def _without(root: Path, one: Protection) -> str:
     return text.replace(one.find, one.replace)
 
 
-def _pytest(copy: Path, test: str) -> int:
+def _pytest(copy: Path, test: str) -> str:
+    """``passed``, ``failed``, or anything else: a test that breaks before its first assertion,
+    for example in a fixture, says nothing about the protection."""
     sources = [str(path) for path in sorted(copy.glob("packages/*/src")) or [copy / "src"]]
     before = os.environ.get("PYTHONPATH", "")
     paths = os.pathsep.join([*sources, *filter(None, [before])])
-    command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", test]
+    command = [sys.executable, "-m", "pytest", "-q", "-x", "-rfE", "-p", "no:cacheprovider", test]
     try:
-        return subprocess.run(  # noqa: S603 - our own interpreter and a test of this repository
+        done = subprocess.run(  # noqa: S603 - our own interpreter and a test of this repository
             command,
             cwd=copy,
             env={**os.environ, "PYTHONPATH": paths, "PYTHONDONTWRITEBYTECODE": "1"},
             capture_output=True,
             timeout=SECONDS,
             check=False,
-        ).returncode
+        )
     except subprocess.TimeoutExpired:
-        return -1
+        return "no end"
+    if done.returncode == 0:
+        return "passed"
+    lines = done.stdout.decode(errors="replace").splitlines()
+    is_failure = any(line.startswith("FAILED ") for line in lines)
+    is_error = any(line.startswith("ERROR ") for line in lines)
+    return "failed" if is_failure and not is_error else f"broken, code {done.returncode}"
 
 
 def trial(root: Path, one: Protection) -> str:
@@ -86,14 +93,14 @@ def trial(root: Path, one: Protection) -> str:
     with tempfile.TemporaryDirectory(prefix="saf-protection-", ignore_cleanup_errors=True) as made:
         copy = Path(made) / "copy"
         shutil.copytree(root, copy, ignore=_LEFT_OUT)
-        code = _pytest(copy, one.test)
-        if code != 0:
-            return f"its test does not pass even with the protection (code {code})"
+        found = _pytest(copy, one.test)
+        if found != "passed":
+            return f"its test does not pass even with the protection ({found})"
         (copy / one.file).write_text(_without(root, one), encoding="utf-8", newline="\n")
-        code = _pytest(copy, one.test)
-    if code == 0:
+        found = _pytest(copy, one.test)
+    if found == "passed":
         return "its test PASSES WITHOUT the protection"
-    return "" if code == _FAILED else f"its test did not run without the protection (code {code})"
+    return "" if found == "failed" else f"its test did not run without the protection ({found})"
 
 
 def main(argv: Sequence[str] | None = None) -> int:

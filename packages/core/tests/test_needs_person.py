@@ -20,11 +20,13 @@ from saf_core.changes.models import ChangeState
 from saf_core.changes.store import ChangeStore
 from saf_core.fsm.persistence import RunStore
 from saf_core.reliability import cli, needs_person, note_cli, run_notes
+from saf_core.reliability.ledger import LastWriteNotRecordedError
+from saf_core.reliability.restore import RestoreState
 from saf_core.replies import cli as reply_cli
 from saf_core.replies.models import ReplyState
 from saf_core.replies.sender import ReplySender
 from saf_storage_sqlite import init_db
-from test_h07_cli import Install
+from test_h07_cli import Install, _database
 from test_issue126_health import FOUND, Site, _ago, site
 from test_issue241_run_notes import lost, settle
 
@@ -256,6 +258,12 @@ def install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Install:
     return one
 
 
+def _known_for_long(install: Install) -> None:
+    """As after an approval: the database was in use before the reply, so no record is missing."""
+    before = datetime.now(UTC) - timedelta(days=1)
+    RestoreState(init_db(_database(install)), lambda: before).restored_at()
+
+
 def _set(path: Path, table: str, state: str, minutes: int) -> None:
     then = (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
     with closing(sqlite3.connect(path)) as conn, conn:
@@ -288,6 +296,7 @@ def test_a_reply_is_found_with_the_settings(
 def test_a_reply_can_be_settled_after_replies_were_switched_off(
     install: Install, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    _known_for_long(install)
     path = install.path.parent / "saf_replies.sqlite"
     _set(path, "reply_drafts", ReplyState.SENDING, 30)
     text = install.path.read_text(encoding="utf-8")
@@ -307,6 +316,7 @@ def test_a_reply_can_be_settled_after_replies_were_switched_off(
 def test_a_check_that_was_stopped_itself_can_be_repeated(
     install: Install, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _known_for_long(install)
     _set(install.path.parent / "saf_replies.sqlite", "reply_drafts", ReplyState.SENDING, 30)
     config = ("--config", str(install.path))
     (one,) = report(capsys, *config)[1]["needs_a_person"]
@@ -383,3 +393,20 @@ def test_a_wrong_call_is_an_error_and_not_a_finding(
     assert report(capsys, "--config", str(tmp_path / "missing.yaml"))[0] == 2
     install.path.write_text("mcp: [", encoding="utf-8")
     assert report(capsys, *config)[0] == 2
+
+
+@pytest.mark.parametrize("cli_module", [reply_cli, change_cli])
+def test_a_last_write_that_cannot_be_recorded_is_named(
+    install: Install,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    cli_module: Any,
+) -> None:
+    def locked(*_args: object, **_more: object) -> Any:
+        raise LastWriteNotRecordedError("PermissionError")
+
+    monkeypatch.setattr(cli_module, "_Commands", locked)
+    name = "reply" if cli_module is reply_cli else "change"
+    asked = [name, "check", "--config", str(install.path), f"--{name}-id", "x_1"]
+    assert cli_module.main(asked) == 2
+    assert json.loads(capsys.readouterr().err)["error"] == "LAST_WRITE_NOT_RECORDED"

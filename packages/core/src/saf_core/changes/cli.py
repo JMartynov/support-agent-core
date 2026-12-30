@@ -24,7 +24,12 @@ from saf_storage_sqlite import init_db
 from ..config import SafConfig, load_config, load_configured_adapter
 from ..llm_router.kill_switch import OrgKillSwitch
 from ..reliability.audit_trail import AuditTrailWriter
-from ..reliability.ledger import ExecutionLedger, InProgressError, utc_clock
+from ..reliability.ledger import (
+    ExecutionLedger,
+    InProgressError,
+    LastWriteNotRecordedError,
+    utc_clock,
+)
 from ..replies import approver_desk
 from ..replies.approver_desk import ApproverDesk, unlock
 from ..replies.approvers import PersonApprover
@@ -180,6 +185,8 @@ def main(argv: Sequence[str], console: Console | None = None) -> int:
         return _failed(1, refused=list(exc.reasons))
     except InProgressError:  # another process is making this change right now
         return _failed(1, refused=["in_progress"])
+    except LastWriteNotRecordedError as exc:  # nothing was sent
+        return _failed(2, error=exc.code)
     except AdapterRegistryError as exc:  # names of settings and plugins only
         return _failed(2, error=str(exc))
     except AdapterError as exc:  # its message may hold ticket text: the class name only

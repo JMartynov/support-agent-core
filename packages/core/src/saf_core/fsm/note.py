@@ -48,11 +48,12 @@ def _dedup_lines(ctx: RunContext) -> list[str]:
 
 
 def _knowledge_lines(ctx: RunContext) -> list[str]:
-    if ctx.kb_search_failed:
-        return [f"Knowledge: {SEARCH_FAILED}"]
-    if ctx.kb_readable is not None and not ctx.kb_hits:
+    found = [f"Knowledge: {hit.kb_id} — {clean_note_text(hit.title)}" for hit in ctx.kb_hits]
+    if ctx.kb_search_failed:  # what an earlier search found is still true
+        return [*found, f"Knowledge: {SEARCH_FAILED}"]
+    if ctx.kb_readable is not None and not found:
         return [f"Knowledge: nothing found. {searched_line(ctx.kb_readable)}"]
-    return [f"Knowledge: {hit.kb_id} — {clean_note_text(hit.title)}" for hit in ctx.kb_hits]
+    return found
 
 
 #: Never "nothing found": that would say that no article exists.

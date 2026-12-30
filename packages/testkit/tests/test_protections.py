@@ -24,6 +24,8 @@ def shop(tmp_path: Path) -> Path:
         "tests/test_shop.py": (
             "import pytest\nfrom shop import pay\n\n"
             "def test_limit():\n    with pytest.raises(ValueError):\n        pay(6)\n\n"
+            "@pytest.fixture\ndef paid():\n    with pytest.raises(ValueError):\n        pay(6)\n\n"
+            "def test_setup(paid):\n    pass\n\n"
             "def test_weak():\n    pay(1)\n\ndef test_broken():\n    assert False\n"
         ),
         "tests/protections.toml": ENTRY.format(test="test_limit"),
@@ -54,6 +56,7 @@ def test_a_good_test_fails_without_the_protection(
         ("test_weak", "PASSES WITHOUT"),
         ("test_broken", "even with the protection"),
         ("test_gone", "even with the protection"),
+        ("test_setup", "did not run without the protection"),
     ],
 )
 def test_a_weak_or_broken_test_is_named(

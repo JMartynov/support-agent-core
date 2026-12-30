@@ -37,6 +37,7 @@ import json
 import sqlite3
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import timedelta
 from pathlib import Path
 
 from saf_adapter_sdk import AdapterRegistryError
@@ -49,6 +50,7 @@ from .clock import opened, parse_iso, utc_now
 from .erasure_list import ErasureList, ErasureNotListedError, NoErasureListError, is_opaque
 from .errors import BlobDirectoryRequiredError
 from .manager import ErasureTargets, MemoryConfig, MemoryManager
+from .retention import MARKS_KEPT
 
 GROUPS = ("memory", "gdpr")
 
@@ -61,6 +63,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     purge = memory.add_parser("purge-expired", help="delete expired message_dag/case_summaries")
     purge.add_argument("--now", help="reference time, ISO-8601 with timezone (default: now)")
+    purge.add_argument(
+        "--marks-days",
+        type=int,
+        default=MARKS_KEPT.days,
+        help="delete the marks for duplicates of tickets that are older (default: %(default)s)",
+    )
     gdpr = groups.add_parser("gdpr", help="GDPR tools").add_subparsers(
         dest="command", required=True
     )
@@ -118,7 +126,8 @@ def _store(args: argparse.Namespace) -> BlobStore | None:
 
 def _purge(manager: MemoryManager, args: argparse.Namespace) -> dict[str, object]:
     now = parse_iso(args.now) if args.now else None  # validated in main()
-    return manager.purge_expired(str(args.tenant), now).as_dict()
+    kept = timedelta(days=args.marks_days)
+    return manager.purge_expired(str(args.tenant), now, marks_kept=kept).as_dict()
 
 
 def _delete(manager: MemoryManager, args: argparse.Namespace, db: Database) -> dict[str, object]:
@@ -328,6 +337,10 @@ def _usage_problem(args: argparse.Namespace) -> str | None:
         return "invalid --now (ISO-8601 with timezone expected)"
     if _bad_since(args):
         return "invalid --since (ISO-8601 with timezone expected)"
+    if getattr(args, "marks_days", 1) < 1:
+        return "invalid --marks-days (1 or more expected)"
+    if not str(getattr(args, "subject", "x")).strip():  # an unset variable of a script
+        return "--subject is empty"
     return _replies_problem(args) or _attachments_problem(args) or _list_problem(args)
 
 

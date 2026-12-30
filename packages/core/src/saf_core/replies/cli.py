@@ -31,7 +31,12 @@ from ..config import SafConfig, load_config, load_configured_adapter, load_core_
 from ..knowledge.engine import KnowledgeEngine
 from ..llm_router.kill_switch import OrgKillSwitch
 from ..reliability.audit_trail import AuditTrailWriter
-from ..reliability.ledger import ExecutionLedger, InProgressError, utc_clock
+from ..reliability.ledger import (
+    ExecutionLedger,
+    InProgressError,
+    LastWriteNotRecordedError,
+    utc_clock,
+)
 from . import approver_desk
 from .approver_desk import ApproverDesk, unlock
 from .approvers import PersonApprover, ScriptedApprover
@@ -331,6 +336,9 @@ def main(argv: Sequence[str], console: Console | None = None) -> int:
     except InProgressError:  # another process is sending this reply right now
         print(json.dumps({"ok": False, "refused": ["in_progress"]}), file=sys.stderr)
         return 1
+    except LastWriteNotRecordedError as exc:  # nothing was sent
+        print(json.dumps({"ok": False, "error": exc.code}), file=sys.stderr)
+        return 2
     except AdapterRegistryError as exc:  # names of settings and plugins only
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 2

@@ -152,7 +152,7 @@ class ReplyStore:
             new = conn.execute(found).fetchone() is None
             if new and not create:
                 raise ReplyRefused("not_a_reply_store")
-            check_file_version(conn, path, FILE_VERSION)
+            check_file_version(conn, path, "replies", FILE_VERSION)
             for statement in _SCHEMA:
                 conn.execute(statement)
             _add_new_columns(conn)

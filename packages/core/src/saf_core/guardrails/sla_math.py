@@ -235,6 +235,25 @@ def client_requested_wait(text: str, markers: Sequence[str]) -> bool:
     return any(match is not None for match in _scan(text, markers).matches)
 
 
+#: What a form holds when nobody has answered.
+_NOT_GIVEN = frozenset(
+    (
+        "",
+        "-",
+        "--",
+        "—",
+        "?",
+        "n/a",
+        "na",
+        "tbd",
+        "unknown",
+        "select",
+        "please select",
+        "bitte wählen",
+    )
+)
+
+
 def missing_fields(
     text: str, topic: str | None, rules: SlaRules, form: Sequence[tuple[str, str]] = ()
 ) -> list[str]:
@@ -245,7 +264,8 @@ def missing_fields(
     known = {name: rules.field_patterns[name] for name in required if name in rules.field_patterns}
     matches = _scan(text, tuple(known.values())).matches
     found = {name for name, match in zip(known, matches, strict=True) if match is not None}
-    found |= {name for name in required if any(_is_label(label, name) for label, _ in form)}
+    given = [label for label, value in form if value.strip().lower() not in _NOT_GIVEN]
+    found |= {name for name in required if any(_is_label(label, name) for label in given)}
     found |= stated_as_none(text, [name for name in required if name not in found])
     return [name for name in required if name not in found]
 

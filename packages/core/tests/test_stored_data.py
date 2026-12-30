@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from core_testkit import AUTH, REF, Harness, make_db, rule_based, ticket
+from saf_core.memory import cli
 from saf_core.memory.manager import MemoryManager
 from saf_core.memory.retention import MARKS_KEPT
 from saf_storage_sqlite import Database
@@ -93,3 +95,22 @@ def test_old_marks_end(run_of_two: Harness) -> None:
 def test_an_empty_database_has_nothing_to_delete(tmp_path: Path) -> None:
     db = make_db(tmp_path)
     assert MemoryManager(db).purge_expired(AUTH.tenant_id, REF).marks == 0
+
+
+def test_the_time_for_old_marks_can_be_set(
+    run_of_two: Harness, capsys: pytest.CaptureFixture[str]
+) -> None:
+    purge = ["memory", "purge-expired", "--tenant", run_of_two.auth.tenant_id]
+    purge += ["--db", str(run_of_two.db.path), "--now", "2100-01-01T00:00:00+00:00"]
+    assert cli.main([*purge, "--marks-days", "90000"]) == 0
+    assert json.loads(capsys.readouterr().out)["ticket_shadow"] == 0
+    assert cli.main([*purge, "--marks-days", "0"]) == 2
+    capsys.readouterr()
+    assert cli.main(purge) == 0
+    assert json.loads(capsys.readouterr().out)["ticket_shadow"] > 0
+
+
+def test_an_empty_person_is_refused(run_of_two: Harness) -> None:
+    erase = ["gdpr", "delete-subject", "--tenant", run_of_two.auth.tenant_id]
+    erase += ["--db", str(run_of_two.db.path), "--subject"]
+    assert cli.main([*erase, " "]) == 2

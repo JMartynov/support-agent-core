@@ -44,6 +44,7 @@ def tested(tmp_path: Path) -> tuple[Path, str]:
     _git(tmp_path, "init", "-q")
     for name in ("LICENSE", "README.md", "SECURITY.md", "CHANGELOG.md"):
         (tmp_path / name).write_text("text\n", encoding="utf-8")
+    (tmp_path / evidence.FILE).write_text('required = ["slow"]\n', encoding="utf-8")
     return tmp_path, _commit(tmp_path, "code.py", "x = 1\n")
 
 
@@ -75,7 +76,7 @@ def test_a_later_change_of_the_code_needs_a_new_result(tested: tuple[Path, str])
     [
         ("a" * 40, "passed", "not part of"),
         ("abc", "passed", "whole commit"),
-        ("", "failed", "pass"),
+        ("", "failed", "did not pass"),
     ],
 )
 def test_a_result_that_says_nothing(
@@ -89,9 +90,35 @@ def test_a_result_that_says_nothing(
 @pytest.mark.parametrize("text", [None, "", "required = []", "required = [", 'required = ["slow"]'])
 def test_nothing_written_stops_it(tested: tuple[Path, str], text: str | None) -> None:
     root, _ = tested
+    (root / evidence.FILE).unlink()
     if text is not None:
         (root / evidence.FILE).write_text(text, encoding="utf-8")
     assert len(evidence.problems(root)) == 1
+
+
+@pytest.mark.parametrize(
+    ("results", "note", "why"),
+    [
+        (("passed", "failed"), "", "did not pass"),
+        (("failed", "passed"), "", "no note"),
+        (("failed", "passed"), "The disk was full.", None),
+    ],
+)
+def test_a_failed_run_counts_too(
+    tested: tuple[Path, str], results: tuple[str, ...], note: str, why: str | None
+) -> None:
+    root, commit = tested
+    text = "".join(RESULT.format(commit=commit, result=result) for result in results)
+    _commit(root, evidence.FILE, f'required = ["slow"]\n{text}note = "{note}"\n')
+    found = evidence.problems(root)
+    assert (why in found[0]) if why else found == []
+
+
+def test_the_list_cannot_be_shortened_after_the_tests(tested: tuple[Path, str]) -> None:
+    root, _ = tested
+    commit = _commit(root, evidence.FILE, 'required = ["slow", "slower"]\n')
+    _write(root, commit)  # only "slow" is left
+    assert "another list" in evidence.problems(root)[0]
 
 
 def test_this_repository_names_its_slow_tests() -> None:

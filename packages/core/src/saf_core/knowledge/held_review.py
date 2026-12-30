@@ -58,7 +58,7 @@ class HeldArticles:
         return found[0]
 
     def clear(self, tenant_id: str, article: HeldArticle, person: PersonApprover) -> None:
-        """Only the text that the person saw."""
+        """Only the text that the person saw, for the readers that they saw."""
         if not self._cleared(tenant_id, article, person.approver_id):
             raise ReplyRefused("article_changed")
         proof = [f"approver:{person.approver_id}", f"approver_key:{person.fingerprint}"]
@@ -74,15 +74,18 @@ class HeldArticles:
         conn = self._db.connect("default")
         try:
             conn.execute("BEGIN IMMEDIATE")
-            same = (tenant_id, article.chunk_id, article.source_hash)
+            seen = (article.source_hash, article.visibility, article.acl_scope)
+            same = (tenant_id, article.chunk_id, *seen)
             done = conn.execute(
                 "UPDATE held_articles SET state = 'cleared', decided_by = ? WHERE tenant_id = ? "
-                "AND chunk_id = ? AND source_hash = ? AND state = 'held'",
+                "AND chunk_id = ? AND source_hash = ? AND visibility = ? AND acl_scope IS ? "
+                "AND state = 'held'",
                 (person, *same),
             ).rowcount
             shown = conn.execute(
                 "UPDATE knowledge_chunks SET status = 'active' WHERE tenant_id = ? "
-                "AND chunk_id = ? AND source_hash = ? AND status = 'draft'",
+                "AND chunk_id = ? AND source_hash = ? AND visibility = ? AND acl_scope IS ? "
+                "AND status = 'draft'",
                 same,
             ).rowcount
             is_done = done == 1 and shown == 1

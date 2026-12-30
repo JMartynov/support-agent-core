@@ -75,7 +75,7 @@ class CaseStore:
     def __init__(self, path: Path, tenant_id: str) -> None:
         self.path, self.tenant_id = path, tenant_id
         with self._transaction() as conn:
-            check_file_version(conn, path, FILE_VERSION)
+            check_file_version(conn, path, "open_cases", FILE_VERSION)
             conn.execute(_SCHEMA)
 
     @contextmanager

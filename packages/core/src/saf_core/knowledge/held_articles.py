@@ -2,8 +2,8 @@
 
 Everybody who may write an article in the helpdesk could otherwise put a sentence in front of the
 model. The sync takes such an article over as a draft, so no search finds it, until an approver has
-read it (``saf-cli kb clear``, see ``held_review``). The decision counts for this text; a changed
-one is checked again.
+read it (``saf-cli kb clear``, see ``held_review``). The decision counts for this text and for
+those who could read it then: after a change of either the article waits again.
 """
 
 from __future__ import annotations
@@ -42,21 +42,25 @@ def suspicious_ids(items: Iterable[CanonicalKnowledgeItem]) -> set[str]:
 
 
 def must_wait(conn: sqlite3.Connection, tenant_id: str, row: dict[str, object]) -> bool:
-    """Inside the sync's transaction. ``False``: a person has cleared exactly this text."""
+    """Inside the sync's transaction. ``False``: a person has cleared exactly this text for these
+    readers."""
     found = text_hash(str(row["title"]), str(row["body"]))
+    readers = (row["visibility"], row["acl_scope"])
     cleared = conn.execute(
         "SELECT 1 FROM held_articles WHERE tenant_id = ? AND chunk_id = ? AND source_hash = ? "
-        "AND state = 'cleared'",
-        (tenant_id, row["chunk_id"], found),
+        "AND visibility = ? AND acl_scope IS ? AND state = 'cleared'",
+        (tenant_id, row["chunk_id"], found, *readers),
     ).fetchone()
     if cleared is not None:
         return False
     conn.execute(
-        "INSERT INTO held_articles (tenant_id, chunk_id, source_hash, state, since) "
-        "VALUES (?, ?, ?, 'held', ?) ON CONFLICT (tenant_id, chunk_id) DO UPDATE SET "
-        "source_hash = excluded.source_hash, state = 'held', since = excluded.since, "
-        "decided_by = NULL WHERE source_hash <> excluded.source_hash OR state <> 'held'",
-        (tenant_id, row["chunk_id"], found, datetime.now(UTC).isoformat()),
+        "INSERT INTO held_articles (tenant_id, chunk_id, source_hash, visibility, acl_scope, "
+        "state, since) VALUES (?, ?, ?, ?, ?, 'held', ?) ON CONFLICT (tenant_id, chunk_id) "
+        "DO UPDATE SET source_hash = excluded.source_hash, visibility = excluded.visibility, "
+        "acl_scope = excluded.acl_scope, state = 'held', since = excluded.since, "
+        "decided_by = NULL WHERE source_hash <> excluded.source_hash OR state <> 'held' "
+        "OR visibility <> excluded.visibility OR acl_scope IS NOT excluded.acl_scope",
+        (tenant_id, row["chunk_id"], found, *readers, datetime.now(UTC).isoformat()),
     )
     return True
 

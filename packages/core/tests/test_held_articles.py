@@ -69,6 +69,21 @@ def test_a_cleared_text_stays_usable_and_a_changed_one_waits_again(tmp_path: Pat
     assert _found(h) == {"kb_good"} and len(held.waiting(h.auth.tenant_id)) == 1
 
 
+def test_other_readers_need_another_decision(tmp_path: Path) -> None:
+    inside = _bad() | {"visibility": "internal"}
+    h = _harness(tmp_path, inside)
+    held = HeldArticles(h.db)
+    seen = held.one(h.auth.tenant_id, "kb_bad")
+    _sync(h, GOOD, _bad() | {"visibility": "public"})
+    with pytest.raises(ReplyRefused):  # it became public while the person was reading
+        held.clear(h.auth.tenant_id, seen, PERSON)
+    _sync(h, GOOD, inside)
+    held.clear(h.auth.tenant_id, held.one(h.auth.tenant_id, "kb_bad"), PERSON)
+    assert held.waiting(h.auth.tenant_id) == []
+    _sync(h, GOOD, _bad() | {"visibility": "public"})
+    assert [a.visibility for a in held.waiting(h.auth.tenant_id)] == ["public"]
+
+
 def test_a_corrected_or_withdrawn_article_waits_for_nobody(tmp_path: Path) -> None:
     h = _harness(tmp_path, _bad())
     held = HeldArticles(h.db)

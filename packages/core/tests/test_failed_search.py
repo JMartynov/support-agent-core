@@ -6,10 +6,12 @@ import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from core_testkit import Harness, rule_based, ticket
+from saf_core.fsm.note import _knowledge_lines
 from saf_core.gateway.errors import ArticleSearchFailedError
 from saf_core.reliability.health import check_health
 
@@ -64,3 +66,10 @@ def test_health_counts_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     conn.close()
     assert health is not None and "failed_searches" in health.problems
     assert health.numbers["failed_searches"] == {"count": 1, "of_runs": 1, "percent": None}
+
+
+def test_what_an_earlier_search_found_stays_in_the_note() -> None:
+    hit: Any = SimpleNamespace(kb_id="kb_7", title="Export hangs")
+    ctx: Any = SimpleNamespace(kb_hits=[hit], kb_search_failed=True, kb_readable=None)
+    first, second = _knowledge_lines(ctx)
+    assert "kb_7" in first and "failed" in second

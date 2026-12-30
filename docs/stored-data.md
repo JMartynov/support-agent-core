@@ -13,10 +13,11 @@ the times marked [proposed].
 | `case_summaries` | Masked summary of a ticket, reference of the person | 30 days [proposed] | Yes |
 | `message_dag` | Messages of a conversation, reference of the person | 30 days | Yes |
 | `customer_facts` | A few permitted facts about a person | With the person | Yes |
-| `ticket_shadow` | To find duplicates: ticket number, times, hashes of the person, the organisation and the words. No text | 30 days after the ticket was created [proposed] | Yes |
+| `ticket_shadow` | To find duplicates: ticket number, times, hashes of the person, the organisation and the words. No text | 30 days after the ticket was created [proposed], or `saf-cli memory purge-expired --marks-days` | Yes. The number of a group of similar tickets stays in the rows of others: it comes from the words of its first ticket, not from the person |
 | `knowledge_chunks`, `knowledge_fts` | Articles, and drafts made from a ticket | When the helpdesk no longer has the article, or by command | Yes, drafts made from the person's tickets |
 | `feedback_events`, `saf_feedback_subjects` | Rating of an answer, and whom it belongs to | With the person | Yes |
 | `saf_staging_exports` | Which test file holds lines from a person's ticket | With the person | Yes, the lines too with `--staging-file` |
+| `saf_store_versions` | The version of each store, so that an older program refuses a newer one | Never | No |
 | `saf_blob_pending` | Names of files that are still to be deleted | When the file is gone | Yes |
 | `audit_trail_decisions` | The trail of decisions: ids, labels, counts, hashes | Never: a removed entry would break the chain | No |
 | `workflow_runs` | Each run: ticket number, state, costs | No end yet | No: ticket number only |
