@@ -8,7 +8,7 @@ what the tickets and the code show. When the baseline is at hand, compare them w
 | --- | --- | --- |
 | 001 – 010 | See below | Summaries on this page |
 | 011 | Licence of the core | [ADR-011](ADR-011-core-license.md) |
-| 012 | Adapters are plugins | [adapter-plugins.md](../adapter-plugins.md) |
+| 012 | Adapters are plugins | [adapter-plugins.md](../adapter-plugins.md), accepted on 2026-12-21 |
 | 013 | Customer replies after a person's approval | [ADR-013](ADR-013-customer-replies.md) |
 | 014 | Daily limit for paid model calls | [ADR-014](ADR-014-daily-money-limit.md) |
 | 015 | One picture for Claude after a person's release | [ADR-015](ADR-015-released-pictures.md) |

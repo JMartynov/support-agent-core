@@ -108,6 +108,7 @@ by these companies, nor affiliated with them.
 | [docs/adr/ADR-014-daily-money-limit.md](docs/adr/ADR-014-daily-money-limit.md) | **ADR-014 (proposed, not in use):** a daily limit for paid model calls, and what it cannot see |
 | [docs/release-a-picture.md](docs/release-a-picture.md) | **Pictures (off by default, test tickets only):** an engineer releases one screenshot for Claude |
 | [docs/ticket-changes.md](docs/ticket-changes.md) | **Ticket changes (off by default):** status, priority, group or person, only after a person approved the change |
+| [docs/threats.md](docs/threats.md) | What can happen, what protects against it, which test proves it |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | How to contribute, how to report a vulnerability |
 | Package notes | [adapter-sdk](packages/adapter-sdk/README.md) · [storage-sqlite](packages/storage-sqlite/README.md) · [core](packages/core/README.md) · [mcp-server](packages/mcp-server/README.md) · [evals](packages/evals/README.md) · [ticket-sim](packages/ticket-sim/README.md) · [testkit](packages/testkit/README.md) |
 

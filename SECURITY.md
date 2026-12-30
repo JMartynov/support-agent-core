@@ -6,6 +6,10 @@ Do not open a public issue. Report privately through GitHub's "Report a vulnerab
 on this repository, or contact the repository owner directly. Include steps to reproduce, the affected version and
 the impact. Do not include real customer data or live credentials in the report.
 
+## Threats
+
+[docs/threats.md](docs/threats.md) lists what can happen, what protects against it and which test proves it.
+
 ## Zero-PII policy
 
 Logs, traces, audit records and issues carry identifiers only — never ticket text, e-mail addresses, names, tokens or

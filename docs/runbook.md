@@ -26,6 +26,7 @@ numbers will differ. An error is printed as `{"ok": false, ...}` with exit code 
 | A ticket that is skipped again and again | [6](#6-the-helpdesk-does-not-answer), last part |
 | A lost or damaged database | [7](#7-restore-a-backup) |
 | `use the newer program, or a backup made before the upgrade` | [8](#8-upgrade-to-the-version-with-generic-names) |
+| You want to use a new version, or go back to the old one | [9](#9-use-a-new-version-and-go-back) |
 
 `TENANT` is your tenant id and `saf_mcp.sqlite` the database (setting `database`; your file may have another name).
 Limits for calls count inside one process: two processes together may use twice the limit.
@@ -573,6 +574,60 @@ Steps 1, 2, 3 and 5 apply. An older backup can be restored as in section 7: repe
 If the start says that the database has a newer schema version, an older program has been started. Use the newer one.
 A chat that was open during the upgrade answers once that it cannot tell what changed; read the ticket again.
 
+## 9. Use a new version, and go back
+
+**Call:** technical owner; not reached within 15 minutes [proposed]: deputy
+
+### Use a new version
+
+1. Try it on a test installation with made-up tickets first: the check of your policy, one note, one reply to a test
+   recipient, `audit verify`.
+2. Write down the versions of core, connector and bridge that you use **now**, and keep their installation files. Without
+   them there is no way back. Keep a copy of `saf.yaml` and of your policy files, too.
+3. Write down today's numbers from [the daily check](#the-daily-check).
+4. Stop all processes that use the database, and make a [backup](#make-a-backup).
+5. Update in this order: bridge (only osTicket), then core and connector together. A newer bridge works with an older
+   connector as long as the first number of its version stays the same; otherwise its changelog says what to do.
+6. Start the processes. Look at the first 10 answers yourself [proposed], notes and chat, before the rest of the team uses it.
+7. Run the daily check after one hour, at the end of the day and on the next morning [proposed].
+
+**Stop and go back when one of these is true** [proposed]:
+
+| What you see | Stop at |
+| --- | --- |
+| A wrong text that reached a customer, or data that somebody must not see | The first one. Switch the AI off before anything else |
+| Wrong or harmful drafts among the first 10 answers | 2 |
+| `unclear_writes` or `set_aside`, not explained by an outage of the helpdesk | The first one that was not there before |
+| Tickets given to a person without a reason that you understand, among the first 10 answers | 3 |
+| An error in `audit verify` | The first one. [Section 3](#3-the-audit-chain-is-broken) first: do not lose the evidence |
+
+`given_to_a_person` in the daily check does not help here: it counts the last 7 days, so the old version hides the new one.
+The program counts only runs, not the answers in the chat. For the chat, the engineers' judgement is the only number.
+
+**Decide within one working day** [proposed]. The way back loses everything that was stored since the backup, so it costs
+more every hour. After that day, correct the new version instead of going back.
+
+### Go back
+
+**What is lost:** records of the audit trail, drafts and approvals of **articles**, and the memory of tickets since the backup.
+Notes, replies and changes in the helpdesk stay, but the old program does not know them. Keep the newer database as evidence.
+Replies, ticket changes and pictures have databases of their own (`saf_replies.sqlite`, `saf_changes.sqlite`,
+`saf_pictures.sqlite`). They stay as they are and have no version number.
+
+1. Switch the AI off. With the **new** version, finish or cancel each open reply and ticket change (`saf-cli reply list`,
+   `saf-cli change list`): the old one may not be able to read them.
+2. Stop all processes that use the database.
+3. Is `schema_version` in the daily check the same as before the update? Then the old program can read the main database: go on
+   with step 5, and nothing in it is lost.
+4. Otherwise restore the backup: [section 7](#restore), steps 2 to 5. This repeats the erasures and checks the chain. **Do not
+   use `saf-cli reply` or `saf-cli change` before step 5 is done:** the new version would upgrade the backup.
+5. Install the old versions in the opposite order: core and connector together, then the bridge. **Put the old `saf.yaml` and
+   policy files back.** An unknown setting in `core`, `mcp` or `adapter` stops the start. An unknown rule in a policy file is
+   **ignored without a message**, so with the new files a safety rule can be missing.
+6. After a restore, do step 6 of section 7 now: look at the tickets that changed since the backup.
+7. Start the processes, run the daily check, and read one ticket. Switch the AI on last.
+8. Write down why you went back, with the ids of the tickets that showed it.
+
 ## Exercises
 
 `tests/test_runbook.py` does this each time it runs: switch off and on, back up a database in use, put the copy in the
@@ -588,5 +643,6 @@ An exercise by a person has **not** been done yet. Use the
 | 2026-12-26 | Automated agent, no person; made-up database, simulated helpdesk | Backup of a database in use, then a new note and an erasure, loss, restore, start with a newer note version | Chain right. `repeat-erasures` found the erased person again and erased them; the next call found nobody. The note from after the backup was found in the helpdesk and not written twice |
 | 2026-12-27 | Automated agent, no person; real osTicket 1.18.5 in Docker, real MCP server, made-up data | Parts A and C of the practice sheet | Off: `BLOCKED`, `kill_switch`; on again without a restart. Backup, a later note and an erasure, loss, restore: chain and saved end right, the erased person found again and erased, the later note found in osTicket and there once. 13 seconds for the restore by script; a person needs longer |
 | 2026-12-27 | Automated agent, no person; emulators of HubSpot and osTicket, real MCP server, made-up keys and tickets | Part B of the practice sheet | New key read the ticket; the withdrawn one was refused and was in no output or log. The note from before was there once, also after a repeat; chain right. Finding: with osTicket the refusal was shown as `INTERNAL_ERROR`; corrected. Not tried: the pages of a real helpdesk, the sending key |
+| 2026-12-30 | Automated test, no person; made-up database | The way back of section 9: backup, a newer database version, refusal of the old program, restore, chain, start of the old program | The old program refused the newer database and changed nothing in it. After the restore the chain was right and the old program started. The entry from after the backup was gone, as described |
 
 Not tried in these exercises: attachments, customer replies and stored texts (`--blob-dir`).
