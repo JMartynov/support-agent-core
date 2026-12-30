@@ -77,3 +77,22 @@ def test_a_wrong_step_is_found(tmp_path: Path) -> None:
     (tmp_path / "ci.yml").write_text(text, encoding="utf-8")
     assert with_a_step(tmp_path, keeps_the_token) == ["ci.yml: token", "ci.yml: text"]
     assert with_a_step(tmp_path, hides_skipped_tests) == ["ci.yml: quiet"]
+
+
+def test_a_change_of_the_interface_starts_the_connectors_and_a_document_does_not() -> None:
+    text = (WORKFLOWS / "connectors.yml").read_text(encoding="utf-8")
+    paths = yaml.safe_load(text)[True]["pull_request"]["paths"]  # YAML reads the key "on" as True
+    for package in ("adapter-sdk", "storage-sqlite", "mcp-server"):
+        assert f"packages/{package}/**" in paths
+        assert (WORKFLOWS.parents[1] / "packages" / package).is_dir()
+    assert not [path for path in paths if path.startswith(("**", "docs", "*.md"))]
+    assert "secrets." not in text
+
+
+def test_the_newest_python_has_ready_packages() -> None:
+    """Without them the job would build them from source and fail in another place."""
+    text = (WORKFLOWS / "other-systems.yml").read_text(encoding="utf-8")
+    job = yaml.safe_load(text)["jobs"]["test"]
+    newest = max(entry["python"] for entry in job["strategy"]["matrix"]["include"])
+    tag = "cp" + newest.replace(".", "")
+    assert f"-{tag}-{tag}-" in (WORKFLOWS.parents[1] / "uv.lock").read_text(encoding="utf-8")

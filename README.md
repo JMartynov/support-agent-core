@@ -15,6 +15,9 @@ Demo video (60 to 90 seconds): will be added with the first release.
 
 ## Quick start
 
+**Tested systems:** Windows with Python 3.13, by hand. Checks for Linux with Python 3.11, Windows with Python 3.11 and Linux
+with Python 3.15 are ready, but have not run yet.
+
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Try it first with made-up tickets, without a helpdesk:
 
 1. Download into **one new folder**: all files of the newest [release](https://github.com/JMartynov/support-agent-core/releases)
