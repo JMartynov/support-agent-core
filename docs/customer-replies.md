@@ -116,8 +116,19 @@ saf-cli reply confirm-rights --approver staff_12 --may all --config saf.yaml
 person's rights by hand. It does **not** stop an approver who can write the file from giving themselves more
 ([details](adr/ADR-013-customer-replies.md#10-limits-for-each-approver-proposed)).
 
-`approver_had_rights_before`: this entry had rights already, and somebody removed them from the file. It is not from an
-older version. Find out who changed the file, then let another approver give the rights again with `rights --by`.
+`approver_had_rights_before`: the audit trail says that this entry had rights already. Possible causes:
+
+- Somebody removed the rights from the file. Find out who changed it.
+- An old approver file (version 1) was put back from a backup.
+- The program was stopped while it saved the confirmation.
+- The same entry is a copy in a second approver file, for example one for replies and one for articles, and was confirmed there.
+
+Another approver who has these rights gives them again with `rights --by`. **If there is nobody,** the technical owner moves
+the approver file away, and everybody registers again.
+
+`approver_file_not_writable`: nothing was changed. The file is read-only, or open in another program. Try again after that.
+`audit_trail_not_found`: `mcp.database` in `saf.yaml` names a database that does not exist; `confirm-rights` does not create
+it. `audit_trail_not_available`: the database is damaged, from a newer version, or its folder is missing.
 
 ### Keep the sending credential away from the model
 
@@ -274,7 +285,8 @@ updated: approve again); `not_a_test_target` (see
 `approver_may_not:…` (this right is missing: ask one of the persons that the window names); `cannot_give:…` (you do not have it
 yourself); `approver_rights_not_confirmed` (see [the rights](#what-an-approver-may-do)); `approver_rights_not_valid` (the entry was
 changed by hand, or its key was renewed in another window: start again, and if it stays, tell the technical owner, look
-into the audit trail, and use `unregister` and `register`); `nobody_left_who_may_register`;
+into the audit trail, and use `unregister` and `register`); `nobody_left_with_every_right`, `approver_had_rights_before`,
+`approver_file_not_writable`, `audit_trail_not_found` and `audit_trail_not_available` (see [the rights](#what-an-approver-may-do));
 `unusual_characters`
 (only English letters and common signs are allowed); `in_progress` (another process is sending it; run `check` later);
 `reply_store_key_missing_or_damaged` (see section 6); `customer_replies_off` (switch is off); `needs_an_interactive_terminal`.
@@ -299,7 +311,9 @@ has a higher version, and this program refuses the whole file. So a further limi
 older program must not ignore it.
 
 If a passphrase may be known to someone else, let another approver remove your entry with `unregister`, register again, and
-replace the sending credential. If nobody else may register others, first register somebody who may.
+replace the sending credential. The other person needs `register_others`. If
+your entry is the only one with every right, they need every right (`all`) first: give it with `rights`, or register somebody with
+`--may all`. Otherwise the removal is refused (`nobody_left_with_every_right`).
 
 ## 5. Test runs without a person
 

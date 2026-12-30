@@ -436,8 +436,14 @@ field that may be changed, releasing pictures, approving draft articles, and reg
 - **The approver file has version 2.** An older program refuses it. An entry of version 1 allows nothing until the person
   confirms it once with the passphrase and names the rights to keep. No other approver is needed for that, because
   version 1 allowed everything. It is refused (`approver_had_rights_before`) if the audit trail holds an earlier record of
-  this person's rights: then somebody deleted them, and another approver must give them again with `rights --by`. This
-  also refuses a real version 1 file that was put back from a backup later.
+  rights for this entry: then somebody probably deleted them, and another approver must give them again with `rights --by`.
+  An entry is recognised by the fingerprint of its key, also after a renewal of the key, so the same staff id in another
+  approver file does not count. A **copy** of the same entry in a second file does count. This also refuses a real version 1
+  file that was put back from a backup later. The database of `mcp.database` must exist for this; it is not created.
+- **If the file cannot be saved,** the program answers `approver_file_not_writable` and records
+  `approver_change_not_stored`, which takes the first record back; the confirmation can be repeated. If the process ends between
+  the first record and the save, that second record is missing and the confirmation stays refused. Then another approver gives the rights
+  (`rights --by`), or, if there is none, the technical owner moves the file away and everybody registers again.
 - **A new right needs a new version of the file.** Otherwise nobody would have every right after the update.
 - **Every change is recorded** in the audit trail before it is stored: who, for whom, the rights before and after, and when.
   The commands do this. Code that uses `ApproverFile` directly must pass its own `note` and `had_rights`; otherwise only a warning is logged.
@@ -450,6 +456,7 @@ field that may be changed, releasing pictures, approving draft articles, and reg
 | copies the signed rights of one entry into another | Noticed in the same way |
 | is an approver and signs more rights for themselves with a program | **Not noticed.** They know their own passphrase |
 | deletes the rights in their own entry and confirms it again with more | Refused while the audit trail in the configured database holds the earlier record. **Not prevented** if they can also change that database or name another one in `saf.yaml` |
+| copies their own entry under a new staff id, or writes an entry with a new key, without rights, and confirms it | **Not prevented.** The audit trail knows no rights of that entry. The confirmation is recorded |
 | runs their own code in the same process | **Not prevented.** Python code can replace any check, also those in `ReplySender`. The checks stop mistakes and false approver objects, not a changed program |
 | puts an old, correctly signed entry back, for example from a backup | **Not noticed** |
 | deletes the file and registers first, or removes an entry | **Not prevented.** The registration is in the audit trail |

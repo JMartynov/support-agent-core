@@ -29,7 +29,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import closing, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -263,6 +263,7 @@ def _stated_rights(entry: _Entry) -> Rights | None:
 NOT_CONFIRMED = "approver_rights_not_confirmed"
 HAD_RIGHTS = "approver_had_rights_before"
 NOBODY_WITH_EVERY_RIGHT = "nobody_left_with_every_right"
+NOT_WRITABLE = "approver_file_not_writable"
 
 
 def _require_can_give(giver: Rights, given: Iterable[str]) -> None:
@@ -306,13 +307,17 @@ class RightsChange:
     by: str
     may: Rights = NO_RIGHTS
     before: Rights = NO_RIGHTS
+    #: Fingerprint of the entry's key: the same id can stand in several files.
+    key: str = ""
+    #: ``False``: noted a second time, because the file could not be saved.
+    stored: bool = True
 
 
 def _not_recorded(change: RightsChange) -> None:
     log.warning("not in the audit trail: %s", change.action)
 
 
-def _not_known(approver_id: str) -> bool:
+def _not_known(approver_id: str, _key: str) -> bool:
     log.warning("not looked up in the audit trail: earlier rights of %s", approver_id)
     return False
 
@@ -334,14 +339,15 @@ class ApproverFile:
     """Whoever can write this file can register an approver. That is why registering is audited,
     a second approver needs an existing one, and the fingerprint is shown at every approval.
     ``note`` gets every change of approvers and rights before it is stored; if it fails, nothing
-    is stored. ``had_rights`` tells whether an approver id had rights before, from the records of
-    ``note``."""
+    is stored; if the file cannot be saved, it gets the change again as not ``stored``.
+    ``had_rights`` tells from these records whether the entry with this approver id and key
+    fingerprint had rights before."""
 
     def __init__(
         self,
         path: Path,
         note: Callable[[RightsChange], None] = _not_recorded,
-        had_rights: Callable[[str], bool] = _not_known,
+        had_rights: Callable[[str, str], bool] = _not_known,
     ) -> None:
         self.path = path
         self._note = note
@@ -375,23 +381,26 @@ class ApproverFile:
         finally:
             draft.unlink(missing_ok=True)
 
-    @contextmanager
-    def _locked(self) -> Iterator[None]:
+    def _lock(self) -> sqlite3.Connection:
         """One process at a time changes the file. SQLite's own lock on a file beside it: it waits
         five seconds and ends with the process, so nothing is left behind after a crash."""
         beside = self.path.with_name(f"{self.path.name}.lock")
-        with closing(sqlite3.connect(beside, timeout=5, isolation_level=None)) as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            yield
+        try:
+            conn = sqlite3.connect(beside, timeout=5, isolation_level=None)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+            except sqlite3.Error:
+                conn.close()
+                raise
+        except sqlite3.Error:
+            raise ReplyRefused(NOT_WRITABLE) from None
+        return conn
 
     @contextmanager
     def _changing(self) -> Iterator[dict[str, _Entry]]:
         """The entries, while no other process changes them."""
-        try:
-            with self._locked():
-                yield self._load()
-        except sqlite3.Error:
-            raise ReplyRefused("approver_file_not_writable") from None
+        with closing(self._lock()):
+            yield self._load()
 
     def is_empty(self) -> bool:
         return not self._load()
@@ -456,7 +465,9 @@ class ApproverFile:
                 "registered_at": _now(),
                 "registered_by": voucher,
             }
-            change = RightsChange("approver_registration", approver_id, voucher, rights)
+            change = RightsChange(
+                "approver_registration", approver_id, voucher, rights, key=_fingerprint(entry)
+            )
             self._give(entries, entry, change, partial(_mac, key))
             return _fingerprint(entry)
 
@@ -471,7 +482,18 @@ class ApproverFile:
     def _store(self, entries: dict[str, _Entry], change: RightsChange) -> None:
         _require_every_right(entries)
         self._note(change)
-        self._save(entries)
+        try:
+            self._save(entries)
+        except OSError:  # read-only, or open in another program
+            self._take_back(change)
+            raise ReplyRefused(NOT_WRITABLE) from None
+
+    def _take_back(self, change: RightsChange) -> None:
+        """Otherwise the next ``confirm_rights`` would find rights that nobody ever had."""
+        try:
+            self._note(replace(change, stored=False))
+        except Exception as exc:  # noqa: BLE001 - the answer is that nothing was stored
+            log.error("the audit trail says a change was made that was not: %s", type(exc).__name__)
 
     def change_rights(
         self, approver_id: str, passphrase: str, may: Collection[str], by: PersonApprover
@@ -486,7 +508,12 @@ class ApproverFile:
             before = _proven_rights(approver_id, entry, sign) if _RIGHTS in entry else NO_RIGHTS
             _require_can_give(self.rights_of(by), missing(before, may))
             change = RightsChange(
-                "approver_rights_change", approver_id, by.approver_id, frozenset(may), before
+                "approver_rights_change",
+                approver_id,
+                by.approver_id,
+                frozenset(may),
+                before,
+                key=_fingerprint(entry),
             )
             self._give(entries, entry, change, sign)
 
@@ -498,12 +525,18 @@ class ApproverFile:
             entry, key = self._authenticated(approver_id, passphrase)
             if _RIGHTS in entry:
                 raise ReplyRefused("rights_already_confirmed")
-            if self._had_rights(approver_id):  # somebody deleted them; an old entry had none
+            if self._had_rights(
+                approver_id, _fingerprint(entry)
+            ):  # somebody deleted them; an old entry had none
                 raise ReplyRefused(HAD_RIGHTS)
             if not may:
                 raise ReplyRefused("rights_not_named")
             change = RightsChange(
-                "approver_rights_confirmed", approver_id, approver_id, frozenset(may)
+                "approver_rights_confirmed",
+                approver_id,
+                approver_id,
+                frozenset(may),
+                key=_fingerprint(entry),
             )
             self._give(entries, entry, change, partial(_mac, key))
 
@@ -513,9 +546,14 @@ class ApproverFile:
             _require_can_give(self.rights_of(by), NO_RIGHTS)
             if approver_id not in entries:
                 raise ReplyRefused("approver_not_registered")
-            before = _stated_rights(entries.pop(approver_id)) or NO_RIGHTS
+            gone = entries.pop(approver_id)
+            before = (_stated_rights(gone) or NO_RIGHTS) & KNOWN_RIGHTS
             change = RightsChange(
-                "approver_removal", approver_id, by.approver_id, before=before & KNOWN_RIGHTS
+                "approver_removal",
+                approver_id,
+                by.approver_id,
+                before=before,
+                key=_fingerprint(gone),
             )
             self._store(entries, change)
 
@@ -566,7 +604,7 @@ class ApproverFile:
             key, check = _derive(passphrase, salt, _COST)
             entry = {**old, "salt": salt.hex(), "check": check, "scrypt": _COST}
             entry = _sealed(approver_id, entry, partial(_mac, key))
-            with self._locked():
+            with closing(self._lock()):
                 entries = self._load()  # again: somebody may have registered meanwhile
                 if entries.get(approver_id) != old:
                     return None

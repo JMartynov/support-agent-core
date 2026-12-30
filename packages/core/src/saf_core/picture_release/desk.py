@@ -118,7 +118,7 @@ class ReleaseDesk:
             raise ReplyRefused("scripted_release_off")
         if approver.scripted and look.basis is None:
             raise ReplyRefused("not_a_test_target")
-        if not isinstance(approver, ScriptedReleaser):  # a person: whatever the object says
+        if type(approver) is not ScriptedReleaser:  # a person: whatever the object says
             ApproverFile(self.config.approver_file).require(approver, [RELEASE_PICTURES])
 
     def _require_recent(self, look: Look, now: datetime) -> None:

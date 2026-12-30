@@ -98,6 +98,8 @@ def test_changes_of_rights_are_recorded_with_who_and_when(install: Install) -> N
     [alice] = json.loads(listing.text)
     assert alice["approver"] == "staff_alice" and "register_others" in alice["may"]
     found = records(install)[1:]
+    keys = {r["reasons"].pop(1) for r in found}  # the same entry of staff_bob each time
+    assert len(keys) == 1 and keys.pop().startswith("key:")
     assert [(r["action"], r["approved_by"], r["reasons"]) for r in found] == [
         (
             "approver_registration",

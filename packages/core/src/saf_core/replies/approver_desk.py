@@ -9,21 +9,20 @@ import argparse
 import json
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from saf_storage_sqlite import init_db
-
 from ..config import SafConfig
-from ..reliability.audit_trail import AuditTrailWriter
+from .approver_history import NOT_AVAILABLE, NOT_FOUND, ApproverHistory
 from .approvers import (
     HAD_RIGHTS,
     MIN_PASSPHRASE,
     NOBODY_WITH_EVERY_RIGHT,
     NOT_CONFIRMED,
+    NOT_WRITABLE,
     ApproverFile,
     PersonApprover,
-    RightsChange,
 )
 from .console import Console, UsageError, identity
 from .models import ReplyRefused
@@ -31,16 +30,6 @@ from .rights import ALL_RIGHTS, KNOWN_RIGHTS, Rights, missing, refusal
 from .screen import approver_line, printable
 
 _EVERYTHING = "all"
-#: So that a record of an approver without rights differs from one of a version without rights.
-_NOTHING = "may:nothing"
-_RIGHTS_RECORDED = """
-SELECT 1 FROM audit_trail_decisions
-WHERE json_extract(decision_json, '$.reasons[0]') = :who
-  AND json_extract(decision_json, '$.action') IN
-    ('approver_registration', 'approver_rights_change', 'approver_rights_confirmed')
-  AND json_extract(decision_json, '$.reasons[1]') LIKE 'may:%'
-LIMIT 1
-"""
 _HELP = {
     "register": "add an approver, for replies, ticket changes, pictures and articles (interactive)",
     "rights": "replace what an approver may do; both persons are needed (interactive)",
@@ -59,32 +48,15 @@ class ApproverDesk:
     path: Path
     console: Console
     decision_type: str  # of the audit records
+    history: ApproverHistory = field(init=False)
     approvers: ApproverFile = field(init=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "approvers", ApproverFile(self.path, self._note, self._had_rights))
-
-    def _note(self, change: RightsChange) -> None:
-        """Before the file: a change nobody can trace must not exist."""
-        reasons = [
-            f"approver:{change.approver_id}",
-            *([f"may:{right}" for right in sorted(change.may)] or [_NOTHING]),
-            *(f"before:{right}" for right in sorted(change.before)),
-        ]
-        self.record({"action": change.action, "reasons": reasons, "approved_by": change.by})
-
-    def _had_rights(self, approver_id: str) -> bool:
-        """From the records of ``_note``. Of every tenant: they can share the approver file."""
-        conn = init_db(identity(self.config)[1]).connect()
-        try:
-            row = conn.execute(_RIGHTS_RECORDED, {"who": f"approver:{approver_id}"}).fetchone()
-        finally:
-            conn.close()
-        return row is not None
-
-    def record(self, fields: dict[str, Any]) -> None:
         auth, database = identity(self.config)
-        AuditTrailWriter(init_db(database)).append(auth.tenant_id, self.decision_type, fields)
+        history = ApproverHistory(database, auth.tenant_id, self.decision_type)
+        approvers = ApproverFile(self.path, history.note, history.had_rights)
+        object.__setattr__(self, "history", history)
+        object.__setattr__(self, "approvers", approvers)
 
     def require_stated(self, who: str, needed: Collection[str]) -> None:
         """Tells early that this person may not, and who may. It only reads the file, so it
@@ -124,8 +96,17 @@ def _how_to_confirm(who: str) -> str:
 
 def _explained(who: str) -> dict[str, str]:
     return {
-        HAD_RIGHTS: f"The audit trail says that {who} had rights before, so this is no old entry. "
-        f"Ask another approver: rights --approver {who} --by ANOTHER_APPROVER --may RIGHT",
+        HAD_RIGHTS: f"The audit trail says that this entry of {who} had rights before. Either they "
+        "were removed from the file, or an old file was put back, or the program was stopped while "
+        "it saved. Another approver can give them again: "
+        f"rights --approver {who} --by ANOTHER_APPROVER --may RIGHT. If nobody else may do that, "
+        "the technical owner has to move the approver file away; then everybody registers again.",
+        NOT_WRITABLE: "The approver file could not be saved. Nothing was changed. Is it read-only, "
+        "or open in another program? Then try again.",
+        NOT_FOUND: "saf.yaml names a database that does not exist, so nobody can see whether this "
+        "entry had rights before. Check mcp.database. It is not created here.",
+        NOT_AVAILABLE: "The database that saf.yaml names in mcp.database cannot be used, so the "
+        "change could not be recorded or checked. Nothing was changed.",
         NOBODY_WITH_EVERY_RIGHT: "At least one approver must have every right (--may all), so "
         "that no right is lost for this installation. Nobody would have. Nothing was changed.",
     }
@@ -135,12 +116,8 @@ def unlock(desk: ApproverDesk, who: str, prompt: str) -> PersonApprover:
     """A renewed key is recorded."""
     passphrase = _passphrase(desk, prompt)
 
-    def note_renewal(old: str, new: str) -> None:
-        reasons = [f"approver:{who}", f"key_before:{old}", f"key_after:{new}"]
-        desk.record({"action": "approver_key_renewal", "reasons": reasons, "approved_by": who})
-
     try:
-        approver = desk.approvers.unlock(who, passphrase, note_renewal)
+        approver = desk.approvers.unlock(who, passphrase, partial(desk.history.note_renewal, who))
     except ReplyRefused as exc:
         if NOT_CONFIRMED in exc.reasons:
             desk.console.write(_how_to_confirm(who))

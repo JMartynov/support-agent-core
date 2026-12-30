@@ -172,7 +172,7 @@ class ReplySender:
     def _require_right(self, approver: Approver, doubts: Sequence[Finding]) -> None:
         """Of a person: from the approver file, whatever the object says. The test script has no
         entry there; ``allows`` and ``may_confirm`` are its limits."""
-        if not isinstance(approver, ScriptedApprover):
+        if type(approver) is not ScriptedApprover:
             self._approvers.require(approver, to_send(_labels(doubts)))
 
     def approve(
