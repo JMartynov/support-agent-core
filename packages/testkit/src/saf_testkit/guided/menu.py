@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import articles, computer, overview, pictures, store, tickets
+from . import articles, cases, computer, overview, pictures, store, tickets
 from .desk import (
     AI_ON,
     Approve,
@@ -21,6 +21,7 @@ from .desk import (
     Happens,
     IfPrepared,
     Mail,
+    NeedsPerson,
     Overview,
     Publish,
     Refused,
@@ -295,6 +296,7 @@ class Menu:
             Release: self._release,
             Publish: self._publish,
             Overview: self._overview,
+            NeedsPerson: self._needs_person,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -448,6 +450,24 @@ class Menu:
                 self.show(f"Not approved: {refused.replace('_', ' ')}.")
             if not self._goes_on(f"Try again {KEYS}: "):
                 return False
+
+    def _needs_person(self, step: NeedsPerson) -> bool:
+        ticket = self.tickets[step.name]
+        self.show(f"\nAn automatic run needs a person for #{ticket.number} (made up for the demo).")
+        case = cases.arise(self.desk, ticket)
+        if case is None:
+            self.show("The case was not stored. Please report this.")
+            return self._goes_on(f"Next {KEYS}: ")
+        self.show(f"WHAT THE PROGRAM DID (saf-cli case update): stored case {case.case_id}.")
+        told = case.notice == "TOLD"
+        self._check_at(ticket, "an internal note that a person is needed" if told else "no note")
+        if not told:
+            self.show("The note was not confirmed. The case is open all the same.")
+        if not self._goes_on(f"\nTake the case and close it {KEYS}: "):
+            return False
+        refused = cases.settle_as_person(self.desk, case)
+        self.show(f"Not closed: {refused.replace('_', ' ')}." if refused else "The case is closed.")
+        return not refused or self._goes_on(f"Next {KEYS}: ")
 
     def _overview(self, _: Overview) -> bool:
         self.show("\nWHAT THE PROGRAM SAYS (saf-cli health):")

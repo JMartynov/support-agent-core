@@ -80,7 +80,7 @@ ALL_SCENES = common.numbered(
         common.outdated("c", "d"),
         picture_scene.picture("p"),
         common.stops("g", "k"),
-        common.team(),
+        common.team("a"),
     )
 )
 

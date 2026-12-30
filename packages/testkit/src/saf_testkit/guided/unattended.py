@@ -19,7 +19,7 @@ from saf_mcp_server.next_action import LABELS
 
 from .. import billing, steps
 from ..models import Billing, ToolCall, taken_apart
-from . import articles, overview, pictures, store, tickets
+from . import articles, cases, overview, pictures, store, tickets
 from .desk import (
     AI_ON,
     Approve,
@@ -30,6 +30,7 @@ from .desk import (
     Happens,
     IfPrepared,
     Mail,
+    NeedsPerson,
     Overview,
     Publish,
     Refused,
@@ -273,6 +274,7 @@ class Acceptance:
             Release: self._release,
             Publish: self._publish,
             Overview: self._overview,
+            NeedsPerson: self._needs_person,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -425,6 +427,19 @@ class Acceptance:
         result.did("Checked in the store: the draft article waits for a person")
         result.events.append("The draft article waits. Nobody has approved it in this test.")
         result.remarks.append("only a person can approve an article: the rest was not played")
+
+    def _needs_person(self, step: NeedsPerson, result: Result) -> None:
+        """No script takes or closes a case: the run withdraws its question."""
+        ticket = self.tickets[step.name]
+        case = cases.arise(self.desk, ticket)
+        if case is None or case.notice != "TOLD":
+            result.problems.append("the case was not stored, or its note was not confirmed")
+        elif sum(case.case_id in note for note in self.desk.notes(ticket.id)) != 1:
+            result.problems.append("the ticket does not hold exactly one note about the case")
+        else:
+            result.did(f"Checked in the helpdesk: #{ticket.number} has one note about its case")
+        if not cases.settled_by_the_run(self.desk, ticket):
+            result.problems.append("the case stayed open")
 
     def _overview(self, _: Overview, result: Result) -> None:
         found = overview.report(self.desk.state)
