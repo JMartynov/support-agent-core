@@ -60,6 +60,7 @@ _REMARKS = {
     "text_changed_by_helpdesk": "The message was sent, but the helpdesk stored another text: read "
     "the ticket.",
 }
+_ALSO_WHEN_OFF = ("check", "resolve")
 _REASON = re.compile(r"[a-z][a-z0-9_]{0,39}")
 _MAX_FILE = 64 * 1024
 
@@ -261,7 +262,8 @@ class _Commands:
         self.args = args
         self.console = console
         self.replies = load_replies_config(config)
-        if not self.replies.enabled:
+        # An outcome that is open must be settled also after the feature was switched off.
+        if not self.replies.enabled and args.command not in _ALSO_WHEN_OFF:
             raise ReplyRefused("customer_replies_not_configured")
         self.config = config
         self.desk = ApproverDesk(

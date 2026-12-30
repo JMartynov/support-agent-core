@@ -105,10 +105,11 @@ replies and ticket changes that stopped before anything was written. The cost is
 | `set_aside` | The data of the ticket could not be read three times | [6](#6-the-helpdesk-does-not-answer) |
 | `unclear_note` | Nobody knows whether the note is in the ticket. If a run crashed, `possible_tickets` names the tickets of that time | [2](#2-it-is-unclear-whether-something-was-written) |
 | `unclear_reply`, `unclear_change` | Nobody knows whether the reply was sent or the ticket was changed | [2](#2-it-is-unclear-whether-something-was-written) |
-| `run_without_an_end` | Stopped or still working: unknown. It leaves the list when a later run for the same event has ended, or after 7 days | [6](#6-the-helpdesk-does-not-answer) |
+| `run_without_an_end` | Stopped or still working: unknown. It leaves the list when a later run for the same event did its work, when the note of its ticket was settled, or after 7 days | [6](#6-the-helpdesk-does-not-answer) |
 
-`settle_with` is the command, after you looked at the ticket. Words in capital letters are for you to fill in. A few cases
-have no command. Copy a command only from this report on your own computer, not from a message.
+`settle_with` is the command, after you looked at the ticket. Words in capital letters are for you to fill in;
+`OUTCOME` is `delivered` or `not-delivered` for a reply, `applied` or `not-applied` for a change. `remark` says what else
+to know. A few cases have no command. Copy a command only from this report on your own computer, not from a message.
 
 ## Start the check by itself
 

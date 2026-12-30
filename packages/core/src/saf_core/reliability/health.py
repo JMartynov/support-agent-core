@@ -2,7 +2,8 @@
 
 Six numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
 Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it cannot be checked
-(usage error, no database, a tenant without any run, write or audit record).
+(usage error, no database, a tenant without any run, write or audit record). If only the file of the
+replies or of the ticket changes cannot be read, the report is shown, with exit 2.
 
 - ``schema_version`` is the one of the database: an older one is upgraded at the next start of the
   program, and one of a newer program cannot be checked.
@@ -10,10 +11,11 @@ Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it c
 - So is a search without a single readable article: the import is broken, whatever was asked.
 - ``needs_a_person`` names the ticket behind each of these findings, see ``needs_person``.
 - With ``--config`` the replies and ticket changes in their own databases are looked at, too.
-- A run that was stopped counts no longer when a later run for the same event has ended.
+- A run that was stopped counts no longer when a later run for the same event did its work, or when
+  a person settled the note of its ticket.
 - Shares are numbers only until ``MIN_RUNS`` runs: one empty search of two says nothing.
 - Nobody knows whether a run without an end has stopped or still works (there is no heartbeat). It
-  is a problem after ``OPEN_RUN_GRACE``, and no longer after ``WINDOW``.
+  is a problem after ``GRACE_MIN``, and no longer after ``WINDOW``.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from .needs_person import Commands, DraftTable, Item
 MIN_RUNS = 20
 WINDOW = timedelta(days=7)
 #: A run needs minutes, never an hour. Without this, every check during normal work would fail.
-OPEN_RUN_GRACE = timedelta(hours=1)
+GRACE_MIN = 60
 MAX_EMPTY_PERCENT = 50
 UNKNOWN = "stopped or still working: unknown"
 NOT_MEASURED = (
@@ -71,21 +73,10 @@ _DEAD = """
 SELECT COUNT(*) AS count, MIN(started_at) AS oldest FROM workflow_runs
 WHERE tenant_id = :tenant AND fsm_state = 'DEAD_LETTER'
 """
-#: A PENDING step with a lease is being written at this moment.
-_UNCLEAR = """
+_UNCLEAR = f"""
 SELECT COUNT(*) AS count, MIN(updated_at) AS oldest FROM execution_ledger
-WHERE tenant_id = :tenant AND (status IN ('RECONCILING', 'AMBIGUOUS', 'PARTIAL_FAILURE')
-      OR (status = 'PENDING' AND (lease_expires_at IS NULL OR lease_expires_at < :now)))
-"""
-_OPEN = """
-SELECT COUNT(*) FILTER (WHERE started_at >= :since) AS count,
-       MIN(started_at) FILTER (WHERE started_at >= :since) AS oldest,
-       COUNT(*) FILTER (WHERE started_at < :since) AS older
-FROM workflow_runs w WHERE tenant_id = :tenant AND finished_at IS NULL AND NOT EXISTS (
-    SELECT 1 FROM workflow_runs l WHERE l.tenant_id = w.tenant_id AND l.ticket_id = w.ticket_id
-      AND l.trigger_event_id = w.trigger_event_id AND l.finished_at IS NOT NULL
-      AND l.started_at > w.started_at)
-"""
+WHERE {needs_person.UNCLEAR_STEP}
+"""  # noqa: S608 - a constant of this program
 _COST = """
 SELECT COALESCE(currency, 'unknown') AS currency, SUM(estimated_cost_usd) AS amount
 FROM workflow_runs
@@ -177,17 +168,20 @@ def _count_automatic_runs(db: _Database, health: Health) -> None:
     health.add("given_to_a_person", _share(row["person"], row["runs"]), False)
 
 
-def _count_open_runs(db: _Database, health: Health) -> None:
-    row = db.row(_OPEN)
-    age = db.minutes_since(row["oldest"])
+def _count_open_runs(db: _Database, health: Health) -> list[sqlite3.Row]:
+    """The runs that still count, oldest first."""
+    since = (db.now - WINDOW).isoformat()
+    found = needs_person.runs_without_an_end(db.rows)
+    runs = [run for run in found if run["since"] >= since]
+    age = db.minutes_since(runs[0]["since"]) if runs else None
     number = {
-        "count": row["count"],
-        "state": UNKNOWN if row["count"] else None,
+        "count": len(runs),
+        "state": UNKNOWN if runs else None,
         "oldest_age_min": age,
-        "older_than_window": row["older"],
+        "older_than_window": len(found) - len(runs),
     }
-    is_late = age is not None and age >= OPEN_RUN_GRACE.total_seconds() / 60
-    health.add("runs_without_an_end", number, is_late)
+    health.add("runs_without_an_end", number, age is not None and age >= GRACE_MIN)
+    return runs
 
 
 def check_health(
@@ -203,13 +197,12 @@ def check_health(
         row = db.row(sql)
         number = {"count": row["count"], "oldest_age_min": db.minutes_since(row["oldest"])}
         health.add(name, number, row["count"] > 0)
-    _count_open_runs(db, health)
+    stopped = _count_open_runs(db, health)
     amounts = {row["currency"]: round(row["amount"], 6) for row in db.rows(_COST)}
     cost = {"amounts": amounts, "runs_without_a_price": db.row(_NO_PRICE)[0]}
     health.add("cost_today", cost, False)
-    grace = OPEN_RUN_GRACE.total_seconds() / 60
     how = commands or Commands(tenant_id, "PATH")
-    health.items = needs_person.in_main_database(db.rows, db.minutes_since, how, grace)
+    health.items = needs_person.in_main_database(db.rows, db.minutes_since, how, stopped, GRACE_MIN)
     return health
 
 
@@ -283,19 +276,26 @@ def _connect(path: Path) -> closing[sqlite3.Connection]:
     return closing(conn)
 
 
-def _add_drafts(health: Health, place: _Place, now: datetime) -> None:
-    """A file that does not exist: no reply or change was ever prepared."""
+def _add_drafts(health: Health, place: _Place, now: datetime) -> list[str]:
+    """The files that cannot be read. One that does not exist: nothing was ever prepared."""
+    unreadable = []
     for path, where in place.drafts:
         if not path.is_file():
             continue
-        with _connect(path) as conn:
-            minutes_since = _Database(conn, place.tenant, now).minutes_since
-            found = needs_person.open_drafts(conn, place.tenant, where, minutes_since)
+        try:
+            with _connect(path) as conn:
+                minutes_since = _Database(conn, place.tenant, now).minutes_since
+                found = needs_person.open_drafts(conn, place.tenant, where, minutes_since)
+        except (sqlite3.Error, ValueError):
+            unreadable.append(str(path))
+            health.add(where.number, "the file cannot be read", True)
+            continue
         settle = place.commands.reply if where.id_column == "reply_id" else place.commands.change
         items = [replace(item, settle_with=settle(item.id, state)) for item, state in found]
         health.items += items
         oldest = max((item.age_min for item in items), default=None)
         health.add(where.number, {"count": len(items), "oldest_age_min": oldest}, bool(items))
+    return unreadable
 
 
 def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int:
@@ -314,12 +314,13 @@ def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int
                 return _fail(f"the database is of a newer program (schema version {version})")
             moment = now().astimezone(UTC)
             health = check_health(conn, place.tenant, moment, place.commands)
-        if health is not None:
-            _add_drafts(health, place, moment)
-    except (sqlite3.Error, ValueError) as exc:  # ValueError: a time that is none
+        unreadable = _add_drafts(health, place, moment) if health is not None else []
+    except Exception as exc:  # noqa: BLE001 - also here: 1 would mean "a person is needed"
         return _fail(f"the database cannot be read: {type(exc).__name__}")
     if health is None:
         return _fail("nothing stored for tenant")
     about = {"schema_version": version, "window_days": WINDOW.days}
     print(json.dumps({"tenant_id": place.tenant, **about, **health.as_dict()}, sort_keys=True))
+    if unreadable:
+        return _fail(f"cannot be read: {', '.join(unreadable)}")
     return 1 if health.problems else 0

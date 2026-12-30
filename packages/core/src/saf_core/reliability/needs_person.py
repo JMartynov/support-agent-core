@@ -8,6 +8,7 @@ found by their step in the main database.
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections.abc import Callable, Iterable, Sequence
@@ -17,30 +18,40 @@ MOST_SHOWN = 50
 MOST_TICKETS = 10
 #: While a reply is being sent or a change is being made, nobody needs to look.
 WRITING_MIN = 5
+#: A warning note of the chat has the marker of its run with this ending.
+WARNING_SUFFIX = ".warn"
 NO_COMMAND = "no command: look at the ticket (runbook, section {section})"
 #: Ids come from the helpdesk. Only these characters go into a command that a person may copy.
-_SAFE = re.compile(r"[A-Za-z0-9_.:/\\-]{1,200}")
+_SAFE = re.compile(r"[A-Za-z0-9_.:/\\][A-Za-z0-9_.:/\\-]{0,199}")
 
 _DEAD = """
 SELECT run_id AS id, ticket_id, started_at AS since FROM workflow_runs
 WHERE tenant_id = :tenant AND fsm_state = 'DEAD_LETTER'
 """
-#: The condition is the one of ``health``. The chat has a run with the marker of its note.
-_STEPS = """
-SELECT l.idempotency_key, l.correlation_id AS id, l.status, l.updated_at AS since,
-       l.created_at AS written, r.trigger_event_id AS event, r.ticket_id,
-       (SELECT json_extract(a.decision_json, '$.ticket_id') FROM audit_trail_decisions a
-        WHERE a.tenant_id = l.tenant_id
-          AND json_extract(a.decision_json, '$.idempotency_key') = l.idempotency_key
-          AND json_extract(a.decision_json, '$.ticket_id') IS NOT NULL
-        ORDER BY a.seq DESC LIMIT 1) AS audited
-FROM execution_ledger l LEFT JOIN workflow_runs r ON r.run_id = (
-    SELECT run_id FROM workflow_runs
-    WHERE tenant_id = l.tenant_id AND trigger_event_id LIKE 'mcp:%'
-      AND substr(trigger_event_id, -length(l.correlation_id) - 1) = ':' || l.correlation_id
-    ORDER BY started_at DESC LIMIT 1)
-WHERE l.tenant_id = :tenant AND (l.status IN ('RECONCILING', 'AMBIGUOUS', 'PARTIAL_FAILURE')
-      OR (l.status = 'PENDING' AND (l.lease_expires_at IS NULL OR l.lease_expires_at < :now)))
+#: A step that nobody goes on with. A PENDING step with a lease is being written at this moment. A
+#: reply or change that stopped before it began has a closed step: it was not sent or made.
+UNCLEAR_STEP = """
+tenant_id = :tenant AND (status IN ('RECONCILING', 'AMBIGUOUS')
+    OR (status = 'PARTIAL_FAILURE' AND COALESCE(correlation_id, '') NOT GLOB 'reply_*'
+        AND COALESCE(correlation_id, '') NOT GLOB 'change_*')
+    OR (status = 'PENDING' AND (lease_expires_at IS NULL OR lease_expires_at < :now)))
+"""
+_STEPS = f"""
+SELECT idempotency_key, correlation_id AS id, status, updated_at AS since, created_at AS written
+FROM execution_ledger WHERE {UNCLEAR_STEP} ORDER BY updated_at
+"""  # noqa: S608 - a constant of this file
+#: One look at all runs and all records for all open steps: these tables have no index for it.
+_CHAT_RUNS = """
+SELECT ticket_id, trigger_event_id AS event FROM workflow_runs
+WHERE tenant_id = :tenant AND trigger_event_id LIKE 'mcp:%' ORDER BY started_at
+"""
+_AUDITED = """
+SELECT json_extract(decision_json, '$.idempotency_key') AS key,
+       json_extract(decision_json, '$.ticket_id') AS ticket_id
+FROM audit_trail_decisions
+WHERE tenant_id = :tenant AND json_extract(decision_json, '$.ticket_id') IS NOT NULL
+  AND json_extract(decision_json, '$.idempotency_key') IN (SELECT value FROM json_each(:keys))
+ORDER BY seq
 """
 #: A run that crashed has no record. These were going on when the note was written.
 _MAYBE = """
@@ -49,13 +60,25 @@ WHERE tenant_id = :tenant AND trigger_event_id NOT LIKE 'mcp:%' AND started_at <
   AND (finished_at IS NULL OR finished_at >= :written)
 ORDER BY started_at DESC
 """
-_STOPPED = """
+_NO_END = """
 SELECT run_id AS id, ticket_id, trigger_event_id AS event, started_at AS since
-FROM workflow_runs w
-WHERE tenant_id = :tenant AND finished_at IS NULL AND started_at >= :since AND NOT EXISTS (
-    SELECT 1 FROM workflow_runs l WHERE l.tenant_id = w.tenant_id AND l.ticket_id = w.ticket_id
-      AND l.trigger_event_id = w.trigger_event_id AND l.finished_at IS NOT NULL
-      AND l.started_at > w.started_at)
+FROM workflow_runs WHERE tenant_id = :tenant AND finished_at IS NULL ORDER BY started_at
+"""
+_ENDED_LATER = """
+SELECT run_id AS id, ticket_id, trigger_event_id AS event, started_at AS since, fsm_state,
+       error_code
+FROM workflow_runs WHERE tenant_id = :tenant AND finished_at IS NOT NULL AND started_at > :oldest
+"""
+_OUTCOMES = """
+SELECT run_id, json_extract(decision_json, '$.outcome') AS outcome FROM audit_trail_decisions
+WHERE tenant_id = :tenant AND run_id IN (SELECT value FROM json_each(:runs))
+"""
+_SETTLED = """
+SELECT json_extract(decision_json, '$.ticket_id') AS ticket_id, MAX(created_at) AS at
+FROM audit_trail_decisions
+WHERE tenant_id = :tenant AND decision_type = 'note_settled' AND created_at > :oldest
+  AND json_extract(decision_json, '$.action') IN ('note_found_recorded', 'note_missing_recorded')
+GROUP BY 1
 """
 
 Rows = Callable[..., list[sqlite3.Row]]
@@ -70,17 +93,14 @@ class Item:
     age_min: int
     settle_with: str
     possible_tickets: tuple[str, ...] = ()
+    remark: str | None = None
 
     def as_dict(self) -> dict[str, object]:
         shown: dict[str, object] = {"id": self.id, "ticket_id": self.ticket_id}
         if self.possible_tickets:
             shown["possible_tickets"] = list(self.possible_tickets)
-        return {
-            **shown,
-            "reason": self.reason,
-            "age_min": self.age_min,
-            "settle_with": self.settle_with,
-        }
+        shown |= {"reason": self.reason, "age_min": self.age_min, "settle_with": self.settle_with}
+        return shown | ({"remark": self.remark} if self.remark else {})
 
 
 @dataclass(frozen=True)
@@ -101,23 +121,23 @@ class Commands:
     def settle_run_note(self, marker: str, ticket_known: bool) -> str:
         ticket = () if ticket_known else ("--ticket", "TICKET_ID")
         seen = ("--marker", _argument(marker, "MARKER"), "--found", "--by", "STAFF_ID", *ticket)
-        return self._of_runs("note settle", *seen) + " (or --missing instead of --found)"
+        return self._of_runs("note settle", *seen)
 
     def note_absent(self, ticket: str | None) -> str:
         whose = ("--ticket", _argument(ticket or "", "TICKET_ID"), "--by", "STAFF_ID")
-        return self._of_runs("note absent", *whose) + " (only if the note is not there)"
+        return self._of_runs("note absent", *whose)
 
-    def _of_draft(self, group: str, draft: str, state: str, outcomes: str) -> str:
+    def _of_draft(self, group: str, draft: str, state: str) -> str:
         which = f"--config {_argument(self.config)} --{group}-id {_argument(draft, 'ID')}"
         if state == "AMBIGUOUS":
-            return f"saf-cli {group} resolve {which} --approver STAFF_ID --outcome {outcomes}"
+            return f"saf-cli {group} resolve {which} --approver STAFF_ID --outcome OUTCOME"
         return f"saf-cli {group} check {which}"
 
     def reply(self, reply_id: str, state: str) -> str:
-        return self._of_draft("reply", reply_id, state, "delivered|not-delivered")
+        return self._of_draft("reply", reply_id, state)
 
     def change(self, change_id: str, state: str) -> str:
-        return self._of_draft("change", change_id, state, "applied|not-applied")
+        return self._of_draft("change", change_id, state)
 
 
 def _argument(value: str, placeholder: str = "PATH") -> str:
@@ -127,6 +147,51 @@ def _argument(value: str, placeholder: str = "PATH") -> str:
     if placeholder == "PATH" and _SAFE.fullmatch(value.replace(" ", "_")):
         return f'"{value}"'
     return placeholder
+
+
+def _marker(event: str) -> str:
+    """``mcp:<tool>:<marker>``"""
+    return event.rpartition(":")[2]
+
+
+def _is_answer(run: sqlite3.Row, outcome: str | None) -> bool:
+    """Did this later run do the work of the one that stopped? One that failed did not. An open
+    note and an event that was set aside are findings of their own."""
+    if run["fsm_state"] == "DEAD_LETTER" or outcome in ("SUCCEEDED", "AMBIGUOUS"):
+        return True
+    is_chat = str(run["event"]).startswith("mcp:")
+    return run["error_code"] is None and (is_chat or outcome == "SKIPPED")
+
+
+def runs_without_an_end(rows: Rows) -> list[sqlite3.Row]:
+    """The oldest first, without those whose event was answered later or whose note was settled."""
+    stopped = rows(_NO_END)
+    if not stopped:
+        return []
+    events = {(run["ticket_id"], run["event"]) for run in stopped}
+    oldest = stopped[0]["since"]
+    later = [
+        run
+        for run in rows(_ENDED_LATER, oldest=oldest)
+        if (run["ticket_id"], run["event"]) in events
+    ]
+    outcomes = {}
+    if later:
+        ids = json.dumps([run["id"] for run in later])
+        outcomes = {row["run_id"]: row["outcome"] for row in rows(_OUTCOMES, runs=ids)}
+    answered: dict[tuple[str, str], str] = {}
+    for run in later:
+        if _is_answer(run, outcomes.get(run["id"])):
+            event = (run["ticket_id"], run["event"])
+            answered[event] = max(answered.get(event, ""), run["since"])
+    settled = {row["ticket_id"]: row["at"] for row in rows(_SETTLED, oldest=oldest)}
+
+    def is_open(run: sqlite3.Row) -> bool:
+        by_a_run = answered.get((run["ticket_id"], run["event"]), "")
+        by_a_person = settled.get(run["ticket_id"], "")
+        return bool(run["since"] >= max(by_a_run, by_a_person))
+
+    return [run for run in stopped if is_open(run)]
 
 
 @dataclass(frozen=True)
@@ -144,12 +209,24 @@ class _Finder:
             yield Item(row["id"], row["ticket_id"], "set_aside", self._age(row), settle)
 
     def unclear_writes(self) -> Iterable[Item]:
-        for row in self.rows(_STEPS):
-            yield self._step(row)
+        steps = self.rows(_STEPS)
+        if not steps:
+            return
+        chat = {_marker(run["event"]): run for run in self.rows(_CHAT_RUNS)}
+        keys = json.dumps([step["idempotency_key"] for step in steps])
+        audited = {row["key"]: row["ticket_id"] for row in self.rows(_AUDITED, keys=keys)}
+        for place, step in enumerate(steps):
+            run = chat.get(str(step["id"]).removesuffix(WARNING_SUFFIX))
+            ticket = run["ticket_id"] if run else audited.get(step["idempotency_key"])
+            tool = str(run["event"]) if run else ""
+            # Only the oldest are shown, so only they need the look at the runs of that time.
+            maybe = self._maybe(step) if ticket is None and place < MOST_SHOWN else ()
+            yield self._step(step, ticket, tool, maybe)
 
-    def _step(self, row: sqlite3.Row) -> Item:
+    def _step(
+        self, row: sqlite3.Row, ticket: str | None, tool: str, maybe: tuple[str, ...]
+    ) -> Item:
         name = str(row["id"])
-        ticket = row["ticket_id"] or row["audited"]
         item = Item(name, ticket, "unclear_note", self._age(row), NO_COMMAND.format(section=2))
         # The kind of a reply and a change is in its id; a note of a run has the marker of its step.
         if name.startswith("reply_"):
@@ -160,34 +237,46 @@ class _Finder:
             return replace(item, reason="unclear_change", settle_with=check)
         if name == f"saf-{str(row['idempotency_key'])[:24]}":
             settle = self.commands.settle_run_note(name, ticket is not None)
-            return replace(item, settle_with=settle, possible_tickets=self._maybe(row, ticket))
-        if row["status"] == "AMBIGUOUS" and str(row["event"]).startswith("mcp:save_engineer_note:"):
-            return replace(item, settle_with=self.commands.note_absent(ticket))
+            remark = "Is the note missing? Then --missing instead of --found."
+            return replace(item, settle_with=settle, possible_tickets=maybe, remark=remark)
+        if row["status"] == "AMBIGUOUS" and tool.startswith("mcp:save_engineer_note:"):
+            settle = self.commands.note_absent(ticket)
+            return replace(item, settle_with=settle, remark="Only if the note is not there.")
         return item
 
-    def _maybe(self, row: sqlite3.Row, ticket: str | None) -> tuple[str, ...]:
-        if ticket is not None:
-            return ()
-        going_on = self.rows(_MAYBE, written=row["written"])
+    def _maybe(self, step: sqlite3.Row) -> tuple[str, ...]:
+        going_on = self.rows(_MAYBE, written=step["written"])
         return tuple(str(r["ticket_id"]) for r in going_on if r["ticket_id"])[:MOST_TICKETS]
 
-    def stopped_runs(self, grace_min: float, unclear: Sequence[Item]) -> Iterable[Item]:
-        """A chat call that stopped while it wrote is in the list already, with its note."""
-        listed = {item.id for item in unclear}
-        for row in self.rows(_STOPPED):
-            age, event = self._age(row), str(row["event"])
-            if age < grace_min or (event.startswith("mcp:") and event.split(":", 2)[2] in listed):
-                continue
-            settle = NO_COMMAND.format(section=6)
-            yield Item(row["id"], row["ticket_id"], "run_without_an_end", age, settle)
+    def stopped_runs(
+        self, runs: Sequence[sqlite3.Row], grace_min: float, unclear: Sequence[Item]
+    ) -> Iterable[Item]:
+        """One that stopped while it wrote is in the list already, with its note."""
+        chat = {item.id.removesuffix(WARNING_SUFFIX) for item in unclear}
+        tickets = {item.possible_tickets[0] for item in unclear if len(item.possible_tickets) == 1}
+        for run in runs:
+            age, event = self._age(run), str(run["event"])
+            listed = (
+                _marker(event) in chat
+                if event.startswith("mcp:")
+                else (run["ticket_id"] in tickets)
+            )
+            if age >= grace_min and not listed:
+                settle = NO_COMMAND.format(section=6)
+                yield Item(run["id"], run["ticket_id"], "run_without_an_end", age, settle)
 
 
 def in_main_database(
-    rows: Rows, minutes_since: MinutesSince, commands: Commands, grace_min: float
+    rows: Rows,
+    minutes_since: MinutesSince,
+    commands: Commands,
+    stopped: Sequence[sqlite3.Row],
+    grace_min: float,
 ) -> list[Item]:
+    """``stopped``: the runs without an end that are not too old to be looked at."""
     finder = _Finder(rows, minutes_since, commands)
     unclear = list(finder.unclear_writes())
-    return [*finder.set_aside(), *unclear, *finder.stopped_runs(grace_min, unclear)]
+    return [*finder.set_aside(), *unclear, *finder.stopped_runs(stopped, grace_min, unclear)]
 
 
 @dataclass(frozen=True)
