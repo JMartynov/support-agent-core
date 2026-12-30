@@ -148,7 +148,8 @@ def _raw_blob_row(db: Database, mid: str, subject: str, blob_ref: str) -> None:
 
 
 def _raw_bytes(db: Database, needle: bytes) -> list[str]:
-    """Where ``needle`` still sits as raw bytes: FTS index pages and the database files."""
+    """Where ``needle`` still sits as raw bytes: FTS index pages and the database files.
+    The index holds word stems: ``needle`` must be one, or nothing is ever found."""
     found = [
         "knowledge_fts_data"
         for (block,) in rows(db, "SELECT block FROM knowledge_fts_data")
