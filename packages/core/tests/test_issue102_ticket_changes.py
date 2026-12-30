@@ -32,7 +32,7 @@ from saf_core.llm_router.kill_switch import OrgKillSwitch
 from saf_core.models import AuthContext
 from saf_core.reliability.audit_trail import AuditTrailWriter
 from saf_core.reliability.cli import main as saf_cli
-from saf_core.reliability.ledger import ExecutionLedger, LedgerStatus
+from saf_core.reliability.ledger import ExecutionLedger
 from saf_core.replies.cli import Console
 from saf_core.replies.models import ReplyRefused
 from saf_storage_sqlite import init_db
@@ -255,6 +255,7 @@ def test_an_interrupted_process_changes_nothing_later(b: Bench) -> None:
     approval_id = b.approved()
     approval = b.records.store.approval(TENANT, approval_id)
     assert approval is not None
+    b.ledger.notice_restore()  # as ``apply`` does before
     b.records.store.consume(approval, b.now)
     b.now += timedelta(hours=1)
     assert run(b.applier.check(approval.change_id)).state == S.NOT_APPLIED
@@ -339,11 +340,8 @@ def test_what_the_command_does_while_the_feature_is_off(
     where = ("--change-id", waiting)
     assert command(monkeypatch, Person(), "approve", *where, *alice) == 1
     assert "ticket_changes_not_configured" in capsys.readouterr().err
-    assert command(monkeypatch, Person(), "check", *where, *config) == 1  # nothing was sent
+    assert command(monkeypatch, Person(), "check", *where, *config) == 1  # still open
     done = ("resolve", *where, "--outcome", "applied", *alice)
-    key = b.applier._key(b.records.draft(waiting))
-    b.ledger.acquire(key, "x", waiting)
-    b.ledger.transition(key, LedgerStatus.AMBIGUOUS, {LedgerStatus.PENDING})
     assert command(monkeypatch, Person(PASS), *done) == 0
     assert b.records.draft(waiting).state == S.APPLIED
 

@@ -24,6 +24,11 @@ a check that should have stopped them, and a run that had started did not notice
    written, so that no ticket is lost.
 5. **The time of a run (60 seconds) also limits the model.** A request gets the time that is left. None is started with less
    than 5 seconds [proposed]. Writing the note is not stopped by the clock: it is often the one that calls a person.
+6. **An unknown name in a policy file stops the start.** A misspelled rule was a rule that was switched off without a word.
+   Names that begin with `x_` are for own remarks.
+7. **After a restore nothing is "not sent" or "not applied" by guess.** If the record of a write is missing, the helpdesk is
+   asked. If it does not show the write either, a person decides. Only a process that stopped before it sent anything, in a
+   database that was not restored, is still recognised without a person.
 
 ## Options considered
 
@@ -32,6 +37,7 @@ a check that should have stopped them, and a run that had started did not notice
 | Ask the approver about copied internal text | An approver sees the reply, not the article, so they cannot judge it |
 | Compare only the articles that this chat has shown | A text from an earlier chat or a colleague would pass |
 | End a run without a note when the AI is switched off | The ticket would be lost until somebody looks into the database |
+| Only warn about an unknown name | The warning is one line in a log that nobody reads at the start |
 | Read the switch once a second in the background | More parts that can fail, and no gain: only calls and notes matter |
 
 ## Consequences

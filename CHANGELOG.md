@@ -28,6 +28,9 @@ The first public version.
 - **The same rules everywhere:** the automatic run and the chat judge a ticket alike, amounts are compared as a whole, copied
   text of an internal article is refused, and switching the AI off or the time limit also stops a run in progress
   ([ADR-016](docs/adr/ADR-016-what-both-ways-check.md)).
+- **An unknown name in a policy file stops the start** and names the file and similar names; own remarks begin with `x_`.
+- **After a restored backup** an open reply or ticket change is looked for in the helpdesk, and a person settles what is not
+  found there.
 - **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
   push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

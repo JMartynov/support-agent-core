@@ -670,8 +670,10 @@ saf-cli gdpr delete-subject --tenant TENANT --db saf_mcp.sqlite --subject SUBJEC
 
 5. Is `saf_mcp.sqlite.last-write` still the file from before the loss? If you are not sure, delete it.
 6. In the helpdesk, list all tickets that changed since the start of the backup, minus an hour. Look at each one that got
-   a **customer reply or a change of its fields**: the program does not know about it. Look at each open customer reply
-   yourself, too. After a restore, `reply check` may say "not sent" for a reply that was sent.
+   a **customer reply or a change of its fields**: the program does not know about it. Then run `reply check` and
+   `change check` for each open one. They look in the helpdesk. What they do not find there becomes `AMBIGUOUS`, never "not
+   sent": look at the ticket yourself and settle it with `reply resolve` or `change resolve`. Until then nothing else is sent
+   for this ticket.
 7. Start the processes only now, and switch the AI on last. The log says once for each restore: `the database is new or
    was restored`.
 8. Delete the damaged copy when nobody needs it as evidence, with its `-wal` and `-shm` files. It contains personal data.
@@ -707,7 +709,8 @@ A chat that was open during the upgrade answers once that it cannot tell what ch
 
 ### Use a new version
 
-1. Try it on a test installation with made-up tickets first: the check of your policy, one note, one reply to a test
+1. Try it on a test installation with made-up tickets first: the start with your policy files (a name that the program does not
+   know stops it, and names for your own remarks begin with `x_`), the check of your policy, one note, one reply to a test
    recipient, `audit verify`.
 2. Write down the versions of core, connector and bridge that you use **now**, and keep their installation files. Without
    them there is no way back. Keep a copy of `saf.yaml` and of your policy files, too.
@@ -735,6 +738,8 @@ The program counts only runs, not the answers in the chat. For the chat, the eng
 more every hour. After that day, correct the new version instead of going back.
 
 ### Go back
+
+Take back the policy files of step 2 as well: an older program refuses names that only the new one knows.
 
 **What is lost:** records of the audit trail, drafts and approvals of **articles**, and the memory of tickets since the backup.
 Notes, replies and changes in the helpdesk stay, but the old program does not know them. Keep the newer database as evidence.

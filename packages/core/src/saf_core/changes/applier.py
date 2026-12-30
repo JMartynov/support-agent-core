@@ -292,6 +292,7 @@ class ChangeApplier:
             now = (display.is_test_target, display.system_id)
             if now != (approval.test_target, approval.system_id):
                 raise ReplyRefused("target_changed")
+            self.ledger.notice_restore()
         except BaseException:  # an approval that failed once is never tried again
             self.records.store.void(approval)
             raise
@@ -405,31 +406,48 @@ class ChangeApplier:
             return draft
         entry = self.ledger.get(self._key(draft))
         if entry is None:
-            return self._never_sent(draft)
+            return await self._without_record(draft)
         entry = await self._settled_entry(draft, entry)
         states = {
             L.SUCCEEDED: (S.APPLIED, None),
             L.FAILED: (S.NOT_APPLIED, "not_applied"),
-            # ``_never_sent`` was stopped between its two steps.
+            # ``_without_record`` was stopped between its two steps.
             L.PARTIAL_FAILURE: (S.NOT_APPLIED, "interrupted_before_applying"),
             L.AMBIGUOUS: (S.AMBIGUOUS, "check_the_helpdesk"),
         }
         state, reason = states.get(entry.status, (S.UNKNOWN, "outcome_unknown"))
         return self._finish(draft, Outcome(state, reason), UNSETTLED)
 
-    def _never_sent(self, draft: ChangeDraft) -> ChangeDraft:
+    async def _without_record(self, draft: ChangeDraft) -> ChangeDraft:
         """The process ended, or is suspended, after the approval was used and before the ledger
-        step. The step is taken and closed here, so a process that wakes up changes nothing."""
+        step; or the step was lost, because an older database was restored. Then the ticket decides,
+        and if it does not show the change, a person. The step is taken and closed here, so a
+        process that wakes up changes nothing."""
         age = (self.records.now() - draft.updated_at).total_seconds()
-        if draft.state != S.APPLYING or age <= self.ledger.lease_sec:
+        if draft.state == S.APPLYING and age <= self.ledger.lease_sec:
             return draft
+        # UNKNOWN and AMBIGUOUS come from a record, so it is gone
+        lost = draft.state != S.APPLYING or self.ledger.was_restored_since(draft.updated_at)
+        seen = lost and await self._is_seen(draft)
         key = self._key(draft)
         _, claimed = self.ledger.acquire(key, self._payload_hash(draft), draft.change_id)
         if not claimed:  # it woke up in this moment: the ledger row decides now
             return draft
-        self.ledger.transition(key, L.PARTIAL_FAILURE, {L.PENDING})
+        if seen:
+            self.ledger.transition(key, L.SUCCEEDED, {L.PENDING}, StepChange(ref=SEEN))
+            return self._finish(draft, Outcome(S.APPLIED), UNSETTLED)
+        self.ledger.transition(key, L.AMBIGUOUS if lost else L.PARTIAL_FAILURE, {L.PENDING})
         outcome = Outcome(S.NOT_APPLIED, "interrupted_before_applying")
-        return self._finish(draft, outcome, {S.APPLYING})
+        if lost:
+            outcome = Outcome(S.AMBIGUOUS, "check_the_helpdesk")
+        return self._finish(draft, outcome, UNSETTLED)
+
+    async def _is_seen(self, draft: ChangeDraft) -> bool:
+        try:
+            return await self.is_done(draft)
+        except AdapterError as exc:
+            log.warning("the ticket was not compared: %s", type(exc).__name__)
+            return False
 
     async def _settled_entry(self, draft: ChangeDraft, entry: LedgerEntry) -> LedgerEntry:
         window = await self._window()

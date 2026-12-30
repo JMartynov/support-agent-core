@@ -450,6 +450,7 @@ def test_h07_tc_26_crash_after_using_the_approval(bench: ReplyBench) -> None:
     draft = bench.prepare()
     approval = bench.store.approval("tenant_test", bench.approve(draft))
     assert approval is not None
+    bench.ledger.notice_restore()  # as ``send`` does before
     bench.store.consume(approval, bench.now)
     assert bench.check(draft).state == S.SENDING
     bench.wait(bench.ledger.lease_sec + 1)

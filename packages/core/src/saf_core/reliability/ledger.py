@@ -502,6 +502,20 @@ class ExecutionLedger:
         self._mark_write(attempt)
         return await self._send(attempt, reconcile_window_sec, refused)
 
+    def notice_restore(self) -> None:
+        """Before an approval is used: from then on a missing record of it means a restore."""
+        try:
+            self.restore.restored_at()
+        except (OSError, sqlite3.Error) as exc:
+            raise LastWriteNotRecordedError(type(exc).__name__) from None
+
+    def was_restored_since(self, moment: datetime) -> bool:
+        """A record from after this moment may be missing. Not known counts as yes."""
+        try:
+            return self.restore.restored_at() > moment
+        except (OSError, sqlite3.Error):
+            return True
+
     def _mark_write(self, attempt: _Attempt) -> None:
         """Before the POST: an older copy of the database can then be told from this one."""
         try:
