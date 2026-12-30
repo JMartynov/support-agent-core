@@ -55,6 +55,11 @@ class Project:
                 found.update({name: path for name in self._names_of(path) if name not in found})
         return found
 
+    def source_folders(self) -> list[Path]:
+        """The folders that hold the packages of this checkout."""
+        found = {f[: f.index("src/") + 3] for f in self.files if f.endswith(".py") and "src/" in f}
+        return [self.root / folder for folder in sorted(found)]
+
     def _names_of(self, path: str) -> list[str]:
         folders = ["", *(f"{p.strip('./')}/" for p in self.python_path if p.strip("./"))]
         if "src/" in path:

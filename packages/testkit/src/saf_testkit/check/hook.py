@@ -11,6 +11,15 @@ from ..affected.changes import GitError, git, git_folder
 from .results import load, tree_of
 
 _MARK = "# written by saf_testkit.check"
+_SCRIPT = """#!/bin/sh
+{mark}
+python="{python}"
+if [ ! -x "$python" ]; then
+  echo "not pushed: $python is gone. Run: python -m saf_testkit.check --install" >&2
+  exit 1
+fi
+exec "$python" -m saf_testkit.check --before-push
+"""
 _NOTHING = re.compile(r"0+")
 
 
@@ -24,7 +33,7 @@ def install(repo: Path) -> str:
     python = Path(sys.executable).as_posix()
     path.parent.mkdir(exist_ok=True)
     path.write_text(
-        f'#!/bin/sh\n{_MARK}\nexec "{python}" -m saf_testkit.check --before-push\n',
+        _SCRIPT.format(mark=_MARK, python=python),
         "utf-8",
         newline="\n",
     )

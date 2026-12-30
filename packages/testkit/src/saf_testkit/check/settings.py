@@ -37,7 +37,13 @@ def _table(repo: Path) -> dict[str, Any]:
 
 
 def load(repo: Path) -> Settings:
-    table = _table(repo)
+    try:
+        return _settings(repo, _table(repo))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+        raise SettingsError(f"the settings of {repo.name} cannot be read: {error}") from None
+
+
+def _settings(repo: Path, table: dict[str, Any]) -> Settings:
     unknown = table.keys() - {"commands", "affected_tests"}
     if unknown:
         raise SettingsError(f"unknown settings: {', '.join(sorted(unknown))}")
@@ -46,7 +52,15 @@ def load(repo: Path) -> Settings:
         raise SettingsError(
             f"no 'commands' in [tool.saf-check] of pyproject.toml or in {OWN_FILE}: {repo.name}"
         )
-    return Settings(tuple(commands), table.get("affected_tests", True) is True)
+    for command in commands:
+        try:
+            shlex.split(command)
+        except ValueError as error:
+            raise SettingsError(f"{command}: {error}") from None
+    affected = table.get("affected_tests", True)
+    if not isinstance(affected, bool):
+        raise SettingsError("affected_tests is true or false")
+    return Settings(tuple(commands), affected)
 
 
 def _is_text(value: object) -> bool:

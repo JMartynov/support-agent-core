@@ -222,6 +222,29 @@ def test_a_helper_that_no_known_folder_leads_to_runs_everything(repo: Path, line
     assert "tests/sub/test_far" in _selected_from(repo, "now")
 
 
+def test_a_helper_in_a_folder_without_init_is_not_lost_in_silence(repo: Path) -> None:
+    (repo / "tests/tools").mkdir()
+    (repo / "tests/tools/money.py").write_text("x = 1\n", "utf-8")
+    (repo / "tests/sub/test_far.py").write_text("from tools import money\n", "utf-8")
+    (repo / "tests/test_near.py").write_text("import tests.tools.money\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "helper")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "tests/tools/money.py")
+    why = choose(repo, "now")[0].everything
+    assert why and "test_far.py imports the helper tools.money" in why
+
+
+def test_a_deleted_test_that_another_one_imports_runs_everything(repo: Path) -> None:
+    (repo / "tests/test_user.py").write_text("from test_price import test_p\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "user")
+    _git(repo, "branch", "-f", "now")
+    (repo / "tests/test_price.py").unlink()
+    why = choose(repo, "now")[0].everything
+    assert why and "test_user.py imports the helper test_price" in why
+
+
 def test_a_module_of_python_is_no_lost_helper(repo: Path) -> None:
     (repo / "tests/far").mkdir()
     (repo / "tests/far/json.py").write_text("", "utf-8")
@@ -259,6 +282,18 @@ def test_slow_cases_run_only_for_the_files_that_they_prove(repo: Path) -> None:
     _git(repo, "checkout", "--", ".")
     _change(repo, "tests/test_scan.py")
     assert "scan" in _selected_from(repo, "now")
+
+
+def test_a_slow_test_stays_when_nothing_else_tests_the_file(repo: Path) -> None:
+    more = '\n[tool.saf-affected.only]\n"tests/test_case.py" = ["lint.py"]\n"tests/none.py" = []\n'
+    settings = (repo / "pyproject.toml").read_text("utf-8")
+    (repo / "pyproject.toml").write_text(settings + more, "utf-8")
+    _git(repo, "commit", "-qam", "only")
+    _git(repo, "branch", "-f", "now")
+    _change(repo, "tests/data/case.json")
+    selection, _ = choose(repo, "now")
+    assert "tests/test_case.py" in selection.tests
+    assert "'only' names tests/none.py, but there is no such test file" in selection.notes
 
 
 def test_a_broken_file_runs_everything(repo: Path) -> None:
@@ -377,6 +412,16 @@ def test_a_list_left_over_in_the_shell_does_not_shorten_a_full_run(
     body = "import os\n\ndef test_e():\n    assert 'SAF_AFFECTED_MODULES' not in os.environ\n"
     (repo / "tests/test_env.py").write_text(body, "utf-8")
     assert run(repo, ["tests/test_env.py"], 1) == 0
+
+
+def test_the_code_of_this_checkout_is_tested(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worktree borrows an environment in which another checkout is installed."""
+    other = shutil.copytree(repo, tmp_path / "other")
+    (repo / "src/shop/price.py").write_text("def price():\n    return 99\n", "utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(other / "src"))
+    assert run(repo, ["tests/test_price.py"], 1) == 1
 
 
 def test_the_longest_files_come_first() -> None:

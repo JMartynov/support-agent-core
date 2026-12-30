@@ -88,7 +88,7 @@ everything = [
 
 # slow cases that prove the boundary script itself; test_boundaries_now.py runs the script on this repository
 [tool.saf-affected.only]
-"tests/test_repo_boundaries.py" = ["scripts/check_repo_boundaries.py", "tests/conftest.py"]
+"tests/test_repo_boundaries.py" = ["scripts/check_repo_boundaries.py", "tests/conftest.py", ".gitleaks.toml"]
 
 [tool.saf-check]
 commands = [

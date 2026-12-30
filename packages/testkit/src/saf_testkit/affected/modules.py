@@ -62,8 +62,9 @@ class Modules:
         name = next(above, None)
         return (name, self.by_name[name]) if name else None
 
-    def is_known(self, file: Path, target: From) -> bool:
-        return self._find(file, self.absolute(file, target)) is not None
+    def is_exact(self, file: Path, module: str) -> bool:
+        """This very module is known, not only a package above it."""
+        return module in self.by_name or file.parent / f"{module}.py" in self.sources
 
     def _packages_above(self, module: str) -> Iterator[Node]:
         for name in _with_parents(module)[1:]:

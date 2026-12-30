@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from io import TextIOWrapper
 from pathlib import Path
 
 from .changes import Change, GitError, changes
@@ -84,8 +85,16 @@ def _is_used(repo: Path, other: Path | None) -> bool:
     return other in (None, repo) or other in load(repo).siblings
 
 
+def show_every_character() -> None:
+    """A console of Windows may not know a character of a failing test; that is no crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _arguments(argv)
+    show_every_character()
     repo = arguments.repo.resolve()
     other = arguments.changed_repo.resolve() if arguments.changed_repo else None
     try:

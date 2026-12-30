@@ -65,10 +65,12 @@ uv run python -m saf_testkit.check --install             # once: ask for a passe
 
 - **What runs** is in `[tool.saf-check]` of `pyproject.toml`: `commands`, and `affected_tests = false` for a repository
   without Python tests. A repository without `pyproject.toml` uses the same keys in `saf-check.toml`. The commands run
-  without a shell.
+  side by side and without a shell; on Windows only programs that end in `.exe` are found.
+- **Which code is tested:** the packages of this checkout come first on `PYTHONPATH`, also when the environment has another
+  checkout installed. For `--repo` start the command with the Python of the other repository's environment.
 - **The result** lies in the git folder, not in the project: commit, content, time, each step, skipped tests, changed old
   tests with the reason. It belongs to the content: another commit message with the same content needs no second run.
-  Changes without a commit are checked, but nothing is stored.
+  Changes without a commit, and a comparison with another `--base`, are checked, but nothing is stored.
 - **Existing tests:** a deleted test file, or one that lost lines, fails the check without `--reason`. Added lines do not.
 - **Before a push** git asks for a passed result of exactly this content. `--install` never replaces a hook that something
   else wrote, for example pre-commit. `git push --no-verify` leaves the question out: it is a reminder, not a protection. Only a

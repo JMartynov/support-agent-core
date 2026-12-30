@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess  # nosec B404 - commands of the repository's own settings, without a shell
 import sys
 from collections.abc import Sequence
@@ -11,17 +12,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..affected.changes import GitError, git
-from ..affected.cli import choose, show, variables
+from ..affected.cli import choose, show, show_every_character, variables
 from ..affected.project import load as load_project
-from ..affected.run import Outcome, outcome
+from ..affected.run import Outcome, outcome, own_code_first
 from . import hook, results, settings
 from .old_tests import touched
+
+#: A result against another base may leave tests out, so it is no answer before a push.
+_BASE = "origin/main"
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m saf_testkit.check", description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path(), help="the repository (default: here)")
-    parser.add_argument("--base", default="origin/main", help="compare with this commit or branch")
+    parser.add_argument("--base", default=_BASE, help="compare with this commit or branch")
     parser.add_argument("--reason", help="why existing tests were deleted or changed")
     parser.add_argument("--parts", type=int, default=6, help="test processes side by side")
     group = parser.add_mutually_exclusive_group()
@@ -30,13 +34,19 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _step(repo: Path, command: str) -> bool:
+def _step(repo: Path, command: str, environment: dict[str, str]) -> bool:
     words = settings.arguments(command)
     if words is None:
         print(f"FAILED  {command}: the program is missing", flush=True)
         return False
     done = subprocess.run(  # noqa: S603
-        words, cwd=repo, capture_output=True, encoding="utf-8", errors="replace", check=False
+        words,
+        cwd=repo,
+        env={**os.environ, **environment},
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
     ok = done.returncode == 0
     print(f"{'ok    ' if ok else 'FAILED'}  {command}", flush=True)
@@ -70,7 +80,8 @@ def check(repo: Path, arguments: argparse.Namespace) -> int:
     tree, clean = results.tree_of(repo), results.is_clean(repo)
     old, explained = _old_tests(repo, arguments.base, arguments.reason)
     with ThreadPoolExecutor(4) as pool:
-        passed = list(pool.map(lambda command: _step(repo, command), wanted.commands))
+        own = own_code_first(repo)
+        passed = list(pool.map(lambda command: _step(repo, command, own), wanted.commands))
     steps = {c: "ok" if ok else "failed" for c, ok in zip(wanted.commands, passed, strict=True)}
     tested, title = Outcome(True, []), "not used here"
     if wanted.affected_tests:
@@ -79,6 +90,9 @@ def check(repo: Path, arguments: argparse.Namespace) -> int:
     ok = explained and tested.ok and all(passed)
     if not clean or not results.is_clean(repo) or results.tree_of(repo) != tree:
         print("not stored: there are changes without a commit")
+        return 0 if ok else 1
+    if arguments.base != _BASE:
+        print(f"not stored: compared with {arguments.base}, not with {_BASE}")
         return 0 if ok else 1
     result = results.Result(
         tree=tree,
@@ -118,6 +132,7 @@ def _before_push(repo: Path) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _arguments(argv)
+    show_every_character()
     repo = arguments.repo.resolve()
     try:
         if arguments.install:

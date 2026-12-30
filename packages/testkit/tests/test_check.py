@@ -59,6 +59,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     git(folder, "init", "-q", "-b", "main")
     git(folder, "add", "-A")
     git(folder, "commit", "-qm", "base")
+    git(folder, "update-ref", "refs/remotes/origin/main", "main")
     git(folder, "switch", "-qc", "work")
     return folder
 
@@ -79,7 +80,7 @@ def commit(repo: Path, name: str, text: str | None) -> None:
 
 
 def check(repo: Path, *more: str) -> int:
-    return main(["--repo", str(repo), "--base", "main", *more])
+    return main(["--repo", str(repo), *more])
 
 
 def stored(repo: Path) -> Result:
@@ -171,6 +172,25 @@ def test_changes_without_a_commit_are_checked_but_not_stored(
     assert "not stored" in capsys.readouterr().out
 
 
+def test_a_forgotten_file_is_seen_whatever_git_is_told_to_show(repo: Path) -> None:
+    git(repo, "config", "status.showUntrackedFiles", "no")
+    (repo / "src/extra.py").write_text("x = 1\n", "utf-8")
+    commit_text = "from extra import x\n\ndef price():\n    return x\n"
+    (repo / "src/shop.py").write_text(commit_text, "utf-8")
+    git(repo, "commit", "-qam", "forgotten")
+    assert check(repo) == 0
+    assert load(repo, tree_of(repo)) is None
+
+
+def test_another_base_is_no_answer_for_the_push(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commit(repo, "src/shop.py", "def price():\n    return 2\n")
+    assert check(repo, "--base", "HEAD") == 0
+    assert "not stored" in capsys.readouterr().out
+    assert load(repo, tree_of(repo)) is None
+
+
 def test_a_damaged_result_counts_as_none(repo: Path) -> None:
     path = save(repo, _result(repo, ok=True))
     for text in ("{", "[]", json.dumps({"ok": True})):
@@ -206,6 +226,16 @@ def test_an_existing_hook_is_never_replaced(repo: Path) -> None:
     assert check(repo, "--install") == 2
     assert "mine" in path.read_text("utf-8")
     path.unlink()
+    assert check(repo, "--install") == 0
+    text = path.read_text("utf-8")
+    python = next(line for line in text.splitlines() if line.startswith("python="))
+    path.write_text(text.replace(python, 'python="/gone/python"'), "utf-8", newline="\n")
+    words = arguments("bash pre-push")
+    assert words
+    done = subprocess.run(  # noqa: S603
+        [words[0], path.as_posix()], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 1 and "--install" in done.stderr
     git(repo, "config", "core.hooksPath", "elsewhere")
     assert check(repo, "--install") == 2
 
@@ -221,7 +251,17 @@ def test_a_repository_without_python_has_its_own_file(repo: Path) -> None:
     assert stored(repo).steps == {"bash ok.sh": "ok"}
 
 
-@pytest.mark.parametrize("text", ["commands = []", "commands = [1]", 'command = ["x"]'])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "commands = []",
+        "commands = [1]",
+        'command = ["x"]',
+        "commands = [",
+        'commands = ["\\"x"]',
+        'commands = ["python x"]\naffected_tests = "true"',
+    ],
+)
 def test_settings_that_check_nothing_are_refused(repo: Path, text: str) -> None:
     (repo / "saf-check.toml").write_text(text, "utf-8")
     assert check(repo) == 2

@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from .project import load
 from .times import expected, read_report, read_skips, save_times
 
 #: A test that checks every module one by one may leave out those that are not listed here.
@@ -64,6 +65,14 @@ class _Part:
         return ok, line if ok else "\n".join([line, *_lines(done.stdout), done.stderr.strip()])
 
 
+def own_code_first(repo: Path) -> dict[str, str]:
+    """The tests import the packages of this checkout, also when another one is installed: a
+    worktree often borrows the environment of the first checkout."""
+    folders = [str(folder) for folder in load(repo).source_folders()]
+    path = [*folders, *filter(None, [os.environ.get("PYTHONPATH")])]
+    return {"PYTHONPATH": os.pathsep.join(path)} if path else {}
+
+
 def _environment(variables: Mapping[str, str]) -> dict[str, str]:
     """Without a list of modules that is left over in the shell: it would shorten a full run."""
     return {k: v for k, v in os.environ.items() if k != MODULES_VARIABLE} | dict(variables)
@@ -104,8 +113,10 @@ def outcome(
 ) -> Outcome:
     groups = split(expected(repo, tests), parts)
 
+    more = {**own_code_first(repo), **(variables or {})}
+
     def one(part: _Part) -> bool:
-        ok, text = part.run(repo, variables or {})
+        ok, text = part.run(repo, more)
         print(text, flush=True)
         return ok
 

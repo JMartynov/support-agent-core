@@ -34,7 +34,7 @@ def tree_of(repo: Path, commit: str = "HEAD") -> str:
 
 
 def is_clean(repo: Path) -> bool:
-    return not git(repo, "status", "--porcelain", "-z")
+    return not git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
 
 
 def _folder(repo: Path) -> Path:
