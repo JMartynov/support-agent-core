@@ -53,10 +53,11 @@ def test_only_the_asked_tickets_of_this_person_and_tenant_are_shown(db: Database
     memory = cases(db)
     for ticket, person in (("1", A), ("2", A), ("3", B)):
         memory.keep(T, _case(ticket, person, f"{TEXT} Ticket {ticket}."), "run")
-    memory.keep("other_tenant", _case("1", A, "Another company."), "run")
+    for ticket in ("1", "5"):  # 5: only the other tenant has it, so nothing of T can hide it
+        memory.keep("other_tenant", _case(ticket, A, "Another company."), "run")
     assert shown(memory, "1") == [("1", f"{TEXT} Ticket 1.")]
     assert shown(memory, "1", "3", person=B) == [("3", f"{TEXT} Ticket 3.")]
-    assert shown(memory) == [] and shown(memory, "4") == []
+    assert shown(memory) == [] and shown(memory, "4") == [] and shown(memory, "5") == []
 
 
 def test_what_a_person_was_told_goes_before_the_automatic_summary(db: Database) -> None:
