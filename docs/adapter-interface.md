@@ -1,4 +1,4 @@
-# Adapter interface reference (adapter API 2.4)
+# Adapter interface reference (adapter API 2.5)
 
 _Status: implemented (`saf-adapter-sdk` 0.1.0, adapter API 1.0.0), 2026-12-21, under ADR-012
 ([adapter-plugins.md](adapter-plugins.md)). All [proposed] fields below were implemented as written and are
@@ -54,6 +54,10 @@ read. It is optional; without it the tools show a general sentence for a ticket 
 _API 2.4 adds `helpdesk_plugin_version` to the capabilities (§ 3). It is optional. Name, version and commit of the adapter
 itself need no field: the core finds them by the entry point of the package._
 
+_API 2.5 (2026-12-30) deprecates `update_metadata(mode="apply")`: every adapter refuses it with
+`CapabilityNotSupportedError` (§ 4.13, CONF-29). It goes with version 3.0. An older adapter still loads, but one that
+applies the change no longer passes the conformance suite._
+
 _API 2.5 adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core sees. It is
 optional._
 
@@ -85,11 +89,10 @@ these types and nothing else; an adapter plugin implements them. Everything here
    The core masks the whole text and shows as much of its beginning as the cut text had. Without `untrimmed`
    it leaves out the last 500 characters before the marker, because they can end in half a card number. A text cut
    without the marker is not recognised as cut.
-4. **No destructive operations.** V1 has no `delete_ticket`, no `update_permissions`, no status/assignee change
-   outside `update_metadata` **[spec]** and, for changes a person approved, `apply_metadata_change` (§ 4.13). A status
-   that deletes a ticket is refused by both. **A field that an adapter cannot change is refused** with
-   `CapabilityNotSupportedError`, never ignored: `ok=True` with `mode="apply"` means that every given field was
-   changed (CONF-24).
+4. **No destructive operations.** V1 has no `delete_ticket`, no `update_permissions` and no change of a field except
+   `apply_metadata_change` (§ 4.13), which carries out what a person approved. A status that deletes a ticket is refused
+   there. **`update_metadata` changes nothing:** `mode="apply"` is deprecated and refused with
+   `CapabilityNotSupportedError` before any request (CONF-29), because it knows no approval. The dry run stays.
 5. **No blind retry of writes.** A write whose outcome is unknown raises `WriteTimeoutUnknownOutcome`; the core
    reconciles via `find_note_by_correlation_id`. **[spec]**
    Errors in `add_internal_note` are classified by phase (ADR-005): once the POST was sent,
@@ -165,7 +168,7 @@ version of the interface (3.0); removing them earlier would break connectors.
 | `download_attachment_stream(attachment_id)` | `AsyncIterator[bytes] \| None` | read, optional | A coroutine (`async def` with `return`, not an async generator) that returns a stream. `NotFoundError` for a missing file, `None` when the adapter cannot download. The adapter keeps the credential and the hosts under control; the caller limits size and time |
 | `get_customer_context(ticket: CanonicalTicketBundle)` | `CanonicalCustomerContext \| None` | read, optional | Only if `supports_customer_context` |
 | `add_internal_note(ticket_id, body, correlation_id, expected_version=None)` | `WriteResult` | write | Never retried blindly |
-| `update_metadata(ticket_id, patch, correlation_id, expected_version=None, mode="dry_run")` | `WriteResult` | write | `mode: Literal["dry_run", "apply"]` |
+| `update_metadata(ticket_id, patch, correlation_id, expected_version=None, mode="dry_run")` | `WriteResult` | read | `mode: Literal["dry_run", "apply"]`. Checks the version and changes nothing. `apply` is **deprecated** since API 2.5 and refused with `CapabilityNotSupportedError`; it goes with version 3.0 |
 
 Python signature sketch (illustrative, not final code):
 
@@ -459,7 +462,7 @@ through this port.
 - `still_allowed` (API 2.1) raises if the core no longer allows the change, for example after the emergency switch was
   used. Call it after every read and wait, let its error pass unchanged, and send nothing then.
 - Why not `update_metadata`: it does not get the old values or the end of the approval, so it cannot check that the
-  approved change is the one it makes. Its meaning is unchanged.
+  approved change is the one it makes. Since API 2.5 every adapter refuses its mode `apply` (CONF-29).
 
 **How the core uses it** (off by default, [ticket-changes.md](ticket-changes.md)). `write_note` with the kind
 `second_level` stores a proposal; a person approves it with `saf-cli change approve` in another process, and only that

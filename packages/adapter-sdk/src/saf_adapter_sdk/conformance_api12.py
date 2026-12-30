@@ -41,7 +41,7 @@ MAX_PAGES = 10_000
 #: Characters that a helpdesk with an old character set or an emoji filter may lose.
 PROBES = "\u00b0\u00ab\u00bb\u00ae\u2116\u2714\u2600\U0001f600\U00020000"
 #: The fields of a patch that a bundle shows, and where the directory lists their values.
-_VISIBLE: dict[MetadataField, str] = {
+VISIBLE_FIELDS: dict[MetadataField, str] = {
     "status_ref": "statuses",
     "priority_ref": "priorities",
     "group_ref": "groups",
@@ -161,11 +161,11 @@ async def conf_23(target: ConformanceTarget) -> Status:
 # ------------------------------------------------------------------ CONF-24
 
 
-async def _other_value(
+async def other_value(
     a: TicketSystemAdapter, name: MetadataField, bundle: CanonicalTicketBundle
 ) -> str:
     """A value the helpdesk knows, so that only the field itself can be the reason to refuse."""
-    listed = getattr(await a.list_directory_and_acl(), _VISIBLE[name])
+    listed = getattr(await a.list_directory_and_acl(), VISIBLE_FIELDS[name])
     refs = list(listed) if isinstance(listed, dict) else [item.ref for item in listed]
     return next((ref for ref in refs if ref != getattr(bundle, name)), "conf_other")
 
@@ -181,8 +181,8 @@ async def _changed(a: TicketSystemAdapter, ticket_id: str, patch: MetadataPatch)
 
 async def _nothing_ignored(a: TicketSystemAdapter, ticket_id: str) -> None:
     """``update_metadata`` refuses a field or changes it; success alone would be a wrong answer."""
-    for name in _VISIBLE:
-        value = await _other_value(a, name, await a.get_ticket_bundle(ticket_id))
+    for name in VISIBLE_FIELDS:
+        value = await other_value(a, name, await a.get_ticket_bundle(ticket_id))
         if await _changed(a, ticket_id, MetadataPatch.model_validate({name: value})):
             shown = getattr(await a.get_ticket_bundle(ticket_id), name)
             require(shown == value, f"update_metadata ignored {name} and reported success")
@@ -258,9 +258,9 @@ async def _only_declared_fields(
     a: TicketSystemAdapter, port: MetadataChangeAdapter, ticket_id: str
 ) -> None:
     declared = (await a.get_capabilities()).metadata_apply_fields
-    for name in _VISIBLE.keys() - declared:
+    for name in VISIBLE_FIELDS.keys() - declared:
         bundle = await a.get_ticket_bundle(ticket_id)
-        value = await _other_value(a, name, bundle)
+        value = await other_value(a, name, bundle)
         plan = await port.plan_metadata_change(
             ticket_id, MetadataPatch.model_validate({name: value})
         )

@@ -25,7 +25,13 @@ from saf_adapter_sdk import (
 )
 from saf_adapter_sdk.conformance import CHECK_IDS, ConformanceTarget, StoredNote, run_check
 from saf_adapter_sdk.fake_adapter import FakeAdapter, sample_knowledge, sample_tickets
-from test_api_1_2 import _GuessesNumber, _HidesReplacement, _IgnoresTeam, _LosesCursorWhenIdle
+from test_api_1_2 import (
+    ChangesWithoutApproval,
+    _GuessesNumber,
+    _HidesReplacement,
+    _IgnoresTeam,
+    _LosesCursorWhenIdle,
+)
 from test_api_1_2 import _target as target_1_2
 from test_api_1_3 import _ShowsHidden
 from test_api_1_3 import _target as target_1_3
@@ -203,6 +209,22 @@ class _DownloadNotWritten(FakeAdapter):
         raise AttributeError("files")
 
 
+# ------------------------------------------------------------------ CONF-29
+
+
+class _ChangesAndRefuses(ChangesWithoutApproval):
+    async def update_metadata(self, *args: Any, **kwargs: Any) -> Any:
+        await super().update_metadata(*args, **kwargs)
+        raise CapabilityNotSupportedError("too late")
+
+
+class _DryRunWrites(FakeAdapter):
+    async def update_metadata(self, ticket_id: str, *args: Any, **kwargs: Any) -> Any:
+        result = await super().update_metadata(ticket_id, *args, **kwargs)
+        self._bump(self._ticket(ticket_id))
+        return result
+
+
 # ------------------------------------------------------------------ all checks
 
 
@@ -272,6 +294,9 @@ WRONG: list[tuple[str, ConformanceTarget, str]] = [
         reply_target(with_changed_entries(lambda e: {"message_ref": f"other-{e.entry_id}"})),
         "message_ref",
     ),
+    ("CONF-29", _with_connector(ChangesWithoutApproval), "without an approval"),
+    ("CONF-29", _with_connector(_ChangesAndRefuses), "refused status_ref and changed"),
+    ("CONF-29", _with_connector(_DryRunWrites), "a dry run of update_metadata changed"),
 ]
 
 

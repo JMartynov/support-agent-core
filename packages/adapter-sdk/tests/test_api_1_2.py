@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from pydantic import ValidationError
 from saf_adapter_sdk import (
     AdapterCapabilities,
     CanonicalTicketBundle,
+    CapabilityNotSupportedError,
     ChangeBatch,
     ChangeNotPossibleError,
     FieldChange,
@@ -153,7 +154,29 @@ class _SendsReplacedReply(FakeFullAdapter):
         )
 
 
-class _IgnoresTeam(FakeAdapter):
+class ChangesWithoutApproval(FakeAdapter):
+    """Applies ``update_metadata``, as every connector could before API 2.5."""
+
+    async def update_metadata(
+        self,
+        ticket_id: str,
+        patch: MetadataPatch,
+        correlation_id: str,
+        expected_version: str | None = None,
+        mode: Literal["dry_run", "apply"] = "dry_run",
+    ) -> WriteResult:
+        planned = await super().update_metadata(ticket_id, patch, correlation_id, expected_version)
+        if mode == "dry_run":
+            return planned
+        if patch.tags is not None:
+            raise CapabilityNotSupportedError("this helpdesk has no tags")
+        ticket = self._ticket(ticket_id)
+        ticket.raw.update(patch.model_dump(exclude_none=True))
+        self._bump(ticket)
+        return planned.model_copy(update={"new_version": str(ticket.version), "dry_run": False})
+
+
+class _IgnoresTeam(ChangesWithoutApproval):
     async def update_metadata(
         self, ticket_id: str, patch: MetadataPatch, *args: Any, **kwargs: Any
     ) -> WriteResult:
@@ -162,7 +185,7 @@ class _IgnoresTeam(FakeAdapter):
 
 
 def _ignores(name: str) -> type[FakeAdapter]:
-    class Ignores(FakeAdapter):
+    class Ignores(ChangesWithoutApproval):
         async def update_metadata(
             self, ticket_id: str, patch: MetadataPatch, *args: Any, **kwargs: Any
         ) -> WriteResult:
