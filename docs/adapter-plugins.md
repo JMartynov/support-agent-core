@@ -134,7 +134,7 @@ It is a pytest plugin: the adapter repo supplies one fixture that returns `creat
 | ID | Checks |
 | --- | --- |
 | CONF-01 | Plugin is discoverable via `saf.adapters`, reports `sdk_api_major` equal to the SDK's |
-| CONF-02 | `get_capabilities()` returns a valid `AdapterCapabilities`; `reconcile_window_sec > 0` |
+| CONF-02 | `get_capabilities()` returns a valid `AdapterCapabilities`; `reconcile_window_sec > 0`; `helpdesk_plugin_version`, if there is one, has 1 to 40 letters, digits, spaces or `.+_()-` |
 | CONF-03 | Every method in the protocol exists and is `async`; no extra destructive methods (`delete_*`, `update_permissions`) |
 | CONF-04 | `pull_changes` pagination is deterministic and loses no ticket updated in the same second |
 | CONF-05 | `get_ticket_bundle` returns only allowlisted fields, ≤ 2,000 tokens, correct `older_entries_omitted`; a trimmed bundle keeps the whole one in `untrimmed`; missing text is reported with `is_source_incomplete` (`incomplete_ticket_id`, optional; without it, the passed check says that this was not checked) |

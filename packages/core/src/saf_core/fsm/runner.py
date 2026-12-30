@@ -209,6 +209,9 @@ class AgentRunner:
             self.kill_switch = OrgKillSwitch(settings.kill_switch_file)
 
     # ------------------------------------------------------------------ preparation
+    def recorded_identity(self) -> dict[str, object]:
+        return {**self.identity, **self.connector.as_dict()}
+
     async def _capabilities(self) -> AdapterCapabilities:
         return self.connector.noted(await self.adapter.get_capabilities())
 
@@ -807,7 +810,7 @@ class AgentRunner:
             "degraded_mode": ctx.degraded_mode,
             "error_code": ctx.error_code,
             **ledger_audit_fields(ctx),
-            CONFIG_IDENTITY: {**self.identity, **self.connector.as_dict()},
+            CONFIG_IDENTITY: self.recorded_identity(),
             RUN_DETAILS: {
                 "ticket_hash": ticket_hash(ctx.ticket_id, ctx.ticket_version),
                 "articles": articles(ctx.shown_articles),

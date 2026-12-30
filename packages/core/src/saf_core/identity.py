@@ -117,14 +117,14 @@ def _git(folder: Path, *args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def _checkout_commit(package: Path, watched: Path) -> str | None:
-    """``watched``: a change in this folder makes the commit ``+dirty``. Only if git tracks this
-    very file: a program that is installed inside the repository of somebody else must not report
-    the commit of that repository."""
+def _checkout_commit(package: Path, watched: Path | None = None) -> str | None:
+    """``watched``: a change in this folder (default: the repository) makes the commit ``+dirty``.
+    Only if git tracks this very file: a program that is installed inside the repository of
+    somebody else must not report the commit of that repository."""
     if _git(package, "ls-files", "--error-unmatch", "__init__.py") is None:
         return None
     head = _git(package, "rev-parse", "HEAD")
-    changes = _git(package, "status", "--porcelain", "--", str(watched))
+    changes = _git(package, "status", "--porcelain", "--", str(watched or ":/"))
     if not head or changes is None:
         return None
     return head + ("+dirty" if changes else "")
@@ -143,33 +143,44 @@ def _installed_commit(distribution: str) -> str | None:
 # ------------------------------------------------------------------ connector
 
 
+def _distribution_of(module: str) -> metadata.Distribution | None:
+    """Two connectors may share the first part of their name (``acme.one``, ``acme.two``): the one
+    with most in common counts, and none if two have the same."""
+    parts = module.split(".")
+    best = 0
+    found: list[metadata.Distribution] = []
+    for point in metadata.entry_points(group="saf.adapters"):
+        common = len(os.path.commonprefix([parts, point.module.split(".")]))
+        if point.dist is None or common == 0 or common < best:
+            continue
+        found = [point.dist] if common > best else [*found, point.dist]
+        best = common
+    return found[0] if len({dist.name for dist in found}) == 1 else None
+
+
 @lru_cache(maxsize=16)
-def _connector_build(package: str) -> tuple[str, Build]:
-    """Name and build of the connector whose code is in this package. Nothing here knows which
-    connectors exist: they are found by their entry point. Read once, like ``core_build``."""
-    found = [
-        point.dist
-        for point in metadata.entry_points(group="saf.adapters")
-        if point.module.partition(".")[0] == package and point.dist is not None
-    ]
+def _connector_build(module: str) -> tuple[str, Build]:
+    """Name and build of the connector with this module. Nothing here knows which connectors
+    exist: they are found by their entry point. Read once, like ``core_build``."""
+    package = module.partition(".")[0]
+    dist = _distribution_of(module)
     file = getattr(sys.modules.get(package), "__file__", None)
-    folder = Path(file).resolve().parent if file else None
-    commit = _checkout_commit(folder, folder.parents[1]) if folder else None
-    if not found:
+    commit = _checkout_commit(Path(file).resolve().parent) if file else None
+    if dist is None:
         return label(package), Build(UNKNOWN, commit or UNKNOWN)
-    name = found[0].name
-    return label(name), Build(label(found[0].version), commit or _installed_commit(name) or UNKNOWN)
+    commit = commit or _installed_commit(dist.name) or UNKNOWN
+    return label(dist.name), Build(label(dist.version), commit)
 
 
 class ConnectorIdentity:
     """Which connector, and which program inside the helpdesk, led to an answer?
 
-    The second one can be updated while this program runs, so its version is the one that was read
-    last. It is text from outside: cleaned, cut, and checked for addresses and keys.
+    The version of the second one is the one that the connector named last; a connector may ask only
+    once. It is text from outside: cleaned, cut, and checked for addresses and keys.
     """
 
     def __init__(self, adapter: object) -> None:
-        self._name, self._build = _connector_build(type(adapter).__module__.partition(".")[0])
+        self._name, self._build = _connector_build(type(adapter).__module__)
         self._plugin = NOT_RECORDED
 
     def noted(self, caps: AdapterCapabilities) -> AdapterCapabilities:

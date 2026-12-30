@@ -75,6 +75,12 @@ class _NoTimeToReconcile(FakeAdapter):
         return caps.model_copy(update={"reconcile_window_sec": 0})  # not validated again
 
 
+class _PluginVersionIsAnAddress(FakeAdapter):
+    async def get_capabilities(self) -> AdapterCapabilities:
+        caps = await super().get_capabilities()
+        return caps.model_copy(update={"helpdesk_plugin_version": "a@example.test"})
+
+
 class _WithoutTemplates(FakeAdapter):
     list_templates = None  # type: ignore[assignment]
 
@@ -219,6 +225,7 @@ WRONG: list[tuple[str, ConformanceTarget, str]] = [
     ("CONF-01", target(plugin_name="not_installed"), "not found in saf.adapters"),
     ("CONF-02", _with_connector(_CapabilitiesAsDict), "get_capabilities type"),
     ("CONF-02", _with_connector(_NoTimeToReconcile), "reconcile_window_sec"),
+    ("CONF-02", _with_connector(_PluginVersionIsAnAddress), "helpdesk_plugin_version"),
     ("CONF-03", _with_connector(_WithoutTemplates), "method list_templates missing"),
     ("CONF-03", _with_connector(_VersionNotAsync), "method get_ticket_version is not async"),
     ("CONF-03", _with_connector(_Deletes), "delete_ticket"),

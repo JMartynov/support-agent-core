@@ -133,13 +133,13 @@ saf-cli audit show --tenant TENANT --db saf_mcp.sqlite --ticket TICKET_ID
 ```
 
    Compare `config_identity` and `run_details` with those of a good answer. A different `rules_hash`, `settings_hash`,
-   `prompt_hash`, `tools_hash`, `core_commit`, `connector_commit` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
+   `prompt_hash`, `tools_hash`, `core_commit`, `connector_version`, `connector_commit`, `adapter_api_version` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
    means: the record is from an older version, or it is about a step that no model wrote, such as an approval by command,
    `saf-cli note absent`, `saf-cli note settle` or a download, or it is the short record that is kept when the full one could not be stored. In
    the chat the model is always `unknown`: only the name that the client gave itself is known. Its `articles` are the last
    20 that this server showed before the note or reply, not only those that were used, and those that the reply cites.
-   `helpdesk_plugin_version` is the version that was read last: after an update of the plugin (osTicket: `osticket-ai-bridge`), a
-   program that keeps running shows the old one until it asks again. HubSpot has no such plugin: `not recorded`.
+   `helpdesk_plugin_version` is the version of the plugin in the helpdesk (osTicket: `osticket-ai-bridge`), read once after
+   the start: restart the program after an update of the plugin. HubSpot has no such plugin: `not recorded`.
 4. Undo that change. Try it in a test installation, or with a test tenant whose switch is on. Then switch on again.
 
 A wrong article is the cause? If it came through the review queue (its id starts with `kbq-`), take it out of use:

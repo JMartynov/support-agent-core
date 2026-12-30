@@ -113,7 +113,7 @@ async def run_core_cases(
         outcome = out.outcome if out.outcome in _OUTCOMES else "FAILED"
         results.append(CaseResult(case_id, ticket_id, outcome, out.error_code, repeat))
         # The same identity as in the audit record of an answer
-        made_by = {"llm_mode": setup.llm_mode, CONFIG_IDENTITY: runner.identity}
+        made_by = {"llm_mode": setup.llm_mode, CONFIG_IDENTITY: runner.recorded_identity()}
         details[case_id] = {**_summary(out), **made_by}
     return results, details
 

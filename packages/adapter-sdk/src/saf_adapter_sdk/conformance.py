@@ -29,6 +29,7 @@ import inspect
 import io
 import json
 import logging
+import re
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -162,10 +163,17 @@ async def conf_01(target: ConformanceTarget) -> Status:
     return "passed"
 
 
+#: It is recorded with each answer: anything longer is cut there, an address or a key removed.
+_PLUGIN_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .+_()-]{0,39}")
+
+
 async def conf_02(target: ConformanceTarget) -> Status:
     async def run(a: TicketSystemAdapter) -> None:
         caps = await a.get_capabilities()
         _require(isinstance(caps, AdapterCapabilities), "get_capabilities type")
+        plugin = caps.helpdesk_plugin_version
+        fits = plugin is None or _PLUGIN_VERSION.fullmatch(plugin) is not None
+        _require(fits, "helpdesk_plugin_version is no short version")
         _require(caps.reconcile_window_sec > 0, "reconcile_window_sec must be > 0")
 
     await _with_adapter(target, run)

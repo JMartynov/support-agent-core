@@ -111,3 +111,35 @@ def test_the_version_of_the_plugin_is_text_from_outside(
     caps = SimpleNamespace(helpdesk_plugin_version=given)
     h.runner.connector.noted(caps)  # type: ignore[arg-type]
     assert h.runner.connector.as_dict()["helpdesk_plugin_version"] == kept
+
+
+def test_connectors_with_a_common_first_name_are_not_mixed_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def point(module: str, name: str) -> SimpleNamespace:
+        return SimpleNamespace(module=module, dist=SimpleNamespace(name=name, version="1"))
+
+    points = [point("acme.one.adapter", "acme-one"), point("acme.two.adapter", "acme-two")]
+    monkeypatch.setattr(metadata, "entry_points", lambda **_: points)
+
+    def name(module: str) -> object:
+        adapter = type("Adapter", (), {"__module__": module})()
+        return ident.ConnectorIdentity(adapter).as_dict()["connector_name"]
+
+    assert (name("acme.two.adapter"), name("acme.two.other")) == ("acme-two", "acme-two")
+    assert name("acme.three.adapter") == "acme"  # nobody knows which
+
+
+def test_a_connector_without_a_src_folder_has_its_commit(
+    tmp_path: Path,
+) -> None:
+    package = tmp_path / "repo" / "flat"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    who = ("-c", "user.name=T", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false")
+    for command in (("init", "-q"), ("add", "."), (*who, "commit", "-qm", "x")):
+        assert ident._git(package.parent, *command) is not None
+    head = ident._git(package, "rev-parse", "HEAD")
+    assert ident._checkout_commit(package) == head
+    (package.parent / "changed.txt").touch()
+    assert ident._checkout_commit(package) == f"{head}+dirty"

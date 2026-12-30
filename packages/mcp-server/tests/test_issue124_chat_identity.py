@@ -16,6 +16,7 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 from mcp_testkit import CLEAN, Harness, list_tools, run_sync
+from saf_adapter_sdk import AdapterCapabilities
 from saf_core import identity as core_identity
 from saf_core.changes import ChangesConfig
 from saf_core.identity import article_hash
@@ -133,6 +134,19 @@ def test_a_note_says_what_led_to_it(h: SearchHarness) -> None:
     assert "kb_export_01" in [article["id"] for article in details["articles"]]
     assert details["model_calls"] == "unknown"
     assert "export hangs" not in json.dumps([config, details]).lower()
+
+
+def test_a_note_names_the_plugin_of_the_helpdesk(
+    h: SearchHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ask = h.backend.adapter.get_capabilities
+
+    async def capabilities() -> AdapterCapabilities:
+        return (await ask()).model_copy(update={"helpdesk_plugin_version": "1.2.0"})
+
+    monkeypatch.setattr(h.backend.adapter, "get_capabilities", capabilities)
+    record = _write_note(h, Implementation(name="claude-code", version="2.1.0"))
+    assert record["config_identity"]["helpdesk_plugin_version"] == "1.2.0"
 
 
 def test_what_the_client_says_about_itself_cannot_stop_the_record(h: SearchHarness) -> None:
