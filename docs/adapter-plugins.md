@@ -156,11 +156,17 @@ It is a pytest plugin: the adapter repo supplies one fixture that returns `creat
 | CONF-21 | Attachment download (optional): a missing file is `NotFoundError`; an existing one arrives complete and in order. An adapter without it returns `None` or raises `CapabilityNotSupportedError` |
 | CONF-22 | The cursor of the last page and of an empty page stays usable: a later change is returned with it (API 1.2) |
 | CONF-23 | A character the helpdesk cannot keep is declared in `unstorable_characters`; a note keeps the text around it and reports `text_changed`; a customer reply with it is refused (API 1.2; applies to every adapter) |
-| CONF-24 | `update_metadata` with `mode="apply"` refuses each field of the patch or changes it visibly; tags are refused, because no bundle shows them. With `metadata_apply_fields`: a plan writes nothing and names every other field in `refused`; applying such a field is refused; a change is refused after the approval ended, with another old value and for an older version; a finished change is not planned again. Without it: no methods, or `CapabilityNotSupportedError` (API 1.2) |
+| CONF-24 | With `metadata_apply_fields`: a plan writes nothing and names every other field in `refused`; applying such a field is refused; a change is refused after the approval ended, with another old value and for an older version; a finished change is not planned again. Without it: no methods, or `CapabilityNotSupportedError` (API 1.2) |
 | CONF-25 | With `supports_ticket_finder`: a ticket is found by its number, an unknown number is `None`; the list holds a known other ticket of the customer, only tickets of the same customer or organisation, each marked correctly, not the ticket itself, and respects the limit. Without it: no methods, or `CapabilityNotSupportedError` (API 1.2) |
 | CONF-26 | With `supports_ticket_search`: the example ticket is found and agrees with its bundle (with `ticket_list_updated: last_contact`, "updated" is the last contact in the bundle); a ticket outside the scopes appears in no page, total or count, also not with a cursor of a wider search; pages are complete, without repeats, in the asked order and within the limit; each filter works or raises `CapabilityNotSupportedError`; an unknown text finds nothing and `searched_fields` is named; the counts agree with the list. Without it: no methods, or `CapabilityNotSupportedError` (API 1.3) |
 | CONF-27 | With the methods for customer replies or field changes: `sending_key_variables()` names the environment variables of the keys for it, so that the MCP server can refuse to start with one (API 1.4) |
 | CONF-28 | With the capability for customer replies: after a reply, exactly one `staff` entry of the bundle has the `message_ref` that the sending returned. An adapter that sets `message_ref` on no message passes (API 2.2) |
+| CONF-29 | `update_metadata` with `mode="apply"` is refused and changes nothing; a dry run changes nothing (API 2.5) |
+| CONF-30 | Without a connection for the write, a note and a reply raise `WriteNotSentError`; nothing is stored and nothing is sent again (API 2.5, optional; needs `not_sent_config`) |
+| CONF-31 | A ticket that changes between two pages of `pull_changes` hides no other ticket, and its change arrives (API 2.5; needs `changes_config`) |
+
+`update_metadata(mode="apply")` knows no approval, so it is deprecated and goes with version 3.0. `WriteNotSentError` is the
+only error of the connection that means "certainly not sent"; when in doubt the outcome is unknown.
 
 A plugin that supports customer replies ([ADR-013](adr/ADR-013-customer-replies.md)) sets
 `ConformanceTarget.reply_ticket_id` to a ticket with a conversation. Its sending credential must come from a separate

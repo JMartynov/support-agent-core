@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 from saf_adapter_sdk import (
     CleanupReport,
-    MetadataPatch,
     RunManifest,
     TicketSystemAdapter,
     VerifyReport,
@@ -75,9 +74,8 @@ class _FaultPerTicket(FakeAdapter):
     ) -> Any:
         if ticket_id in self._to_bump:
             self._to_bump.discard(ticket_id)
-            await super().update_metadata(
-                ticket_id, MetadataPatch(priority_ref="high"), "occ-bump", mode="apply"
-            )
+            self.post_calls += 1  # the edit of a person
+            self._bump(self._ticket(ticket_id))
         return await super().add_internal_note(ticket_id, body, correlation_id, expected_version)
 
 

@@ -101,6 +101,7 @@ by these companies, nor affiliated with them.
 | --- | --- |
 | [docs/adapter-interface.md](docs/adapter-interface.md) | **Adapter interface reference:** every method, capability, DTO field and error an adapter plugin implements |
 | [docs/adapter-plugins.md](docs/adapter-plugins.md) | **ADR-012:** adapters as plugin repositories — plugin packaging, config-only adapter selection (no adapter knowledge in the core), compliance tests, emulators, impact on tickets |
+| [docs/stored-data.md](docs/stored-data.md) | Which data is stored, for how long, and what a deletion of a person removes |
 | [docs/runbook.md](docs/runbook.md) | **Something is wrong, what now?** Seven symptoms with commands: switch off, unclear writes, audit chain, leaked key, backup and restore |
 | [docs/customer-replies.md](docs/customer-replies.md) | **Customer replies (off by default):** runbook for the person who approves, set-up, states; design in [ADR-013](docs/adr/ADR-013-customer-replies.md) |
 | [docs/question-to-reply.md](docs/question-to-reply.md) | **For support engineers:** find a ticket, prepare the reply, approve it, ask for its status; set-up for Claude Desktop and Claude Code |

@@ -46,6 +46,8 @@ a check that should have stopped them, and a run that had started did not notice
 14. **A small database file has a version number,** and an older program refuses a newer file unchanged.
 15. **One passed run with a real model does not cover failed ones.** Each complete run of the same state counts, and a failure needs
     a written reason.
+16. **Only a connection that was never opened means "not sent".** The connector must be certain of it. The reply then needs a new
+    approval, and nothing is unclear. Every other error while sending stays unclear until somebody has looked.
 
 ## Options considered
 

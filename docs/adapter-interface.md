@@ -60,8 +60,8 @@ applies the change no longer passes the conformance suite. It also adds the opti
 CONF-30): the adapter is certain that no byte of a write left. CONF-31 changes a ticket while
 the list of changes is read (§ 4.1)._
 
-_API 2.5 adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core sees. It is
-optional._
+_API 2.5 also adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core
+sees. It is optional._
 
 This is the **only** contract between `support-agent-core` and a helpdesk. The core talks to every helpdesk through
 these types and nothing else; an adapter plugin implements them. Everything here lives in

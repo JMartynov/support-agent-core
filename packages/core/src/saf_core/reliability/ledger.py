@@ -49,6 +49,7 @@ from saf_adapter_sdk import (
     SilentWriteFailureError,
     StaleContextError,
     ValidationAdapterError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from saf_storage_sqlite import (
@@ -79,7 +80,9 @@ SENT_UNKNOWN_OUTCOME: tuple[type[AdapterError], ...] = (
     WriteTimeoutUnknownOutcome,
 )
 #: Adapter errors raised *before* the POST that mean nothing was stored: the OCC version check,
-#: validation, auth, a missing ticket or capability, and rate limiting.
+#: validation, auth, a missing ticket or capability, rate limiting, and a connection that was never
+#: opened. It is about this attempt only: a step that is unclear already stays unclear, because it
+#: is not sent again.
 REFUSED_BEFORE_SEND: tuple[type[AdapterError], ...] = (
     StaleContextError,
     ValidationAdapterError,
@@ -87,6 +90,7 @@ REFUSED_BEFORE_SEND: tuple[type[AdapterError], ...] = (
     NotFoundError,
     CapabilityNotSupportedError,
     RateLimitError,
+    WriteNotSentError,
 )
 
 

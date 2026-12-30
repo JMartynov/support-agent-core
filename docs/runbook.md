@@ -315,6 +315,9 @@ An imported article must be corrected where it comes from, and then imported aga
 
 Never write it again by hand before you have looked at the ticket.
 
+A reply or change that stopped with `WriteNotSentError` is **not** unclear: there was no connection, so nothing was sent. It is
+`PREPARED` again and needs a new approval.
+
 **Customer replies:** the states `SENDING`, `UNKNOWN` and `AMBIGUOUS` are open.
 
 ```sh

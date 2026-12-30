@@ -43,3 +43,5 @@ The first public version.
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.
 - **Clearer records:** the hash of the connector's settings is recorded, older programs refuse newer database files, cut texts
   carry a mark, and the report of the unattended demo shows the AI judge apart from the program's own checks.
+- **Deletion of a person** also removes the data that finds duplicates, which now ends after 30 days
+  ([what is stored](docs/stored-data.md)).
