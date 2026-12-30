@@ -43,15 +43,20 @@ def lines(found: dict[str, Any]) -> list[str]:
 def _short(number: Any) -> str:
     if not isinstance(number, dict):
         return str(number)
-    return ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in number.items())
+    return ", ".join(f"{name.replace('_', ' ')} {_short(value)}" for name, value in number.items())
 
 
 def approvers(state: Path, main: Callable[..., int] = reply_cli.main) -> list[str]:
-    """Who may approve what, as ``saf-cli reply approvers`` shows it."""
+    """Who may approve what, as ``saf-cli reply approvers`` says it."""
     written: list[str] = []
     with contextlib.redirect_stderr(io.StringIO()):
         main(
             ["reply", "approvers", "--config", str(state / "saf.yaml")],
             reply_cli.Console(write=written.append),
         )
-    return written
+    return [_person(one) for one in json.loads("".join(written) or "[]")]
+
+
+def _person(one: dict[str, Any]) -> str:
+    rights = ", ".join(right.replace("_", " ") for right in one["may"]) or "nothing yet"
+    return f"{one['approver']}: {rights}"

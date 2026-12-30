@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -68,3 +69,21 @@ def test_the_overview_says_who_is_needed() -> None:
     assert said == ["Ticket 7: send unknown. Settle it with: saf-cli reply check"]
     assert overview.lines({"needs_a_person": []}) == [overview.NOBODY]
     assert "did not work" in overview.lines({"error": "no database"})[0]
+
+
+def test_the_overview_shows_counts_and_rights_in_words() -> None:
+    times = {"median": 31, "of": 6}
+    counts = {"replies": {"approved": 6, "seconds_to_decide": times}, "pictures": "too few"}
+    said = overview.lines({"needs_a_person": [], "approvals": counts})
+    assert said[-2:] == [
+        "  replies: approved 6, seconds to decide median 31, of 6",
+        "  pictures: too few",
+    ]
+
+    def listed(_: list[str], console: Console) -> int:
+        one = {"approver": "demo", "confirmed": True, "may": ["approve_replies"]}
+        console.write(json.dumps([one]))
+        return 0
+
+    assert overview.approvers(Path(), listed) == ["demo: approve replies"]
+    assert overview.approvers(Path(), lambda *_: 2) == []
