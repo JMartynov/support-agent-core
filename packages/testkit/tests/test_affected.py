@@ -245,6 +245,27 @@ def test_a_deleted_test_that_another_one_imports_runs_everything(repo: Path) -> 
     assert why and "test_user.py imports the helper test_price" in why
 
 
+@pytest.mark.parametrize("line", ["from .test_price import test_p", "from . import test_price"])
+def test_a_deleted_test_that_is_imported_from_the_same_package(repo: Path, line: str) -> None:
+    (repo / "tests/__init__.py").write_text("", "utf-8")
+    (repo / "tests/test_user.py").write_text(f"{line}\n", "utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "user")
+    _git(repo, "branch", "-f", "now")
+    (repo / "tests/test_price.py").unlink()
+    why = choose(repo, "now")[0].everything
+    assert why and "test_user.py imports the helper .test_price" in why
+
+
+def test_the_sources_of_a_sample_project_are_not_ours(repo: Path) -> None:
+    for name in ("tests/sample/src/shop.py", "packages/ink/src/ink.py"):
+        (repo / name).parent.mkdir(parents=True)
+        (repo / name).write_text("", "utf-8")
+    _git(repo, "add", "-A")
+    found = [p.relative_to(repo).as_posix() for p in load(repo).source_folders()]
+    assert found == ["packages/ink/src", "src"]
+
+
 def test_a_module_of_python_is_no_lost_helper(repo: Path) -> None:
     (repo / "tests/far").mkdir()
     (repo / "tests/far/json.py").write_text("", "utf-8")

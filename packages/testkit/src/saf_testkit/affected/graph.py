@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .modules import Modules, Node
 from .project import Project
+from .source import From
 
 _DOTTED = re.compile(r"[A-Za-z_][\w-]*(?:\.[A-Za-z_]\w*)*")
 _SCRIPT = re.compile(r"[\w-]+\.py\b")
@@ -20,6 +21,14 @@ def _endings(file: Path) -> Iterator[str]:
     """The names under which a file may be imported: ``a/b.py`` as ``b`` and ``a.b``."""
     parts = file.parent.parts if file.name == "__init__.py" else (*file.parent.parts, file.stem)
     yield from (".".join(parts[-size:]) for size in range(1, len(parts)))
+
+
+def _files_of(file: Path, target: From) -> set[Path]:
+    """The files that ``from .module import name`` can mean."""
+    folder = file.parents[min(target.level, len(file.parents)) - 1]
+    module = folder.joinpath(*filter(None, target.module.split(".")))
+    places = (module, module / target.name) if target.name else (module,)
+    return {one for p in places for one in (p.with_name(f"{p.name}.py"), p / "__init__.py")}
 
 
 class Graph:
@@ -98,10 +107,15 @@ class Graph:
         but no known folder of the Python path leads to it. pytest may still find it, so the
         selection would leave tests out without a word. ``gone``: deleted files, for the same
         question."""
-        endings = {ending for file in (*self.tests, *gone) for ending in _endings(file)}
+        missing = set(gone)
+        endings = {ending for file in (*self.tests, *missing) for ending in _endings(file)}
         for file in tests:
             for target in self.sources[file].imports:
-                if target.level or target.module.split(".")[0] in sys.stdlib_module_names:
+                if target.level:
+                    if _files_of(file, target) & missing:
+                        return file, "." * target.level + (target.module or str(target.name))
+                    continue
+                if target.module.split(".")[0] in sys.stdlib_module_names:
                     continue
                 for name in (target.module, f"{target.module}.{target.name}"):
                     if name in endings and not self.modules.is_exact(file, name):

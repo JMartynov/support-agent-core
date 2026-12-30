@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -9,6 +10,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .changes import files
+
+#: Not every ``src``: a sample project below ``tests`` has one, too.
+_SOURCES = re.compile(r"((?:packages/[^/]+/)?src)/")
 
 
 def _table(data: dict[str, Any], *keys: str) -> dict[str, Any]:
@@ -57,7 +61,8 @@ class Project:
 
     def source_folders(self) -> list[Path]:
         """The folders that hold the packages of this checkout."""
-        found = {f[: f.index("src/") + 3] for f in self.files if f.endswith(".py") and "src/" in f}
+        ours = (_SOURCES.match(f) for f in self.files if f.endswith(".py"))
+        found = {match.group(1) for match in ours if match}
         return [self.root / folder for folder in sorted(found)]
 
     def _names_of(self, path: str) -> list[str]:
