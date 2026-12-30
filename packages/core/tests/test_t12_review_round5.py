@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from core_testkit import REF, Harness, rule_based, ticket
+from core_testkit import REF, Harness, rule_based, run_sync, ticket
 from t12_testkit import Queue
 
 SRV = "Connecting with an SRV string fails: querySrv ENOTFOUND _db._tcp.cluster0.example.test."
@@ -68,3 +68,7 @@ def test_r5_1b_omitted_entries_without_a_customer_entry_go_to_a_human(tmp_path: 
     assert h.adapter.post_calls == 0 and out.outcome == "SKIPPED"
     assert [q.reason for q in queue.requests] == ["ANSWER_UNVERIFIED"]
     assert "human_review_required" in out.flags
+    # a further note of ours, such as the one that tells a person, is the same question
+    run_sync(h.adapter.add_internal_note("t_o", "A person is needed.", "saf-other", None))
+    h.run("t_o", "ev2")
+    assert len({q.key for q in queue.requests}) == 1 and len(queue.requests) == 2

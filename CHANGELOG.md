@@ -21,6 +21,8 @@ The first public version.
   person, the first one with `--may all`; an older program refuses the new file.
 - **For the person who runs it:** `saf-cli health` names each ticket that needs a person, with the command that settles it,
   and shows totals of approvals in the last seven days, never per person and nothing below five.
+- **Cases for a person,** off by default: `saf-cli case` stores each ticket that needs a person until it is settled, records
+  who took it, and can write one internal note about it ([runbook](docs/runbook.md#store-the-cases-and-tell-a-person)).
 - **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
   no second note after a repeated request, audit trail without ticket text, off switch.
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

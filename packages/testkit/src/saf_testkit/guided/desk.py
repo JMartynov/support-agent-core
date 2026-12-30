@@ -115,6 +115,14 @@ class Overview:
 
 
 @dataclass(frozen=True)
+class NeedsPerson:
+    """An automatic run asks for a person about the ticket of this message (made up). The program
+    stores the case and writes a note; the person takes and closes it. Without Claude."""
+
+    name: str
+
+
+@dataclass(frozen=True)
 class IfPrepared:
     """``then`` needs a waiting reply. Without one Claude has left the ticket to a person, which is
     allowed, and the scene ends there."""
@@ -157,6 +165,7 @@ Step = (
     | Release
     | Publish
     | Overview
+    | NeedsPerson
     | Decide
     | IfPrepared
     | Happens

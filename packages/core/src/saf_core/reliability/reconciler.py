@@ -56,6 +56,7 @@ class HumanReviewRequest:
     key: StepKey
     correlation_id: str
     reason: str
+    ticket_id: str | None = None
 
 
 class HumanQueue(Protocol):

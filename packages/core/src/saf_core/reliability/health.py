@@ -116,6 +116,10 @@ class Health:
     numbers: dict[str, object] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
     items: list[Item] = field(default_factory=list)
+    #: Runs without an end that are too old for the list. Nobody has settled them.
+    expired: set[str] = field(default_factory=set)
+    #: Items that are cases already, stored by their run.
+    asked: set[str] = field(default_factory=set)
 
     def add(self, name: str, number: object, problem: bool) -> None:
         self.numbers[name] = number
@@ -175,6 +179,7 @@ def _count_open_runs(db: _Database, health: Health) -> list[sqlite3.Row]:
     since = (db.now - WINDOW).isoformat()
     found = needs_person.runs_without_an_end(db.rows)
     runs = [run for run in found if run["since"] >= since]
+    health.expired = {run["id"] for run in found if run["since"] < since}
     age = db.minutes_since(runs[0]["since"]) if runs else None
     number = {
         "count": len(runs),
@@ -218,34 +223,39 @@ def add_parser(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
 
 
 @dataclass(frozen=True)
-class _Place:
+class Place:
     """What is looked at. Without ``saf.yaml`` nobody knows where the replies are."""
 
     tenant: str
     database: Path
     config: Path | None = None
     drafts: tuple[tuple[Path, DraftTable], ...] = ()
+    #: Where automatic runs store what only they know (``human_cases``).
+    cases: Path | None = None
 
     @property
     def commands(self) -> Commands:
         return Commands(self.tenant, str(self.database), str(self.config or "saf.yaml"))
 
 
-def _place(args: argparse.Namespace) -> _Place | None:
+def _place(args: argparse.Namespace) -> Place | None:
     """``None``: a usage error."""
     if args.config is None:
-        return _Place(str(args.tenant), args.db) if args.tenant and args.db else None
-    if args.tenant or args.db:
-        return None
+        return Place(str(args.tenant), args.db) if args.tenant and args.db else None
+    return None if args.tenant or args.db else place_of(args.config)
+
+
+def place_of(path: Path) -> Place:
     # Only here: the numbers alone must not depend on the settings of replies and changes.
     from ..changes.config import load_changes_config
     from ..changes.models import UNSETTLED as OPEN_CHANGES
     from ..config import load_config
+    from ..human_cases.config import load_human_cases_config
     from ..replies.cli import identity
     from ..replies.config import load_replies_config
     from ..replies.models import UNSETTLED as OPEN_REPLIES
 
-    config = load_config(args.config)
+    config = load_config(path)
     auth, database = identity(config)
     replies = DraftTable(
         "reply_drafts", "reply_id", "unclear_reply", "unclear_replies", OPEN_REPLIES
@@ -257,7 +267,9 @@ def _place(args: argparse.Namespace) -> _Place | None:
         (load_replies_config(config).database, replies),
         (load_changes_config(config).database, changes),
     )
-    return _Place(auth.tenant_id, database, args.config, where)
+    human = load_human_cases_config(config)
+    cases = human.database if human.enabled else None
+    return Place(auth.tenant_id, database, path, where, cases)
 
 
 def _fail(message: str) -> int:
@@ -279,7 +291,7 @@ def _connect(path: Path) -> closing[sqlite3.Connection]:
     return closing(conn)
 
 
-def _add_drafts(health: Health, place: _Place, now: datetime) -> list[str]:
+def _add_drafts(health: Health, place: Place, now: datetime) -> list[str]:
     """The files that cannot be read. One that does not exist: nothing was ever prepared."""
     unreadable = []
     for path, where in place.drafts:
@@ -301,6 +313,62 @@ def _add_drafts(health: Health, place: _Place, now: datetime) -> list[str]:
     return unreadable
 
 
+def _add_questions(health: Health, place: Place, now: datetime) -> list[str]:
+    """Like ``_add_drafts``: the file, if it cannot be read."""
+    if place.cases is None or not place.cases.is_file():
+        return []
+    try:
+        with _connect(place.cases) as conn:
+            minutes_since = _Database(conn, place.tenant, now).minutes_since
+            items = needs_person.open_questions(conn, place.tenant, place.commands, minutes_since)
+    except (sqlite3.Error, ValueError):
+        health.add("questions_of_runs", "the file cannot be read", True)
+        return [str(place.cases)]
+    health.items += items
+    health.asked = {item.id for item in items}
+    oldest = max((item.age_min for item in items), default=None)
+    number = {"count": len(items), "oldest_age_min": oldest}
+    health.add("questions_of_runs", number, bool(items))
+    return []
+
+
+class NotCheckedError(Exception):
+    """Nothing can be said. The message holds no text of a ticket."""
+
+
+@dataclass(frozen=True)
+class Look:
+    health: Health
+    schema_version: int
+    #: Files that could not be read: their tickets are missing in the list.
+    unreadable: tuple[str, ...]
+
+
+def look(place: Place, now: datetime) -> Look:
+    """The one list of what needs a person, for ``health`` and for ``case update``."""
+    if not place.database.is_file():
+        raise NotCheckedError("database not found")
+    try:
+        return _look(place, now.astimezone(UTC))
+    except NotCheckedError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a monitor needs exit code 2, never 1
+        raise NotCheckedError(f"the database cannot be read: {type(exc).__name__}") from None
+
+
+def _look(place: Place, moment: datetime) -> Look:
+    with _connect(place.database) as conn:
+        version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if version > SCHEMA_VERSION:
+            message = f"the database is of a newer program (schema version {version})"
+            raise NotCheckedError(message)
+        health = check_health(conn, place.tenant, moment, place.commands)
+    if health is None:
+        raise NotCheckedError("nothing stored for tenant")
+    unreadable = [*_add_drafts(health, place, moment), *_add_questions(health, place, moment)]
+    return Look(health, version, tuple(unreadable))
+
+
 def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int:
     try:
         place = _place(args)
@@ -308,22 +376,13 @@ def run(args: argparse.Namespace, now: Callable[[], datetime] = _utc_now) -> int
         return _fail(f"the configuration cannot be used: {type(exc).__name__}")
     if place is None:
         return _fail("give either --config, or --tenant and --db")
-    if not place.database.is_file():
-        return _fail("database not found")
     try:
-        with _connect(place.database) as conn:
-            version = int(conn.execute("PRAGMA user_version").fetchone()[0])
-            if version > SCHEMA_VERSION:
-                return _fail(f"the database is of a newer program (schema version {version})")
-            moment = now().astimezone(UTC)
-            health = check_health(conn, place.tenant, moment, place.commands)
-        unreadable = _add_drafts(health, place, moment) if health is not None else []
-    except Exception as exc:  # noqa: BLE001 - also here: 1 would mean "a person is needed"
-        return _fail(f"the database cannot be read: {type(exc).__name__}")
-    if health is None:
-        return _fail("nothing stored for tenant")
-    about = {"schema_version": version, "window_days": WINDOW.days}
+        found = look(place, now())
+    except NotCheckedError as exc:
+        return _fail(str(exc))
+    health = found.health
+    about = {"schema_version": found.schema_version, "window_days": WINDOW.days}
     print(json.dumps({"tenant_id": place.tenant, **about, **health.as_dict()}, sort_keys=True))
-    if unreadable:
-        return _fail(f"cannot be read: {', '.join(unreadable)}")
+    if found.unreadable:
+        return _fail(f"cannot be read: {', '.join(found.unreadable)}")
     return 1 if health.problems else 0

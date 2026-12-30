@@ -17,6 +17,7 @@ from .desk import (
     Approve,
     Happens,
     Mail,
+    NeedsPerson,
     Overview,
     Publish,
     Refused,
@@ -645,19 +646,27 @@ def stops(held: str, switched: str) -> Scene:
     )
 
 
-def team() -> Scene:
-    """Three questions about all tickets, in one scene."""
+def team(mail: str) -> Scene:
+    """Three questions about all tickets, in one scene. ``mail``: a ticket for the made-up case."""
     waiting, week, shift = waiting_times(), digest(), shift_summary()
     return Scene(
         "team",
         "Workflows for the team: waiting times, weekly digest, end of a shift",
-        "Three reports about all tickets. All minutes come from the server. At the end the program "
-        "itself says which tickets need a person.",
-        (*waiting.steps, *week.steps, *shift.steps, Overview()),
+        "Three reports about all tickets. All minutes come from the server. Then an automatic run "
+        "needs a person, and at the end the program says which tickets do.",
+        (
+            Mail(mail, once=True),
+            *waiting.steps,
+            *week.steps,
+            *shift.steps,
+            NeedsPerson(mail),
+            Overview(),
+        ),
         features=(
             "Workflow: who has been waiting too long?",
             "Workflow: weekly digest",
             "Workflow: shift summary with the open promises",
+            "Get a note in the ticket when an automatic run needs a person",
             "See which tickets need a person, and who may approve what",
         ),
         tools=waiting.tools | week.tools | shift.tools,

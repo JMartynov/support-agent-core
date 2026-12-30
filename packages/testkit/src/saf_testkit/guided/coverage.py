@@ -14,6 +14,7 @@ from .desk import (
     Approve,
     Happens,
     Mail,
+    NeedsPerson,
     Overview,
     Publish,
     Refused,
@@ -63,7 +64,7 @@ def without_a_scene(scenes: Sequence[Scene]) -> list[str]:
     wanted = {*product_steps(), *(path.name for path in product_skills()), chat.PROMPT_NAME}
     played = {type(step) for scene in scenes for step in scene.steps}
     # ``Decide`` belongs to the other sets of tickets: there the outcome is open.
-    kinds = {Mail, Say, Approve, Reject, Refused, Release, Publish, Overview, Happens}
+    kinds = {Mail, Say, Approve, Reject, Refused, Release, Publish, Overview, NeedsPerson, Happens}
     kinds -= played
     return sorted(wanted - shown) + sorted(kind.__name__ for kind in kinds)
 
