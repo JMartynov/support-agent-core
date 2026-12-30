@@ -144,7 +144,7 @@ def test_a_program_inside_a_foreign_repository_has_no_commit_of_it(tmp_path: Pat
     package.mkdir(parents=True)
     (package / "__init__.py").touch()
     assert ident._git(tmp_path, "init", "-q") is not None
-    assert ident._checkout_commit(package) is None
+    assert ident._checkout_commit(package, tmp_path) is None
 
 
 # ------------------------------------------------------------------ run details

@@ -39,7 +39,7 @@ def test_a_planted_git_is_never_started(
     started: list[Any] = []
     monkeypatch.setenv("PATH", os.pathsep.join(entries))
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: started.append(a))
-    assert identity._checkout_commit(current) is None
+    assert identity._checkout_commit(current, current) is None
     assert started == []
 
 

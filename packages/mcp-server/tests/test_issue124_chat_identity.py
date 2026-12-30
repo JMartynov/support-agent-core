@@ -128,6 +128,8 @@ def test_a_note_says_what_led_to_it(h: SearchHarness) -> None:
     assert config["models"] == [{"provider": "unknown", "model": "unknown", "region": "unknown"}]
     assert (config["client_name"], config["client_version"]) == ("claude-code", "2.1.0")
     assert len(config["tools_hash"]) == len(config["prompt_hash"]) == 64
+    assert config["connector_name"] and config["connector_version"] and config["connector_commit"]
+    assert config["helpdesk_plugin_version"] == "not recorded"
     assert "kb_export_01" in [article["id"] for article in details["articles"]]
     assert details["model_calls"] == "unknown"
     assert "export hangs" not in json.dumps([config, details]).lower()

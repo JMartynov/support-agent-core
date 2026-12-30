@@ -71,6 +71,7 @@ from ..guardrails.text_rules import TEXT_RULE_LIMIT
 from ..identity import (
     CONFIG_IDENTITY,
     RUN_DETAILS,
+    ConnectorIdentity,
     articles,
     config_identity,
     configured_models,
@@ -193,6 +194,7 @@ class AgentRunner:
         # The static (cached) prompt prefix must hold no per-ticket data; refused at start.
         for purpose in get_args(Purpose):
             check_static_parts(self._static.blocks(purpose))
+        self.connector = ConnectorIdentity(adapter)
         #: The same for every run of this runner.
         self.identity = config_identity(
             settings,
@@ -207,10 +209,13 @@ class AgentRunner:
             self.kill_switch = OrgKillSwitch(settings.kill_switch_file)
 
     # ------------------------------------------------------------------ preparation
+    async def _capabilities(self) -> AdapterCapabilities:
+        return self.connector.noted(await self.adapter.get_capabilities())
+
     async def egress_guard(self, tenant_id: str) -> EgressGuard:
         """The adapter/tenant limits shared by every run of this runner."""
         if self._egress is None:
-            caps = await self.adapter.get_capabilities()
+            caps = await self._capabilities()
             if self._egress is None:  # re-checked after the await: concurrent first runs share
                 self._egress = EgressGuards(
                     caps.rate_limit_profile,
@@ -357,7 +362,7 @@ class AgentRunner:
         try:
             request = note_request(ctx, render_note(ctx), UNREADABLE_ACTION)
             window = (await self._ledger_write()).settings.window_sec
-            if not (await self.adapter.get_capabilities()).supports_internal_notes:
+            if not (await self._capabilities()).supports_internal_notes:
                 return
             result = await ctx.gateway.write_note_with_ledger(request, self.ledger, window)
             log.info("unreadable ticket: note %s run=%s", result.status, ctx.run_id)
@@ -473,7 +478,7 @@ class AgentRunner:
         with parsing_ticket_data():  # Bad bundle data counts towards the DLQ
             ctx.bundle = await ctx.gateway.read("get_ticket_bundle")
             ctx.audit_events = list(await ctx.gateway.read("list_audit_events"))
-        caps = await self.adapter.get_capabilities()
+        caps = await self._capabilities()
         if self._suppress_echo(ctx, caps):
             return
         if caps.supports_customer_context:
@@ -690,7 +695,7 @@ class AgentRunner:
 
     async def _policy(self, ctx: RunContext) -> None:
         assert ctx.bundle is not None
-        caps = await self.adapter.get_capabilities()
+        caps = await self._capabilities()
         scope = ctx.bundle.acl_scope
         acl_mismatch = scope is not None and scope not in ctx.auth.acl_scopes
         data = PolicyInput(
@@ -718,7 +723,7 @@ class AgentRunner:
         ctx.extra_flags += customer_flags(ctx.customer)
 
     async def _ledger_write(self) -> LedgerWrite:
-        caps = await self.adapter.get_capabilities()
+        caps = await self._capabilities()
         settings = ReconcileSettings.from_capabilities(caps)
         occ = caps.supports_optimistic_concurrency
         return LedgerWrite(self.ledger, settings, self.sleep, self.human_queue, occ)
@@ -741,7 +746,7 @@ class AgentRunner:
     async def recover_expired_leases(self) -> list[StepKey]:
         """Start-up recovery: PENDING steps of dead workers → RECONCILING. The next
         event for the same ticket message reconciles them; none is posted again."""
-        caps = await self.adapter.get_capabilities()
+        caps = await self._capabilities()
         settings = ReconcileSettings.from_capabilities(caps)
         reconciler = WriteReconciler(self.ledger, settings, sleep_fn=self.sleep)
         return reconciler.recover_expired_leases()
@@ -802,7 +807,7 @@ class AgentRunner:
             "degraded_mode": ctx.degraded_mode,
             "error_code": ctx.error_code,
             **ledger_audit_fields(ctx),
-            CONFIG_IDENTITY: self.identity,
+            CONFIG_IDENTITY: {**self.identity, **self.connector.as_dict()},
             RUN_DETAILS: {
                 "ticket_hash": ticket_hash(ctx.ticket_id, ctx.ticket_version),
                 "articles": articles(ctx.shown_articles),

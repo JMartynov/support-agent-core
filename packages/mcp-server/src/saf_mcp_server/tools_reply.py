@@ -217,7 +217,7 @@ async def characters_to_avoid(backend: McpBackend) -> list[str]:
     """For the ticket's bundle, so that the first draft is written without them."""
     if backend.replies is None:
         return []
-    caps = await backend.answered(backend.adapter.get_capabilities)
+    caps = await backend.answered(backend.capabilities)
     lost = unstorable_in(_COMMON_SIGNS + _EMOJI, caps.unstorable_characters)
     return ["emoji" if character == _EMOJI else character for character in lost]
 

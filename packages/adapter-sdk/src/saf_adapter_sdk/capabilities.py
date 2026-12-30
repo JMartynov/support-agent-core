@@ -81,3 +81,6 @@ class AdapterCapabilities(BaseModel):
     #: newest message of the customer or reply to the customer, or the creation. An opened ticket
     #: can then show a later time than the list. ``any_change``: the same time as the opened ticket.
     ticket_list_updated: Literal["any_change", "last_contact"] = "any_change"
+    #: API 2.4: the version of the program inside the helpdesk that the connector talks to, if there
+    #: is one. It is recorded with each answer; nothing depends on it.
+    helpdesk_plugin_version: str | None = None

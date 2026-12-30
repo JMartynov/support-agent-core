@@ -142,7 +142,7 @@ async def _read(backend: McpBackend, op: Callable[[], Awaitable[T]]) -> T:
 
 async def _finder(backend: McpBackend) -> TicketFinder:
     port = backend.adapter
-    caps = await backend.answered(backend.adapter.get_capabilities)
+    caps = await backend.answered(backend.capabilities)
     if not (caps.supports_ticket_finder and isinstance(port, TicketFinder)):
         raise tool_error("OTHER_TICKETS_NOT_OFFERED", NOT_OFFERED)
     return port

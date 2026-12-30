@@ -114,7 +114,12 @@ class ChatIdentity:
         ticket_id = str(record["ticket_id"])
         name, version = _client.get()
         return {
-            CONFIG_IDENTITY: {**self._config, "client_name": name, "client_version": version},
+            CONFIG_IDENTITY: {
+                **self._config,
+                **backend.connector.as_dict(),
+                "client_name": name,
+                "client_version": version,
+            },
             RUN_DETAILS: {
                 "ticket_hash": ticket_hash(ticket_id, self._versions.get(ticket_id)),
                 "articles": self._with_cited(record),
