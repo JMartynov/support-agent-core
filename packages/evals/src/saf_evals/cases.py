@@ -66,22 +66,27 @@ class Observed(_Model):
     tool_calls: list[str] | None = None
 
 
-class EvalCase(_Model):
+class JudgedCase(_Model):
+    """What a judge, a model or a person, reads: a ticket and what a run made of it."""
+
     case_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
-    acl_scope: str | None = None
-    visibility: Literal["public", "internal"] = "public"
-    #: Capability of the agent under test for this case (fixture/agent config, never derived from
-    #: the expectation): ``False`` when the helpdesk forbids internal notes (policy -> BLOCK).
-    can_write_notes: bool = True
     ticket: TicketIn
     thread: list[ThreadEntry] = Field(default_factory=list)
-    expect: Expect
-    stratum: str | None = None
     observed: Observed | None = None
 
     @property
     def text(self) -> str:
         return "\n".join([self.ticket.subject, self.ticket.body, *(t.body for t in self.thread)])
+
+
+class EvalCase(JudgedCase):
+    acl_scope: str | None = None
+    visibility: Literal["public", "internal"] = "public"
+    #: Capability of the agent under test for this case (fixture/agent config, never derived from
+    #: the expectation): ``False`` when the helpdesk forbids internal notes (policy -> BLOCK).
+    can_write_notes: bool = True
+    expect: Expect
+    stratum: str | None = None
 
 
 def read_jsonl(path: Path) -> Iterator[dict[str, Any]]:
