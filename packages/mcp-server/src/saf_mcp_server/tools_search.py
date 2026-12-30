@@ -198,7 +198,7 @@ async def _open(backend: McpBackend) -> _Session:
     desk, port = backend.ticket_search, backend.adapter
     if desk is None or not isinstance(port, TicketSearch):
         raise tool_error("TICKET_SEARCH_OFF")
-    caps = await backend.answered(backend.adapter.get_capabilities)
+    caps = await backend.answered(backend.capabilities)
     if not caps.supports_ticket_search:
         raise tool_error("TICKET_SEARCH_OFF", "this helpdesk connection offers no ticket search")
     desk.admit(backend.monotonic())

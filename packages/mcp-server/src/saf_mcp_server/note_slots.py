@@ -48,7 +48,7 @@ async def any_still_open(run: WriteRun, entries: Sequence[LedgerEntry]) -> bool:
     earlier = [e for e in entries if e.correlation_id != run.marker]
     if not earlier:
         return False
-    caps = await run.backend.adapter.get_capabilities()
+    caps = await run.backend.capabilities()
     reconciler = run.backend.reconciler(caps, _RunQueue(run))
     return any([await _still_open(run, reconciler, e) for e in earlier])
 

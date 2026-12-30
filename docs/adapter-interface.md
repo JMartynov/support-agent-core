@@ -1,4 +1,4 @@
-# Adapter interface reference (adapter API 2.3)
+# Adapter interface reference (adapter API 2.4)
 
 _Status: implemented (`saf-adapter-sdk` 0.1.0, adapter API 1.0.0), 2026-12-21, under ADR-012
 ([adapter-plugins.md](adapter-plugins.md)). All [proposed] fields below were implemented as written and are
@@ -50,6 +50,9 @@ optional: an older adapter loads unchanged and behaves as before (CONF-28)._
 
 _API 2.3 adds `unread_note` to the ticket bundle (§ 4.2): one or two short sentences that say what the adapter could not
 read. It is optional; without it the tools show a general sentence for a ticket that counts as `ticket_incomplete`._
+
+_API 2.4 adds `helpdesk_plugin_version` to the capabilities (§ 3). It is optional. Name, version and commit of the adapter
+itself need no field: the core finds them by the entry point of the package._
 
 This is the **only** contract between `support-agent-core` and a helpdesk. The core talks to every helpdesk through
 these types and nothing else; an adapter plugin implements them. Everything here lives in
@@ -131,6 +134,7 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | `supports_ticket_finder` | `bool`, default `False` | The adapter implements `TicketFinder` (§ 4.14, API 1.2) |
 | `supports_ticket_search` | `bool`, default `False` | The adapter implements `TicketSearch` (§ 4.15, API 1.3) |
 | `ticket_list_updated` | `any_change` (default) or `last_contact` | What "updated" means in the ticket search (§ 4.15, rule 9) [proposed] |
+| `helpdesk_plugin_version` | `str \| None`, default `None` | API 2.4: the version of the program inside the helpdesk that the adapter talks to, for example a plugin. Recorded with each answer, at most 40 characters of it. `None`: there is none, or it is not known |
 
 **Not used** means: every connector must state the value, but no program reads it, so it has no effect
 (`UNUSED_CAPABILITIES` in `capabilities.py`). State it truthfully. These five fields are to be removed with the next major

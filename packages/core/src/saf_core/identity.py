@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any, get_args
 
 from pydantic import BaseModel
+from saf_adapter_sdk import SDK_API_VERSION, AdapterCapabilities
 
 from .llm_router.contracts import LLMResponse, Purpose
 from .llm_router.prompts import StaticPrompt
@@ -90,7 +92,8 @@ def core_build() -> Build:
         version = metadata.version("saf-core")
     except metadata.PackageNotFoundError:
         version = UNKNOWN
-    return Build(version, _checkout_commit(_PACKAGE) or _installed_commit() or UNKNOWN)
+    commit = _checkout_commit(_PACKAGE, _PACKAGE.parents[2]) or _installed_commit("saf-core")
+    return Build(version, commit or UNKNOWN)
 
 
 def _git(folder: Path, *args: str) -> str | None:
@@ -114,26 +117,85 @@ def _git(folder: Path, *args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def _checkout_commit(package: Path) -> str | None:
-    """Only if git tracks this very file: a program that is installed inside the repository of
+def _checkout_commit(package: Path, watched: Path | None = None) -> str | None:
+    """``watched``: a change in this folder (default: the repository) makes the commit ``+dirty``.
+    Only if git tracks this very file: a program that is installed inside the repository of
     somebody else must not report the commit of that repository."""
     if _git(package, "ls-files", "--error-unmatch", "__init__.py") is None:
         return None
     head = _git(package, "rev-parse", "HEAD")
-    changes = _git(package, "status", "--porcelain", "--", str(package.parents[2]))
+    changes = _git(package, "status", "--porcelain", "--", str(watched or ":/"))
     if not head or changes is None:
         return None
     return head + ("+dirty" if changes else "")
 
 
-def _installed_commit() -> str | None:
+def _installed_commit(distribution: str) -> str | None:
     """PEP 610: written by the installer for a package that comes from a git repository."""
     try:
-        text = metadata.distribution("saf-core").read_text("direct_url.json")
+        text = metadata.distribution(distribution).read_text("direct_url.json")
         commit = json.loads(text or "{}").get("vcs_info", {}).get("commit_id")
     except (metadata.PackageNotFoundError, OSError, ValueError, AttributeError):
         return None
     return str(commit) if re.fullmatch(r"[0-9a-f]{7,64}", str(commit)) else None
+
+
+# ------------------------------------------------------------------ connector
+
+
+def _distribution_of(module: str) -> metadata.Distribution | None:
+    """Two connectors may share the first part of their name (``acme.one``, ``acme.two``): the one
+    with most in common counts, and none if two have the same."""
+    parts = module.split(".")
+    best = 0
+    found: list[metadata.Distribution] = []
+    for point in metadata.entry_points(group="saf.adapters"):
+        common = len(os.path.commonprefix([parts, point.module.split(".")]))
+        if point.dist is None or common == 0 or common < best:
+            continue
+        found = [point.dist] if common > best else [*found, point.dist]
+        best = common
+    return found[0] if len({dist.name for dist in found}) == 1 else None
+
+
+@lru_cache(maxsize=16)
+def _connector_build(module: str) -> tuple[str, Build]:
+    """Name and build of the connector with this module. Nothing here knows which connectors
+    exist: they are found by their entry point. Read once, like ``core_build``."""
+    package = module.partition(".")[0]
+    dist = _distribution_of(module)
+    file = getattr(sys.modules.get(package), "__file__", None)
+    commit = _checkout_commit(Path(file).resolve().parent) if file else None
+    if dist is None:
+        return label(package), Build(UNKNOWN, commit or UNKNOWN)
+    commit = commit or _installed_commit(dist.name) or UNKNOWN
+    return label(dist.name), Build(label(dist.version), commit)
+
+
+class ConnectorIdentity:
+    """Which connector, and which program inside the helpdesk, led to an answer?
+
+    The version of the second one is the one that the connector named last; a connector may ask only
+    once. It is text from outside: cleaned, cut, and checked for addresses and keys.
+    """
+
+    def __init__(self, adapter: object) -> None:
+        self._name, self._build = _connector_build(type(adapter).__module__)
+        self._plugin = NOT_RECORDED
+
+    def noted(self, caps: AdapterCapabilities) -> AdapterCapabilities:
+        plugin = caps.helpdesk_plugin_version
+        self._plugin = client_label(plugin) if plugin else NOT_RECORDED
+        return caps
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "adapter_api_version": SDK_API_VERSION,
+            "connector_name": self._name,
+            "connector_version": self._build.version,
+            "connector_commit": self._build.commit,
+            "helpdesk_plugin_version": self._plugin,
+        }
 
 
 # ------------------------------------------------------------------ names from outside

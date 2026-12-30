@@ -393,7 +393,7 @@ async def write_note(run: WriteRun, body: str, expected_version: str | None) -> 
 
 async def _ledger_write(run: WriteRun, request: NoteRequest) -> NoteWrite:
     backend, gateway = run.backend, run.view.gateway
-    caps = await backend.adapter.get_capabilities()
+    caps = await backend.capabilities()
     reconciler = backend.reconciler(caps, _RunQueue(run))
     existed = _step_exists(backend, request.key)
     if not existed:  # an existing step: no POST can follow, a SUCCEEDED one stays cached
@@ -517,7 +517,7 @@ async def _open_step(run: WriteRun) -> str | None:
     """The re-call next step for an open row; ``None`` (the default text) if even the
     capabilities cannot be read."""
     try:
-        caps = await run.backend.adapter.get_capabilities()
+        caps = await run.backend.capabilities()
     except Exception:  # noqa: BLE001 - only the wording of the next step depends on it
         return None
     return reconciling_step(ReconcileSettings.from_capabilities(caps))
@@ -639,7 +639,7 @@ async def reject_ungrounded(
 
 async def _would_be_auto(run: WriteRun, model_text: str, proposed_topic: str | None) -> bool:
     """The gate's own classification of the rejected content, not recorded on the run."""
-    caps = await run.backend.adapter.get_capabilities()
+    caps = await run.backend.capabilities()
     topic = run.backend.riskier_topic(proposed_topic, run.view.client_text)
     decision = _policy(run, model_text, caps.supports_internal_notes, topic)
     return decision.action == "AUTO_INTERNAL_NOTE"
@@ -677,7 +677,7 @@ def _proposal_text(p: NoteProposal) -> str:
 
 async def gate(run: WriteRun, model_text: str) -> PolicyDecision:
     """Policy Gate for every write: the ticket's signals plus stop topics in the model's text."""
-    caps = await run.backend.adapter.get_capabilities()
+    caps = await run.backend.capabilities()
     run.decision = _policy(run, model_text, caps.supports_internal_notes, run.topic)
     return run.decision
 

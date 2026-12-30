@@ -73,6 +73,7 @@ from saf_core.guardrails.sla_math import (
     text_rules_complete,
 )
 from saf_core.guardrails.text_rules import TEXT_RULE_LIMIT
+from saf_core.identity import ConnectorIdentity
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.memory.earlier import EarlierCases
 from saf_core.models import SlaFacts
@@ -603,6 +604,7 @@ class McpBackend:
         self.memory = EarlierCases.of(self.db, self.settings.memory, lambda: self.now())
         #: The ledger; its clock is this backend's ``now`` (injected in tests).
         self.ledger = ExecutionLedger(self.db, clock=lambda: self.now())
+        self.connector = ConnectorIdentity(self.adapter)
         self._egress: EgressGuards | None = None
         self._knowledge_synced_at: float | None = None
         self._knowledge_lock = asyncio.Lock()
@@ -642,10 +644,13 @@ class McpBackend:
         return WriteReconciler(self.ledger, settings, human_queue=human_queue)
 
     # ------------------------------------------------------------------ gateway
+    async def capabilities(self) -> AdapterCapabilities:
+        return self.connector.noted(await self.adapter.get_capabilities())
+
     async def egress(self) -> EgressGuard:
         """The adapter/tenant limits shared by every tool call of this backend."""
         if self._egress is None:
-            caps = await self.adapter.get_capabilities()
+            caps = await self.capabilities()
             if self._egress is None:  # re-checked after the await: concurrent first calls share
                 self._egress = EgressGuards(
                     caps.rate_limit_profile,
@@ -915,7 +920,7 @@ class McpBackend:
         return found
 
     async def _customer(self, view: TicketView) -> CanonicalCustomerContext | None:
-        caps = await self.adapter.get_capabilities()
+        caps = await self.capabilities()
         if not caps.supports_customer_context:
             return None
         try:

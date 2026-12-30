@@ -110,7 +110,7 @@ Verify a tenant's audit trail: `saf-cli audit verify --tenant <tenant_id> --db <
 chain is intact and no stored record holds raw PII, 1 with the first broken `decision_id` otherwise.
 
 What led to an answer: `saf-cli audit show --tenant <tenant_id> --ticket <id> --db <path>` prints the records of
-one ticket. `config_identity`: version and commit of the core, hashes of rules, settings and fixed prompt, models.
+one ticket. `config_identity`: version and commit of the core and of the connector (with its name), version of the adapter interface and of the plugin in the helpdesk, hashes of rules, settings and fixed prompt, models.
 `run_details`: hash of ticket id and version, articles with the hash of their text, model calls in order, fallback,
 failed attempts. `not recorded` is shown for older records, for steps that no model wrote (such as an approval by
 command, `note absent`, `note settle` or a download) and for the short record after a failed one. Every field of the core settings is in the settings hash except
