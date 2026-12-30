@@ -3,20 +3,26 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
-from core_testkit import TENANT, Harness, rule_based, ticket
+from core_testkit import TENANT, Harness, rule_based, run_sync, ticket
 from saf_adapter_sdk import AuthError, TransientNetworkError
+from saf_adapter_sdk.fake_adapter import FakeAdapter
 from saf_core.config import SafConfig
 from saf_core.human_cases import CaseStore, StoredHumanQueue, cli, load_human_cases_config
 from saf_core.human_cases.config import HumanCasesConfig
-from saf_core.human_cases.tell import WAYS
+from saf_core.human_cases.store import NewCase
+from saf_core.human_cases.tell import WAYS, TicketNote, tell
+from saf_core.reliability import AMBIGUOUS_WRITE_OUTCOME, HumanReviewRequest, StepKey
 from saf_core.reliability.audit_trail import AuditTrailWriter
 from saf_core.reliability.cli import main as saf_cli
 from saf_core.replies.console import Console
+from saf_core.replies.store import ReplyStore
 from test_h15_person_is_asked import Broken
 from test_issue241_run_notes import _an_hour_later as _an_hour_later
 from test_issue241_run_notes import lost, settle
@@ -56,6 +62,11 @@ class Desk:
 
     def notes(self, ticket_id: str) -> list[str]:
         return [body for body in self.h.notes(ticket_id) if "A person is needed" in body]
+
+
+@pytest.fixture(autouse=True)
+def _the_notes_are_old_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "utc_clock", lambda: datetime.now(UTC) + timedelta(minutes=30))
 
 
 def numbers(report: dict[str, Any]) -> tuple[int, ...]:
@@ -213,3 +224,140 @@ def test_it_is_off_by_default(tmp_path: Path) -> None:
 def test_the_way_to_tell_is_a_known_name() -> None:
     names = HumanCasesConfig.model_json_schema()["properties"]["tell_by"]["enum"]
     assert set(names) == {"nothing", *WAYS}
+
+
+def _asks_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Harness, Desk, Broken]:
+    h = Harness(tmp_path, [ticket("t1", "Export", "It stops at row 10.")], llm=rule_based())
+    desk = Desk(h, monkeypatch)
+    h.runner.human_queue = StoredHumanQueue(desk.store)
+    return h, desk, Broken(h)
+
+
+def test_a_ticket_that_stays_unreadable_gets_one_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our note changes the ticket, which brings a new event, which fails again."""
+    h, desk, broken = _asks_again(tmp_path, monkeypatch)
+    for version in range(5):
+        broken.error = ValueError("bad data")
+        for _ in range(3):
+            h.run("t1", f"ev-{version}")
+        broken.error = None
+        report = desk.update()
+    assert report["open"] > 1 and report["not_told"] == 0
+    assert len(desk.notes("t1")) == 1
+
+
+def test_the_other_cases_of_a_ticket_are_told_when_the_first_is_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk = Desk(lost(tmp_path), monkeypatch)
+    desk.update()
+    queue = StoredHumanQueue(desk.store)
+    request = HumanReviewRequest(StepKey(TENANT, "k" * 64, 0), "c", "ANSWER_UNVERIFIED", "t_clean")
+    run_sync(queue.queue_for_human_approval(request))
+    assert desk.update()["told"] == 0
+    (note,) = [case for case in desk.store.open_cases() if case.source == "check"]
+    assert settle(desk.h, "--missing", note.case_id) == 0
+    assert desk.update()["told"] == 1 and len(desk.notes("t_clean")) == 2
+
+
+def test_a_problem_without_a_ticket_is_not_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = Harness(tmp_path, [ticket("t1", "Export", "It stops.")], llm=rule_based())
+    desk = Desk(h, monkeypatch)
+    record = {"llm_calls": 1, "action": "HITL_PAUSE", "outcome": "SUCCEEDED"}
+    AuditTrailWriter(h.db).append(TENANT, "HITL_PAUSE", {**record, "kb_found": 0, "kb_readable": 0})
+    assert desk.run("update", person=False) == 1
+    assert json.loads(desk.said[0])["problems"] == ["empty_searches"]
+
+
+def test_old_messages_without_an_answer_do_not_block_new_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk = Desk(lost(tmp_path), monkeypatch, most_told_per_run=1)
+    desk.h.adapter.faults.append("write_timeout_before_commit")
+    desk.update()
+    queue = StoredHumanQueue(desk.store)
+    for number, name in enumerate(("t_gone", "t_other", "t_gone_too")):
+        key = StepKey(TENANT, f"{number}" * 64, 0)
+        run_sync(queue.queue_for_human_approval(HumanReviewRequest(key, "c", "OTHER", name)))
+    for _ in range(12):
+        report = desk.update()
+    attempts = {case.ticket_id: case.attempts for case in desk.store.open_cases()}
+    assert attempts["t_gone"] == attempts["t_gone_too"] == 3 and report["open"] == 4
+
+
+def test_nothing_is_taken_without_a_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    desk = Desk(lost(tmp_path), monkeypatch, tell_by="nothing")
+    desk.update()
+    (case,) = desk.store.open_cases()
+    assert desk.run("take", "--case", case.case_id, "--by", "4111111111111111") == 1
+    assert "opaque_staff_id" in capsys.readouterr().err
+    (case,) = desk.store.open_cases()
+    assert case.taken_by is None
+
+
+def test_a_locked_file_does_not_change_the_result_of_a_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h, desk, broken = _asks_again(tmp_path, monkeypatch)
+
+    def locked(*_: Any) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(desk.store, "open", locked)
+    request = HumanReviewRequest(StepKey(TENANT, "k", 0), "c", AMBIGUOUS_WRITE_OUTCOME, "t1")
+    run_sync(StoredHumanQueue(desk.store).queue_for_human_approval(request))
+    broken.error = None
+    assert h.run("t1", "ev1").outcome == "SUCCEEDED"
+
+
+def test_the_same_note_unclear_once_more_is_told_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk = Desk(lost(tmp_path), monkeypatch)
+    desk.update()
+    (case,) = desk.store.open_cases()
+    assert settle(desk.h, "--missing", case.case_id) == 0
+    desk.update()
+    desk.h.adapter.faults.append("write_timeout_before_commit")
+    desk.h.run("t_clean", "ev2")
+    report = desk.update()
+    assert (report["new"], report["told"], desk.store.open_cases()[0].round) == (1, 1, 2)
+
+
+def test_a_run_without_an_end_stays_until_a_person_closes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = Harness(tmp_path, [ticket("t1", "Export", "It stops.")], llm=rule_based())
+    desk = Desk(h, monkeypatch)
+    h.run("t1", "ev1")
+    conn = h.db.connect()
+    started = (datetime.now(UTC) - timedelta(days=6)).isoformat()
+    conn.execute(
+        "INSERT INTO workflow_runs (run_id, tenant_id, ticket_id, trigger_event_id, fsm_state,"
+        " started_at) VALUES ('run_x', ?, 't1', 'ev_x', 'INGEST', ?)",
+        (TENANT, started),
+    )
+    conn.close()
+    assert desk.update()["open"] == 1
+    monkeypatch.setattr(cli, "utc_clock", lambda: datetime.now(UTC) + timedelta(days=3))
+    assert numbers(desk.update()) == (0, 0, 0, 1)
+    assert desk.run("close", "--case", "run_x", "--by", "staff_12") == 0
+    assert desk.update()["open"] == 0
+
+
+def test_our_note_keeps_a_prepared_reply_valid(tmp_path: Path) -> None:
+    adapter = FakeAdapter(tickets=[ticket("t1", "Export", "It stops at row 10.")])
+    replies = ReplyStore(tmp_path / "replies.sqlite")
+    store = CaseStore(tmp_path / "cases.sqlite", TENANT)
+    store.open(NewCase("run_1", "t1", "set_aside"), "check", datetime.now(UTC))
+    before = run_sync(adapter.get_ticket_version("t1"))
+    way = TicketNote(adapter, TENANT, replies)
+    assert run_sync(tell(store, way, store.open_cases(), 10)) == 1
+    after = run_sync(adapter.get_ticket_version("t1"))
+    assert before != after and after in replies.after_own_notes(TENANT, "t1", before)

@@ -14,9 +14,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from saf_adapter_sdk import AdapterError, TicketSystemAdapter
+from saf_adapter_sdk import (
+    AdapterError,
+    CanonicalTicketBundle,
+    NotFoundError,
+    TicketSystemAdapter,
+)
 
-from ..reliability.ledger import REFUSED_BEFORE_SEND
+from ..reliability.ledger import REFUSED_BEFORE_SEND, utc_clock
+from ..replies.store import OwnNote, ReplyStore
 from .store import Case, CaseStore, Notice
 
 log = logging.getLogger(__name__)
@@ -49,48 +55,95 @@ class Way(Protocol):
 
 @dataclass(frozen=True)
 class TicketNote:
-    """An internal note in the ticket, through the connector."""
+    """An internal note in the ticket, through the connector. The note changes the version of the
+    ticket, so ``replies`` learns about it: otherwise a prepared reply could not be sent."""
 
     adapter: TicketSystemAdapter
+    tenant_id: str
+    replies: ReplyStore | None = None
 
     async def has_arrived(self, case: Case) -> bool:
         found = await self.adapter.find_note_by_correlation_id(str(case.ticket_id), marker(case))
         return found is not None
 
     async def send(self, case: Case, text: str) -> None:
-        await self.adapter.add_internal_note(str(case.ticket_id), text, marker(case))
+        ticket = str(case.ticket_id)
+        before = None if self.replies is None else await self._read(ticket)
+        version = before.version_token if before else None
+        done = await self.adapter.add_internal_note(ticket, text, marker(case), version)
+        if self.replies and before and version and done.note_id and done.new_version:
+            moved = (version, done.new_version)
+            note = OwnNote(done.note_id, *moved, utc_clock(), before.requester_ref)
+            self.replies.record_own_note(self.tenant_id, ticket, note)
+
+    async def _read(self, ticket_id: str) -> CanonicalTicketBundle | None:
+        try:
+            return await self.adapter.get_ticket_bundle(ticket_id)
+        except Exception as exc:  # noqa: BLE001 - often the case is that it cannot be read
+            log.warning("a case's ticket could not be read: %s", type(exc).__name__)
+            return None
 
 
-WAYS: Mapping[str, Callable[[TicketSystemAdapter], Way]] = {"ticket_note": TicketNote}
+WAYS: Mapping[str, Callable[[TicketSystemAdapter, str, ReplyStore | None], Way]] = {
+    "ticket_note": TicketNote
+}
 
 
-async def tell(store: CaseStore, way: Way, cases: Sequence[Case]) -> int:
-    """How many of them a person was told about now."""
+async def tell(store: CaseStore, way: Way, cases: Sequence[Case], most: int) -> int:
+    """How many of them a person was told about now. A ticket gets one message, however many of its
+    cases are open: the message itself changes the ticket, which may start a run and a new case."""
+    busy = {case.ticket_id for case in store.open_cases() if case.notice != "NONE"}
     told = 0
-    for case in cases:
-        notice = await _notice(store, way, case)
-        if notice is not None:
-            store.end_notice(case, notice)
-        told += notice == "TOLD"
+    for case in _some(cases, "SENDING", most):
+        told += await _look_again(store, way, case)
+    for case in _some(cases, "NONE", most):
+        if case.ticket_id not in busy:
+            busy.add(case.ticket_id)
+            told += await _first(store, way, case)
     return told
 
 
-async def _notice(store: CaseStore, way: Way, case: Case) -> Notice | None:
-    """What is known afterwards; ``None``: nothing new."""
+def _some(cases: Sequence[Case], notice: Notice, most: int) -> list[Case]:
+    """The newest first: old ones that never succeed must not keep the others waiting."""
+    return [case for case in reversed(cases) if case.notice == notice][:most]
+
+
+async def _look_again(store: CaseStore, way: Way, case: Case) -> bool:
+    """It was sent once without an answer. It is never sent again."""
+    try:
+        arrived = await way.has_arrived(case)
+    except AdapterError as exc:
+        log.warning("case %s: no look for the message: %s", case.case_id, type(exc).__name__)
+        return False
+    if arrived:
+        store.end_notice(case, "TOLD")
+    return arrived
+
+
+async def _first(store: CaseStore, way: Way, case: Case) -> bool:
     try:
         if await way.has_arrived(case):
-            return "TOLD"
+            store.end_notice(case, "TOLD")
+            return True
+    except NotFoundError:  # no ticket, no message: this counts as an attempt
+        if store.begin_notice(case):
+            store.end_notice(case, "NONE")
+        return False
     except AdapterError as exc:  # nothing was sent, so this is no attempt
         log.warning("case %s: no look for the message: %s", case.case_id, type(exc).__name__)
-        return None
-    if case.notice == "SENDING" or not store.begin_notice(case):
-        return None
+        return False
+    return store.begin_notice(case) and await _send(store, way, case)
+
+
+async def _send(store: CaseStore, way: Way, case: Case) -> bool:
     try:
         await way.send(case, message(case))
     except REFUSED_BEFORE_SEND as exc:
         log.warning("case %s: the message was refused: %s", case.case_id, type(exc).__name__)
-        return "NONE"
+        store.end_notice(case, "NONE")
+        return False
     except AdapterError as exc:  # it may have arrived: the next run looks for it
         log.warning("case %s: the message is unclear: %s", case.case_id, type(exc).__name__)
-        return None
-    return "TOLD"
+        return False
+    store.end_notice(case, "TOLD")
+    return True

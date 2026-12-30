@@ -434,8 +434,8 @@ class Acceptance:
         case = cases.arise(self.desk, ticket)
         if case is None or case.notice != "TOLD":
             result.problems.append("the case was not stored, or its note was not confirmed")
-        elif sum(case.case_id in note for note in self.desk.notes(ticket.id)) != 1:
-            result.problems.append("the ticket does not hold exactly one note about the case")
+        elif sum(case.case_id in note for note in self.desk.notes(ticket.id)) != case.round:
+            result.problems.append("the ticket does not hold exactly one note for each time")
         else:
             result.did(f"Checked in the helpdesk: #{ticket.number} has one note about its case")
         if not cases.settled_by_the_run(self.desk, ticket):

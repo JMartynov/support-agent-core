@@ -2,7 +2,7 @@
 
 One row for each case, also when it comes back. A case has a ``source``:
 
-- ``check``: ``saf-cli health`` finds it in the records. It ends when health no longer finds it.
+- ``check``: ``saf-cli health`` finds it in the records. It ends when it is settled there.
 - ``run``: only the run knew it, for example a ticket that could not be read. A person closes it.
 
 ``notice`` says whether a person was told. ``SENDING`` is stored before the message leaves: when the
@@ -24,6 +24,9 @@ Notice = Literal["NONE", "SENDING", "TOLD"]
 #: A message that was refused is tried again in the next runs, but not for ever.
 MOST_ATTEMPTS = 3
 TABLE = "human_cases"
+#: ``health`` leaves these out while somebody looks at them, so they can come back unchanged.
+_SAME_AGAIN = "('unclear_reply', 'unclear_change')"
+_NEW_ROUND = f"(closed_at IS NOT NULL AND reason NOT IN {_SAME_AGAIN})"
 _SCHEMA = f"""CREATE TABLE IF NOT EXISTS {TABLE} (
     tenant_id TEXT NOT NULL, case_id TEXT NOT NULL, ticket_id TEXT, reason TEXT NOT NULL,
     source TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 1, opened_at TEXT NOT NULL,
@@ -45,7 +48,7 @@ class Case:
     ticket_id: str | None
     reason: str
     source: Source
-    #: Counts how often a person closed it and a run opened it again. Each round is told once.
+    #: Counts how often it was over and happened again. Each round is told once.
     round: int
     opened_at: str
     closed_at: str | None
@@ -81,8 +84,7 @@ class CaseStore:
             conn.execute("COMMIT")
 
     def open(self, new: NewCase, source: Source, now: datetime) -> bool:
-        """``False``: it is open already. A case of a run that a person closed starts a new round;
-        one that health finds again is the same case, and nobody is told twice."""
+        """``False``: it is open already. One that was over and happens again starts a new round."""
         row = {"tenant": self.tenant_id, "source": source, "now": _iso(now), **vars(new)}
         with self._transaction() as conn:
             before = conn.execute(
@@ -94,9 +96,9 @@ class CaseStore:
                 VALUES (:tenant, :case_id, :ticket_id, :reason, :source, :now)
                 ON CONFLICT (tenant_id, case_id) DO UPDATE SET
                     ticket_id = COALESCE(excluded.ticket_id, ticket_id), reason = excluded.reason,
-                    round = round + (closed_at IS NOT NULL AND source = 'run'),
-                    notice = IIF(closed_at IS NOT NULL AND source = 'run', 'NONE', notice),
-                    attempts = IIF(closed_at IS NOT NULL AND source = 'run', 0, attempts),
+                    round = round + {_NEW_ROUND},
+                    notice = IIF({_NEW_ROUND}, 'NONE', notice),
+                    attempts = IIF({_NEW_ROUND}, 0, attempts),
                     opened_at = IIF(closed_at IS NULL, opened_at, excluded.opened_at),
                     taken_by = IIF(closed_at IS NULL, taken_by, NULL),
                     taken_at = IIF(closed_at IS NULL, taken_at, NULL),
@@ -133,7 +135,7 @@ class CaseStore:
         return self._change(case_id, "closed_at = ?", "1", (_iso(now),))
 
     def close_settled(self, still_open: Collection[str], now: datetime) -> list[str]:
-        """The cases that health no longer finds."""
+        """The cases that are over in the records."""
         gone = [c.case_id for c in self.open_cases() if c.source == "check"]
         return [name for name in gone if name not in still_open and self.close(name, now)]
 

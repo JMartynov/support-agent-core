@@ -157,21 +157,25 @@ saf-cli case close --config saf.yaml --case CASE_ID --by STAFF_ID
 ```
 
 - `update` is for the scheduler, instead of `health`. It uses the same list as `health`: a new entry becomes a case, a
-  settled one is closed. Exit code 0: no case is open. 1: at least one is open. 2: something could not be checked; then no
-  case is closed.
+  settled one is closed. Exit code 0: nothing to do. 1: a case is open, or `problems` names something, as in `health`. 2:
+  something could not be checked; then no case is closed.
 - `list` shows each case with its command. A case ends by itself when you used that command and `update` runs again.
-- `take` records who looks at it. `close` is only for cases whose id begins with `ask-`. Both need a person at the
-  terminal and are in the audit trail.
+- `take` records who looks at it. `close` is for cases whose id begins with `ask-`, and for a run without an end that is too
+  old for `health`. Both need a person at the terminal and are in the audit trail.
+- Cases with `ask-` appear only if the program that starts the automatic runs sets
+  `AgentRunner.human_queue = StoredHumanQueue(...)`. They are stored at once, so `new` does not count them.
 
-With `ticket_note` the program writes one internal note into the ticket: the reason and the id of the case. The note names no
+With `ticket_note` the program writes one internal note into the ticket: the reason and the id of the case. A ticket gets
+one note while one of its cases that was told is open, also if more cases follow: the note itself changes the ticket and can start a run.
+An unclear note is told after 5 minutes, because it often settles by itself. The note names no
 command, because anybody who can write a note could name a harmful one. At most 10 cases are told in one run
 (`most_told_per_run`) [proposed]; the others follow in the next runs. Settled cases are deleted after 90 days
 (`retention_days`) [proposed].
 
 **Do not rely on the note alone.** A case is often open just because writing a note failed. If the program gets no answer,
 it looks for its note in the next runs and never writes it twice. If the helpdesk refuses the note three times, it stops
-trying. In both cases `not_told` in the result of `update` counts the case, and it stays in `case list` and in `health`. No note is
-written while the AI is switched off, or when the ticket of a case is not known.
+trying. In both cases `not_told` in the result of `update` counts the case, and it stays in `case list`. A reply that is
+already prepared stays valid after the note; a prepared ticket change does not, prepare it again. No note is written while the AI is switched off, or when the ticket of a case is not known.
 
 ## Start the check by itself
 

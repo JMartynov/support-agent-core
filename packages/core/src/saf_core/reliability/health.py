@@ -116,6 +116,10 @@ class Health:
     numbers: dict[str, object] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
     items: list[Item] = field(default_factory=list)
+    #: Runs without an end that are too old for the list. Nobody has settled them.
+    expired: set[str] = field(default_factory=set)
+    #: Items that are cases already, stored by their run.
+    asked: set[str] = field(default_factory=set)
 
     def add(self, name: str, number: object, problem: bool) -> None:
         self.numbers[name] = number
@@ -175,6 +179,7 @@ def _count_open_runs(db: _Database, health: Health) -> list[sqlite3.Row]:
     since = (db.now - WINDOW).isoformat()
     found = needs_person.runs_without_an_end(db.rows)
     runs = [run for run in found if run["since"] >= since]
+    health.expired = {run["id"] for run in found if run["since"] < since}
     age = db.minutes_since(runs[0]["since"]) if runs else None
     number = {
         "count": len(runs),
@@ -262,7 +267,8 @@ def place_of(path: Path) -> Place:
         (load_replies_config(config).database, replies),
         (load_changes_config(config).database, changes),
     )
-    cases = load_human_cases_config(config).database
+    human = load_human_cases_config(config)
+    cases = human.database if human.enabled else None
     return Place(auth.tenant_id, database, path, where, cases)
 
 
@@ -319,6 +325,7 @@ def _add_questions(health: Health, place: Place, now: datetime) -> list[str]:
         health.add("questions_of_runs", "the file cannot be read", True)
         return [str(place.cases)]
     health.items += items
+    health.asked = {item.id for item in items}
     oldest = max((item.age_min for item in items), default=None)
     number = {"count": len(items), "oldest_age_min": oldest}
     health.add("questions_of_runs", number, bool(items))
