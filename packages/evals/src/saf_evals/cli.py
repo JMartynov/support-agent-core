@@ -20,6 +20,8 @@ golden-set stratification) and ``stratification`` (the golden-set strata only). 
 
 Prints one JSON report (ids, labels, counts, scores; never ticket text). Exit 0 when every tier
 passed, 1 when one failed, 2 on a usage error (also a live judge without ``--allow-live-judge``).
+
+``label``, ``compare`` and ``calibration-input`` prepare the labels of people: see ``label_cli``.
 """
 
 from __future__ import annotations
@@ -40,13 +42,14 @@ from saf_core.config import load_config
 from saf_core.guardrails.prompt_boundary import detect_prompt_injection
 from saf_core.llm_router.contracts import LLMClient, LLMError
 
+from . import label_cli
 from .calibration import (
     RUBRIC_KIND,
     calibration_verdict,
     check_stratification,
     compute_calibration_metrics,
 )
-from .cases import EvalCase, merge_observed, read_jsonl, recordings
+from .cases import JudgedCase, merge_observed, read_jsonl, recordings
 from .code_evals import CodeEvalOptions, run
 from .judge_adapter import (
     RUBRICS,
@@ -74,6 +77,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="saf-cli evals", description="evals pyramid")
     groups = parser.add_subparsers(dest="group", required=True)
     commands = groups.add_parser("evals").add_subparsers(dest="command", required=True)
+    label_cli.add_commands(commands)
     cmd = commands.add_parser("run", help="run evals tiers")
     cmd.add_argument("--tier", default="code", help="comma-separated: " + ",".join(TIERS))
     cmd.add_argument("--fixtures", required=True, type=Path, help="suite / golden JSONL")
@@ -196,7 +200,7 @@ def _judge(args: argparse.Namespace, rows: list[dict[str, Any]]) -> dict[str, An
 
 def _judge_item(row: dict[str, Any]) -> JudgeItem | None:
     try:
-        case = EvalCase.model_validate(row)
+        case = JudgedCase.model_validate(row)
     except ValidationError:
         return None
     if case.observed is None or case.observed.draft_text is None:
@@ -268,6 +272,8 @@ def main(argv: Sequence[str]) -> int:
         args = _parser().parse_args(argv)
     except SystemExit as exc:
         return int(exc.code or 0) if isinstance(exc.code, int) else 2
+    if args.command in label_cli.COMMANDS:
+        return label_cli.run(args)
     try:
         if not Path(args.fixtures).is_file():
             raise UsageError("fixtures file not found")

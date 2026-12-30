@@ -14,6 +14,8 @@ The first public version.
 - **From a correction to an article,** off by default: Claude stores what an engineer corrected as an internal draft. It is
   found only after a registered approver has approved it with a passphrase ([guide](docs/article-drafts.md)).
 - **Judge calibration:** limits for missed mistakes and for refused good answers, with a reason for each limit that failed.
+- **Labels for the judge:** fifty made-up answers and a small program with which two people label them, compare their labels
+  and prepare the calibration ([guide](packages/evals/README.md)). No labels exist yet.
 - **Rights per approver:** replies, kinds of doubtful wording, ticket fields, pictures, articles, registering others. At
   least one approver always has every right. An approver file from before needs `saf-cli reply confirm-rights` once per
   person, the first one with `--may all`; an older program refuses the new file.
