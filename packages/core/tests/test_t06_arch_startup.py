@@ -140,7 +140,7 @@ def test_arch_08_swap_two_plugins_same_results(tmp_path: Path, plugins: Path) ->
 
 def test_core_settings_from_files(tmp_path: Path) -> None:
     (tmp_path / "policy.yaml").write_text(
-        yaml.safe_dump({"topics": {"general": {"risk": "LOW"}}, "unknown": 1}), encoding="utf-8"
+        yaml.safe_dump({"topics": {"general": {"risk": "LOW"}}, "x_unknown": 1}), encoding="utf-8"
     )
     (tmp_path / "keywords.yaml").write_text(
         yaml.safe_dump({"topic_keywords": {"general": ["x"]}}), encoding="utf-8"

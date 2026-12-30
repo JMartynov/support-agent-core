@@ -31,6 +31,8 @@ The first public version.
 - **An unknown name in a policy file stops the start** and names the file and similar names; own remarks begin with `x_`.
 - **After a restored backup** an open reply or ticket change is looked for in the helpdesk, and a person settles what is not
   found there.
+- **Articles from the helpdesk** that look like an instruction to an AI wait for a person (`saf-cli kb held`, `kb clear`).
+- **The automatic run** uses the form fields of the customer, and a failed search is reported as a failure.
 - **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
   push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

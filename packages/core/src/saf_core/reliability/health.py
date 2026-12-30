@@ -1,6 +1,6 @@
 """``saf-cli health --config saf.yaml``, or ``--tenant <id> --db <path>``: is it getting worse?
 
-Six numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
+Numbers of one tenant as JSON; IDs and texts are never shown. The database is opened read-only.
 Exit 0: nothing found, 1: ``problems`` names what a person must look at, 2: it cannot be checked
 (usage error, no database, a tenant without any run, write or audit record). If only the file of the
 replies or of the ticket changes cannot be read, the report is shown, with exit 2.
@@ -9,6 +9,8 @@ replies or of the ticket changes cannot be read, the report is shown, with exit 
   program, and one of a newer program cannot be checked.
 - A dead-lettered event and a write with an unclear outcome are a problem at once.
 - So is a search without a single readable article: the import is broken, whatever was asked.
+- A newest search that failed is a problem: nobody knows what the articles say.
+- ``held_articles`` look like an instruction to an AI and wait for a person (``saf-cli kb held``).
 - ``needs_a_person`` names the ticket behind each of these findings, see ``needs_person``.
 - With ``--config`` the replies and ticket changes in their own databases are looked at, too.
 - A run that was stopped counts no longer when a later run for the same event did its work, or when
@@ -16,7 +18,7 @@ replies or of the ticket changes cannot be read, the report is shown, with exit 
 - Shares are numbers only until ``MIN_RUNS`` runs: one empty search of two says nothing.
 - Nobody knows whether a run without an end has stopped or still works (there is no heartbeat). It
   is a problem after ``GRACE_MIN``, and no longer after ``WINDOW``.
-- ``approvals`` is beside the six numbers and never a problem, see ``approval_counts``.
+- ``approvals`` is beside these numbers and never a problem, see ``approval_counts``.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ WINDOW = timedelta(days=7)
 #: A run needs minutes, never an hour. Without this, every check during normal work would fail.
 GRACE_MIN = 60
 MAX_EMPTY_PERCENT = 50
+MOST_ARTICLES = 20
 UNKNOWN = "stopped or still working: unknown"
 NOT_MEASURED = (
     "The searches and hand-overs of the chat are not measured. Its writes and open runs are.",
@@ -54,7 +57,9 @@ NOT_MEASURED = (
 #: A suppressed echo or an event that was set aside before did no work, so it is no run here.
 _RUNS = """
 SELECT COUNT(*) AS runs, COUNT(readable) AS searched,
-       COUNT(*) FILTER (WHERE found = 0) AS empty,
+       COUNT(*) FILTER (WHERE found = 0) AS empty, COUNT(failed) AS failed,
+       (SELECT failed FROM runs WHERE failed IS NOT NULL OR readable IS NOT NULL
+        ORDER BY seq DESC LIMIT 1) AS failed_newest,
        COUNT(*) FILTER (WHERE action = 'HITL_PAUSE' OR review IS NOT NULL) AS person,
        (SELECT readable FROM runs WHERE readable IS NOT NULL ORDER BY seq DESC LIMIT 1) AS readable
 FROM runs WHERE action IS NOT NULL OR outcome NOT IN ('SKIPPED', 'SUCCEEDED')
@@ -63,6 +68,7 @@ _AUTOMATIC = """
 WITH runs AS (
     SELECT seq, json_extract(decision_json, '$.kb_found') AS found,
            json_extract(decision_json, '$.kb_readable') AS readable,
+           json_extract(decision_json, '$.kb_search_failed') AS failed,
            json_extract(decision_json, '$.action') AS action,
            json_extract(decision_json, '$.outcome') AS outcome,
            json_extract(decision_json, '$.human_review_reason') AS review
@@ -98,6 +104,11 @@ WHERE a.tenant_id = :tenant AND r.started_at >= :today
              OR json_extract(call.value, '$.model') LIKE '%:cloud'
              OR json_extract(call.value, '$.model') LIKE '%-cloud'))
       ELSE r.estimated_cost_usd IS NULL END
+"""
+_HAS_HELD = "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'held_articles')"
+_HELD = """
+SELECT chunk_id, since FROM held_articles WHERE tenant_id = :tenant AND state = 'held'
+ORDER BY since, chunk_id
 """
 #: The chat has no runs, only audit records and the steps of its writes.
 _KNOWN = """
@@ -170,8 +181,23 @@ def _count_automatic_runs(db: _Database, health: Health) -> None:
     )
     newest = {"articles_readable_in_newest_search": row["readable"]}
     health.add("empty_searches", {**empty, **newest}, too_many or row["readable"] == 0)
+    failed = _share(row["failed"], row["searched"] + row["failed"])
+    health.add("failed_searches", failed, bool(row["failed_newest"]))
     # How many tickets need a person depends on the policy, so there is no limit for it.
     health.add("given_to_a_person", _share(row["person"], row["runs"]), False)
+
+
+def _count_held_articles(db: _Database, health: Health) -> None:
+    """Articles are no tickets, so they are not in ``needs_a_person``."""
+    if not db.row(_HAS_HELD)[0]:  # a database from before version 7
+        return
+    rows = db.rows(_HELD)
+    number = {
+        "count": len(rows),
+        "oldest_age_min": db.minutes_since(rows[0]["since"]) if rows else None,
+        "articles": [row["chunk_id"] for row in rows[:MOST_ARTICLES]],
+    }
+    health.add("held_articles", number, bool(rows))
 
 
 def _count_open_runs(db: _Database, health: Health) -> list[sqlite3.Row]:
@@ -204,6 +230,7 @@ def check_health(
         row = db.row(sql)
         number = {"count": row["count"], "oldest_age_min": db.minutes_since(row["oldest"])}
         health.add(name, number, row["count"] > 0)
+    _count_held_articles(db, health)
     stopped = _count_open_runs(db, health)
     amounts = {row["currency"]: round(row["amount"], 6) for row in db.rows(_COST)}
     cost = {"amounts": amounts, "runs_without_a_price": db.row(_NO_PRICE)[0]}

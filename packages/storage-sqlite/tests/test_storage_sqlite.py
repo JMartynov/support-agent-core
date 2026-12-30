@@ -49,7 +49,12 @@ def test_tc_04_04_init(db: Database) -> None:
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
     assert conn.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
-    assert _user_tables(conn) == set(TABLES) | {"knowledge_fts", "model_spend", "restore_state"}
+    assert _user_tables(conn) == set(TABLES) | {
+        "held_articles",
+        "knowledge_fts",
+        "model_spend",
+        "restore_state",
+    }
     assert len(TABLES) == 11
 
 

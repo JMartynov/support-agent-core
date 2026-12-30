@@ -23,6 +23,7 @@ from saf_storage_sqlite import Database, upsert_knowledge_chunk
 from ..guardrails.web_form import problem_text, without_labels
 from ..models import AuthContext, KnowledgeHit, Visibility
 from .article_texts import ArticleTexts
+from .held_articles import forget_others, must_wait, suspicious_ids
 
 log = logging.getLogger(__name__)
 #: Chunk ids of the curated review queue (``review_queue.py``). The helpdesk sync never
@@ -269,19 +270,28 @@ class KnowledgeEngine:
         The sync is a full snapshot: in the same transaction, the tenant's active chunks that are
         no longer in it (withdrawn articles) become ``deprecated``, so they are neither found nor
         citable any more. Items whose id uses the review-queue prefix are skipped: a
-        helpdesk article can never overwrite, or approve, a curated queue item.
+        helpdesk article can never overwrite, or approve, a curated queue item. An article that
+        looks like an instruction to an AI waits for a person, see ``held_articles``.
         """
+        items = list(items)
+        suspicious = suspicious_ids(items)  # before the transaction: it takes some time
         conn = self._db.connect("default")
         synced: list[str] = []
+        waiting: list[str] = []
         try:
             conn.execute("BEGIN IMMEDIATE")
             for item in items:
                 if item.id.startswith(QUEUE_PREFIX):
                     log.warning("knowledge sync skipped an item with a reserved id prefix")
                     continue
-                upsert_knowledge_chunk(conn, tenant_id, chunk_row(item))
+                row = chunk_row(item)
+                if item.id in suspicious and must_wait(conn, tenant_id, row):
+                    row["status"] = "draft"
+                    waiting.append(item.id)
+                upsert_knowledge_chunk(conn, tenant_id, row)
                 synced.append(item.id)
             _deprecate_missing(conn, tenant_id, synced)
+            forget_others(conn, tenant_id, waiting)
             conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
@@ -312,10 +322,6 @@ class KnowledgeEngine:
         conn = self._db.connect("default")
         try:
             rows = _rank(conn, params)
-        except sqlite3.OperationalError as exc:  # no knowledge, never a crash
-            # Without the message: it can quote the question.
-            log.warning("knowledge search failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
-            return []
         finally:
             conn.close()
         return [_hit(row) for row in rows]

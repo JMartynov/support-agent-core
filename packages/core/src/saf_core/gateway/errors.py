@@ -29,6 +29,12 @@ class SwitchedOffError(GatewayError):
     code = "SWITCHED_OFF"
 
 
+class ArticleSearchFailedError(GatewayError):
+    """The search in the articles failed. That is not "no article found"."""
+
+    code = "ARTICLE_SEARCH_FAILED"
+
+
 #: The name for the hard loop cutoff.
 BudgetExceededError = ToolBudgetExceededError
 

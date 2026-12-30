@@ -38,6 +38,7 @@ from saf_storage_sqlite import Database
 
 from ..config import CoreSettings
 from ..dedup.engine import RULE_SUBJECT, SUBJECT, DedupEngine, clean_subject
+from ..form_fields import fields_left_out, form_fields, form_lines
 from ..gateway.circuit_breaker import CircuitBreakerRegistry
 from ..gateway.dlq import (
     TICKET_PARSE_ERROR,
@@ -48,7 +49,7 @@ from ..gateway.dlq import (
 )
 from ..gateway.echo_filter import EchoCheck, is_echo
 from ..gateway.egress import EgressGuard, EgressGuards
-from ..gateway.errors import RunTimeUpError, SwitchedOffError
+from ..gateway.errors import ArticleSearchFailedError, RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import (
     GatewayError,
     SessionScope,
@@ -124,7 +125,7 @@ from .ledger_write import (
     note_request,
     step_key,
 )
-from .note import render_note
+from .note import SEARCH_FAILED, render_note
 from .persistence import RunStore, sha256
 from .proposer import Proposer
 from .remember import remember
@@ -549,7 +550,10 @@ class AgentRunner:
             whole_lines = rule_lines if whole is bundle and gap is None else _all_lines(whole)
         visible = shown(_thread(read_subject(bundle, SUBJECT), typed))
         rules_read = strip_pii(_thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
-        ctx.text, ctx.rule_text = visible.text, rules_read.text
+        ctx.form = form_fields(bundle)
+        ctx.fields_left_out = fields_left_out(bundle)
+        ctx.text = "\n".join([visible.text, *form_lines(ctx.form)])
+        ctx.rule_text = rules_read.text
         cut = kinds_in(ctx.text)  # masked before the cut
         ctx.redactions = tuple(dict.fromkeys([*visible.kinds, *rules_read.kinds, *cut]))
         client = [t for k, t in lines if k == "client"]
@@ -560,7 +564,9 @@ class AgentRunner:
         quoted = quoted_text(whole)
         self._add_stop_topics(ctx, quoted)
         rules = self.settings.sla_rules()
-        ctx.extracted_facts = extract_facts(ctx.rule_text, rules)
+        ctx.extracted_facts = extract_facts(
+            "\n".join([ctx.rule_text, *form_lines(ctx.form)]), rules
+        )
         read = (ctx.rule_text, ctx.client_text, fields.text, quoted)
         if not all(text_rules_complete(t, rules) for t in read):
             gap = gap or TEXT_RULE_LIMIT
@@ -639,12 +645,7 @@ class AgentRunner:
 
     async def _investigate(self, ctx: RunContext) -> None:
         try:
-            hits: list[KnowledgeHit] = await ctx.gateway.read(
-                "search_verified_knowledge", {"query": ctx.client_text}
-            )
-            ctx.show_articles(hits)
-            ctx.kb_hits, ctx.kb_readable = hits, ctx.gateway.readable_articles()
-            ctx.evidence += [mask(f"{h.kb_id}: {h.title}. {h.body}") for h in hits]  # ADR-010
+            await self._search_articles(ctx)
             templates = await ctx.gateway.read("list_templates")
             ctx.template_ids = [t.template_id for t in templates]
             ctx.evidence += [mask(f"template {t.template_id}: {t.title}") for t in templates]
@@ -654,6 +655,20 @@ class AgentRunner:
         except ToolBudgetExceededError as exc:
             ctx.budget_exceeded, ctx.error_code = True, exc.code
         self._compute_sla(ctx)
+
+    async def _search_articles(self, ctx: RunContext) -> None:
+        try:
+            hits: list[KnowledgeHit] = await ctx.gateway.read(
+                "search_verified_knowledge", {"query": ctx.client_text}
+            )
+            ctx.kb_readable = ctx.gateway.readable_articles()
+        except ArticleSearchFailedError as exc:
+            ctx.kb_search_failed, ctx.error_code = True, exc.code
+            ctx.evidence.append(SEARCH_FAILED)
+            return
+        ctx.show_articles(hits)
+        ctx.kb_hits = hits
+        ctx.evidence += [mask(f"{h.kb_id}: {h.title}. {h.body}") for h in hits]  # ADR-010
 
     def _proposer(self, ctx: RunContext) -> Proposer:
         assert self.llm is not None
@@ -668,6 +683,7 @@ class AgentRunner:
             topic=ctx.topic,
             text=ctx.client_text,
             reference_time=ctx.reference_time,
+            form=ctx.form,
         )
         ctx.sla = calculate_sla_and_rules(data, self.settings.sla_rules())
 
@@ -816,6 +832,8 @@ class AgentRunner:
             "kb_ids": [h.kb_id for h in ctx.kb_hits],
             "kb_found": None if ctx.kb_readable is None else len(ctx.kb_hits),
             "kb_readable": ctx.kb_readable,
+            **({"kb_search_failed": True} if ctx.kb_search_failed else {}),
+            **({"fields_left_out": ctx.fields_left_out} if ctx.fields_left_out else {}),
             "redaction_kinds": list(ctx.redactions),
             "ungrounded_entity_hashes": [
                 sha256(e)[:16] for e in (grounding.ungrounded_entities if grounding else [])

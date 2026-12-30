@@ -76,6 +76,11 @@ class RunContext:
     kb_hits: list[KnowledgeHit] = field(default_factory=list)
     #: How many articles the search looked through; ``None``: there was no search.
     kb_readable: int | None = None
+    #: The search itself failed, so nobody knows whether there is an article.
+    kb_search_failed: bool = False
+    #: Form fields of the customer: label and value, masked. Of other filled fields only the names.
+    form: tuple[tuple[str, str], ...] = ()
+    fields_left_out: list[str] = field(default_factory=list)
     #: Article id -> hash of the text that this run used.
     shown_articles: dict[str, str] = field(default_factory=dict)
     model_calls: ModelCalls = field(default_factory=ModelCalls)

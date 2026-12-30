@@ -18,7 +18,7 @@ from pydantic import BaseModel, ValidationError
 from saf_adapter_sdk import AdapterError
 
 from ..gateway.circuit_breaker import CircuitOpenError
-from ..gateway.errors import RunTimeUpError, SwitchedOffError
+from ..gateway.errors import ArticleSearchFailedError, RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import ToolNotAllowedError
 from ..guardrails import grounding
 from ..guardrails.pii_strip import mask
@@ -34,6 +34,7 @@ from ..models import (
 )
 from ..telemetry.otel import Span, SpanRecorder
 from .context import RunContext
+from .note import SEARCH_FAILED
 
 log = logging.getLogger(__name__)
 M = TypeVar("M", bound=BaseModel)
@@ -216,6 +217,10 @@ class Proposer:
         for call in calls:
             try:
                 result = await self._read(ctx, call)
+            except ArticleSearchFailedError:
+                ctx.kb_search_failed = True
+                ctx.evidence.append(SEARCH_FAILED)
+                continue
             except (ToolNotAllowedError, AdapterError, CircuitOpenError):
                 ctx.tool_call_refused = True
                 return False

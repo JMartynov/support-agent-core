@@ -62,6 +62,8 @@ AUDIT_FIELDS = frozenset(
         # Articles found and articles the search could read; None: no search
         "kb_found",
         "kb_readable",
+        "kb_search_failed",  # nobody knows whether there is an article
+        "fields_left_out",  # names of filled form fields that the model did not get
         "redaction_kinds",
         "ungrounded_entity_hashes",
         "text_hash",  # replies: the approved text; automatic runs wrote it until 2026-12-27

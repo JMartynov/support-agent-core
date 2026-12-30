@@ -42,16 +42,18 @@ from saf_adapter_sdk import (
 from saf_core import AuthContext, CoreSettings, OrgKillSwitch, env_forces_off
 from saf_core.changes import ChangeDesk
 from saf_core.dedup.engine import RULE_SUBJECT, DedupEngine, clean_subject
+from saf_core.form_fields import fields_left_out, form_fields, form_lines
 from saf_core.fsm.persistence import RunStore
 from saf_core.gateway.circuit_breaker import CircuitBreakerRegistry
 from saf_core.gateway.egress import EgressGuard, EgressGuards
+from saf_core.gateway.errors import ArticleSearchFailedError
 from saf_core.gateway.gateway import GatewayError, SessionScope, ToolGateway
 from saf_core.gateway.own_notes import OwnNoteSearch, is_another_note, markers_in, nobody_can_tell
 from saf_core.gateway.rate_limiter import RateLimiter
 from saf_core.gone import CONFIRM_AFTER_SEC
 from saf_core.guardrails.cut_text import RULES, TYPED, kinds_in, read_body, read_subject
 from saf_core.guardrails.decoding import left_out, rule_text, shown
-from saf_core.guardrails.normalize import as_typed, normalize
+from saf_core.guardrails.normalize import normalize
 from saf_core.guardrails.pii_strip import mask, strip_pii
 from saf_core.guardrails.prompt_boundary import (
     UNTRUSTED_EMAIL_TAG,
@@ -64,7 +66,6 @@ from saf_core.guardrails.rule_text import (
     field_signals,
     for_rules,
     has_cut_text,
-    names_a_secret,
 )
 from saf_core.guardrails.sla_math import (
     SlaInput,
@@ -241,11 +242,6 @@ def clean_text(text: str) -> str:
     return mask(normalize(text))
 
 
-def typed_text(text: str) -> str:
-    """As ``clean_text``, but a character reference stays as the customer typed it."""
-    return shown(as_typed(text)).text
-
-
 def entry_text(
     bundle: CanonicalTicketBundle, entry: CanonicalTimelineEntry, limit: int
 ) -> tuple[str, tuple[str, ...]]:
@@ -412,37 +408,6 @@ class SessionEvidence:
         return "\n".join([*self.tickets.get(ticket_id, ()), *self.knowledge])
 
 
-#: More of a form is not shown: the engineer reads it in the helpdesk.
-MAX_FORM_FIELDS = 20
-MAX_FIELD_CHARS = 200
-#: Only so much of a long value is masked; masking is slow.
-_FIELD_READ = 2000
-
-
-def _form_field(name: str, label: str, value: str) -> tuple[str, str]:
-    """On one line: a line break could imitate the next field. Masked before it is cut."""
-    hidden = names_a_secret(name, label)
-    text = "[hidden: a secret]" if hidden else " ".join(typed_text(value[:_FIELD_READ]).split())
-    more = len(text) > MAX_FIELD_CHARS or len(value) > _FIELD_READ
-    return typed_text(label), text[:MAX_FIELD_CHARS] + (" [cut]" if more else "")
-
-
-def _form_fields(bundle: CanonicalTicketBundle) -> tuple[tuple[str, str], ...]:
-    whole = bundle.untrimmed or bundle
-    given = [
-        (n, label, whole.custom_fields.get(n)) for n, label in whole.customer_field_labels.items()
-    ]
-    filled = [(n, label, value) for n, label, value in given if value and value.strip()]
-    return tuple(_form_field(*one) for one in filled[:MAX_FORM_FIELDS])
-
-
-def _has_other_fields(bundle: CanonicalTicketBundle) -> bool:
-    whole = bundle.untrimmed or bundle
-    filled = [name for name, value in whole.custom_fields.items() if value.strip()]
-    shown = whole.customer_field_labels
-    return len(filled) > MAX_FORM_FIELDS or any(name not in shown for name in filled)
-
-
 async def _bundle_or_none(gateway: ToolGateway) -> CanonicalTicketBundle | None:
     try:
         return cast(CanonicalTicketBundle, await gateway.read("get_ticket_bundle"))
@@ -494,8 +459,8 @@ def _ticket_view(bundle: CanonicalTicketBundle, gateway: ToolGateway) -> TicketV
     notes = [f"[note] {read_body(bundle, e, RULES)}" for e in _human_notes(bundle)]
     files = [f"[attachment] {rule_text(a.filename)}" for a in bundle.attachments]
     signals = _signals(bundle)
-    form = _form_fields(bundle)
-    fields = [f"[form field] {label}: {value}" for label, value in form]
+    form = form_fields(bundle)
+    fields = form_lines(form)
     return TicketView(
         bundle=bundle,
         gateway=gateway,
@@ -520,7 +485,7 @@ def _ticket_view(bundle: CanonicalTicketBundle, gateway: ToolGateway) -> TicketV
         correlation_id=correlation_id_for_ticket(bundle.ticket_id, last_message_hash(bundle)),
         rules_gap=signals.gap,
         form_fields=form,
-        has_other_fields=_has_other_fields(bundle),
+        has_other_fields=bool(fields_left_out(bundle)),
         fields=signals.fields,
         quoted_text=quoted_text(for_rules(bundle)[0]),
     )
@@ -704,6 +669,8 @@ class McpBackend:
         """An adapter call whose failure reaches the client as a code, never as its message."""
         try:
             return await op()
+        except ArticleSearchFailedError:
+            raise  # the search tool explains it
         except GatewayError as exc:
             raise tool_error(exc.code) from None
         except RateLimitError as exc:  # local token bucket / daily quota, or the helpdesk's 429
@@ -959,6 +926,7 @@ class McpBackend:
             topic=topic,
             text=view.client_text,
             reference_time=self.now(),
+            form=view.form_fields,
         )
         return calculate_sla_and_rules(data, self.settings.sla_rules())
 

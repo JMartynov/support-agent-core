@@ -22,8 +22,11 @@
 from __future__ import annotations
 
 import json
+import logging
+import sqlite3
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -56,6 +59,7 @@ from ..reliability.ledger import (  # the write-error classification lives in re
 from .circuit_breaker import CircuitOpenError
 from .egress import EgressGuard, unlimited_guard
 from .errors import (
+    ArticleSearchFailedError,
     BudgetExceededError,
     GatewayError,
     RunTimeUpError,
@@ -92,6 +96,20 @@ READ_TOOL_PARAMS: Mapping[str, frozenset[str]] = {
 }
 READ_TOOLS = tuple(READ_TOOL_PARAMS)
 _FORBIDDEN_ARGS = frozenset({"tenant_id", "acl_scopes", "acl_scope", "auth", "auth_ctx"})
+
+
+log = logging.getLogger(__name__)
+
+
+@contextmanager
+def _search_errors() -> Iterator[None]:
+    """An empty result would read as "there is no article"."""
+    try:
+        yield
+    except sqlite3.Error as exc:
+        # Without the message: it can quote the question.
+        log.warning("knowledge search failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
+        raise ArticleSearchFailedError from None
 
 
 @dataclass(frozen=True)
@@ -178,7 +196,8 @@ class ToolGateway:
     def readable_articles(self) -> int:
         """How many articles ``search_verified_knowledge`` looks through. A local count, no
         read of the helpdesk, so it takes nothing from the budget."""
-        return self._knowledge.count_readable(self._auth, self._visibility, self._ref)
+        with _search_errors():
+            return self._knowledge.count_readable(self._auth, self._visibility, self._ref)
 
     def forget_reads(self) -> None:
         """The next read asks the helpdesk again."""
@@ -205,9 +224,10 @@ class ToolGateway:
         """Explicit adapter calls per tool (no dynamic attribute lookup, no ``**`` expansion)."""
         if tool == "search_verified_knowledge":
             query = str(args.get("query", ""))
-            return self._knowledge.search_verified_knowledge(
-                query, self._auth, self._visibility, self._ref
-            )
+            with _search_errors():
+                return self._knowledge.search_verified_knowledge(
+                    query, self._auth, self._visibility, self._ref
+                )
         adapter, egress = self._adapter, self._egress
         if tool == "list_templates":
             return await egress.call(adapter.list_templates)

@@ -29,6 +29,13 @@ a check that should have stopped them, and a run that had started did not notice
 7. **After a restore nothing is "not sent" or "not applied" by guess.** If the record of a write is missing, the helpdesk is
    asked. If it does not show the write either, a person decides. Only a process that stopped before it sent anything, in a
    database that was not restored, is still recognised without a person.
+8. **A failed search is not an empty one.** Note, tool and record say that the search failed. "Nothing found" is said only when a
+   search worked.
+9. **The form fields that the customer filled in count in the automatic run, too,** masked and marked as text of the
+   customer. Only the fields that the connector names as such. Of the others, the record holds the names and never a value.
+10. **An article from the helpdesk that looks like an instruction to an AI is not used** until an approver has read this
+    text. Of 1,710 made-up tickets, articles and test sentences, 13 were marked, and all 13 hold or describe such an
+    instruction on purpose. None was a normal article.
 
 ## Options considered
 
@@ -38,6 +45,8 @@ a check that should have stopped them, and a run that had started did not notice
 | Compare only the articles that this chat has shown | A text from an earlier chat or a colleague would pass |
 | End a run without a note when the AI is switched off | The ticket would be lost until somebody looks into the database |
 | Only warn about an unknown name | The warning is one line in a log that nobody reads at the start |
+| Mark a suspicious article and still use it | The model reads the instruction all the same |
+| Give the model all filled fields | Internal fields would be shown as text of the customer |
 | Read the switch once a second in the background | More parts that can fail, and no gain: only calls and notes matter |
 
 ## Consequences

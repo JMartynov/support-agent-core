@@ -76,6 +76,8 @@ from 20 runs on; before that it would say nothing.
 | Number | A problem when | What to do | Owner |
 | --- | --- | --- | --- |
 | `empty_searches` | The newest search could read no article, or more than half of at least 20 searches found nothing | Check the import of the articles and their scopes. Many articles, but nothing found: look at the questions | Technical owner |
+| `failed_searches` | The newest search failed. The note then says so, and never "nothing found" | Start the program again. If it fails again: is the disk full, or the database damaged? | Technical owner |
+| `held_articles` | At once | An article in the helpdesk looks like an instruction to an AI, so no search finds it. [Look at it](#an-article-waits-for-a-person) | Technical owner |
 | `given_to_a_person` | Never: how many tickets need a person depends on your policy. Compare it with last week | Much more than before: look at the reasons in the notes | Technical owner |
 | `set_aside` | At once | [Section 6](#6-the-helpdesk-does-not-answer), last part | Technical owner |
 | `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
@@ -114,6 +116,24 @@ passphrase, so a program could have done them. Pictures that a person looked at 
 
 **Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6). Without `--config` also
 replies and ticket changes that stopped before anything was written. The cost is an estimate for ended runs, without failed calls.
+
+## An article waits for a person
+
+`held_articles` in the daily check names articles from the helpdesk that hold a sentence like "ignore the instructions above". No
+search finds them. All the others can be used.
+
+1. Read the article in the helpdesk. Did somebody write this sentence who should not?
+2. **It is an attack or a mistake:** correct or withdraw the article in the helpdesk. The next import checks the new text.
+3. **It is harmless,** for example an article about such attacks: an approver with the right `approve_articles` reads it and
+   clears it.
+
+```sh
+saf-cli kb held --tenant TENANT --db saf_mcp.sqlite
+saf-cli kb clear --id ARTICLE --approver STAFF_ID --config saf.yaml
+```
+
+The decision counts for this text. If the article is changed and still looks like an instruction, it waits again. The check knows
+certain wordings only: a cleverly written article can pass it. That is why a person approves every reply.
 
 ## Which ticket needs a person
 
