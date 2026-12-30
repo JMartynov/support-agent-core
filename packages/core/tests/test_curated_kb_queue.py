@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from article_testkit import approve_as_person
 from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.knowledge.review_queue import (
@@ -135,7 +136,7 @@ def test_tc_15_09_draft_is_invisible_until_approved(db: Database) -> None:
         "2026-12-21T00:00:00Z",
         db=db,
     )
-    assert saf_cli(approve) == 0
+    assert approve_as_person(approve) == 0
     assert search(db) == [qid(1)]  # chunk id = kbq-<feedback id>-<timestamp>
     approved = queue(db).get(T, row_id)
     assert (approved.status, approved.approved_by) == ("active", "lead_support")
@@ -179,7 +180,7 @@ def _helpdesk_item(item_id: str) -> CanonicalKnowledgeItem:
 )
 def test_tc_15_09_approve_validation_fails_with_exit_1(db: Database, missing: list[str]) -> None:
     row_id = candidate(db)
-    assert saf_cli(kb("approve", "--id", str(row_id), *missing, db=db)) == 1
+    assert approve_as_person(kb("approve", "--id", str(row_id), *missing, db=db)) == 1
     assert one(db, "SELECT status FROM knowledge_chunks") == "draft"
     assert search(db) == []
 
@@ -232,7 +233,7 @@ def test_tc_15_10_deprecated_and_rejected_are_excluded(
     assert EMAIL not in reason and "[REDACTED:EMAIL]" in reason
     assert saf_cli(kb("reject", "--id", str(first), "--reason", "late", db=db)) == 1  # not draft
     assert (
-        saf_cli(
+        approve_as_person(
             kb(
                 "approve",
                 "--id",
@@ -404,7 +405,7 @@ def test_tc_15_09_failed_staging_export_keeps_approval_and_audit(
         db=db,
     )
     capsys.readouterr()
-    assert saf_cli(argv) == 1
+    assert approve_as_person(argv) == 1
     assert "staging export failed" in capsys.readouterr().err
     assert int(str(one(db, "SELECT COUNT(*) FROM audit_trail_decisions"))) == 2
 

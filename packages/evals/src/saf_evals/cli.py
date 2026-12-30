@@ -206,12 +206,24 @@ def _judge_item(row: dict[str, Any]) -> JudgeItem | None:
     )
 
 
+def _require_one_label_per_answer(rows: list[dict[str, Any]], rubric: Rubric) -> None:
+    """A repeated answer would make a small sample look big enough."""
+    seen: set[str] = set()
+    for row in rows:
+        case_id = row.get("case_id")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise UsageError(f"a label of {rubric} has no case_id")
+        if case_id.strip() in seen:
+            raise UsageError(f"an answer is labelled twice for {rubric}: one label per case_id")
+        seen.add(case_id.strip())
+
+
 def _rubric_report(labels: list[dict[str, Any]], rubric: Rubric) -> dict[str, Any] | None:
-    pairs = [
-        (int(r["human_label"]), int(r["judge_label"])) for r in labels if r.get("rubric") == rubric
-    ]
-    if not pairs:
+    rows = [r for r in labels if r.get("rubric") == rubric]
+    if not rows:
         return None
+    _require_one_label_per_answer(rows, rubric)
+    pairs = [(int(r["human_label"]), int(r["judge_label"])) for r in rows]
     metrics = compute_calibration_metrics([h for h, _ in pairs], [j for _, j in pairs])
     verdict = calibration_verdict(metrics, RUBRIC_KIND[rubric])
     return {**metrics.as_dict(), "passed": verdict.passed, "reasons": list(verdict.reasons)}

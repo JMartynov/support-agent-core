@@ -1,19 +1,19 @@
-"""``write_note``: one tool for the four kinds of internal notes.
+"""``write_note``: one tool for the four kinds of internal notes and for draft articles.
 
 Each kind keeps its own fields and its own checks (``engineer_notes``, ``tools_write``,
-``tools_handover``). This module only finds the right one, and tells the model which fields a kind
-has when the fields of another kind were sent.
+``tools_handover``, ``tools_article``). This module only finds the right one, and tells the model
+which fields a kind has when the fields of another kind were sent.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import engineer_notes, tools_handover, tools_write
+from . import engineer_notes, tools_article, tools_handover, tools_write
 from .handover import HitlDraft
 from .models import WriteOutcome
 from .proposal_help import describe_proposal, error_details
@@ -21,7 +21,7 @@ from .service import McpBackend, tool_error
 from .tools_handover import HitlReason
 from .tools_write import NoteProposal, PatchRequest, WriteCall
 
-Kind = Literal["note", "draft", "handover", "second_level"]
+Kind = Literal["note", "draft", "handover", "second_level", "article"]
 REASONS = get_args(HitlReason)
 Fact = Annotated[str, Field(min_length=1, max_length=300)]
 
@@ -41,6 +41,7 @@ FIELDS: Mapping[Kind, tuple[str, ...]] = {
     "draft": tuple(NoteProposal.model_fields),
     "handover": ("reason", *HitlDraft.model_fields),
     "second_level": tuple(PatchRequest.model_fields),
+    "article": tuple(tools_article.ArticleContent.model_fields),
 }
 
 
@@ -80,6 +81,11 @@ async def _second_level(backend: McpBackend, request: NoteRequest) -> WriteOutco
     return await tools_write.submit_metadata(call, request.content)
 
 
+async def _article(backend: McpBackend, request: NoteRequest) -> WriteOutcome:
+    call = request.call(backend, tools_article.ACTION, tools_article.SUFFIX)
+    return await tools_article.propose(call, request.content)
+
+
 async def _handover(backend: McpBackend, request: NoteRequest) -> WriteOutcome:
     """Needs no ``correlation_id``: a ticket must reach a person even when it changed or could not
     be read."""
@@ -96,31 +102,37 @@ _WRITERS: Mapping[Kind, Callable[[McpBackend, NoteRequest], Awaitable[WriteOutco
     "draft": _draft,
     "handover": _handover,
     "second_level": _second_level,
+    "article": _article,
 }
 
 
 def offered_kinds(backend: McpBackend) -> tuple[Kind, ...]:
-    """``note`` belongs to the staff chat."""
-    return tuple(kind for kind in FIELDS if kind != "note" or backend.chat_stages is not None)
+    """``note`` belongs to the staff chat; ``article`` has its own switch."""
+    optional = {
+        "note": backend.chat_stages is not None,
+        "article": backend.article_drafts is not None,
+    }
+    return tuple(kind for kind in FIELDS if optional.get(kind, True))
 
 
 async def write(backend: McpBackend, kind: Kind, request: NoteRequest) -> WriteOutcome:
-    _check_kind(kind, request.content)
+    _check_kind(kind, request.content, offered_kinds(backend))
     return await _WRITERS[kind](backend, request)
 
 
-def _check_kind(kind: Kind, content: Mapping[str, Any]) -> None:
+def _check_kind(kind: Kind, content: Mapping[str, Any], offered: Collection[Kind]) -> None:
     """The fields of another kind: said before anything is recorded. A field that no kind has is
     left to the kind's own check, and so is every field of a hand-over: its refusal is recorded."""
     if kind == "handover":
         return
-    wrong = [name for name in content if name not in FIELDS[kind] and _owners(name)]
+    owners = {name: _owners(name, offered) for name in content if name not in FIELDS[kind]}
+    wrong = [f"{name}: belongs to kind {found}" for name, found in owners.items() if found]
     if wrong:
-        raise _refused(kind, [f"{name}: belongs to kind {_owners(name)}" for name in wrong])
+        raise _refused(kind, wrong)
 
 
-def _owners(name: str) -> str:
-    return " or ".join(kind for kind, fields in FIELDS.items() if name in fields)
+def _owners(name: str, offered: Collection[Kind]) -> str:
+    return " or ".join(kind for kind in offered if name in FIELDS[kind])
 
 
 def _refused(kind: Kind, reasons: list[str]) -> Exception:
@@ -146,6 +158,7 @@ def describe_content(backend: McpBackend) -> str:
             '{"handoff": as in draft; "status_ref", "priority_ref", "group_ref", '
             '"assigned_staff_ref": ids from the part values; "tags": list}'
         ),
+        "article": tools_article.CONTENT_TEXT,
     }
     if backend.changes is not None:
         texts["second_level"] += ' Person "me": the engineer.'

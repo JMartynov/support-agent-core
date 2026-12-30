@@ -4,10 +4,10 @@ An operator correction is stored in ``feedback_events`` only after every string 
 values) went through ``strip_pii``. A solution proposed from it becomes a ``knowledge_chunks`` row
 with ``status='draft'`` and ``source_type='approved_solution'`` (never ``active``, never a closed
 ticket) and an explicit ``acl_scope``. Search only serves ``active`` chunks, so a candidate is
-invisible until a reviewer — who can read it with ``kb show`` — runs ``kb approve``; only then is
-it exported, masked, to the golden-eval staging file. ``reject`` removes a draft, ``deprecate``
-withdraws an approved one. Every decision is recorded in ``feedback_events`` and in the
-hash-chained audit trail (ids and labels only).
+invisible until a registered approver reads it and types their passphrase in ``kb approve``
+(``approval_cli``); only then is it exported, masked, to the golden-eval staging file. ``reject``
+removes a draft, ``deprecate`` withdraws an approved one. Every decision is recorded in
+``feedback_events`` and in the hash-chained audit trail (ids and labels only).
 
 Feedback derived from a data subject carries its ``subject_ref``: the feedback event (and every
 decision event of its candidate) is linked to the subject in ``saf_feedback_subjects``, so GDPR
@@ -32,7 +32,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -49,6 +49,7 @@ from ..memory.subject_links import (
     subject_of_feedback,
 )
 from ..reliability.audit_trail import AuditTrailWriter
+from .article_text import unseen, with_line_breaks
 from .engine import QUEUE_PREFIX, one_form
 
 STAGING_EVAL_SET = "kb_candidates_staging_v1"
@@ -71,7 +72,11 @@ class ReviewQueueError(Exception):
 
 
 class ReviewValidationError(ReviewQueueError, ValueError):
-    """A missing or malformed reviewer, date, version or reason."""
+    """A missing or malformed reviewer, date, version, reason or article."""
+
+    def __init__(self, message: str, reason: str = "not_valid") -> None:
+        super().__init__(message)
+        self.reason = reason  # label, for a caller that explains it in its own words
 
 
 class CandidateNotFoundError(ReviewQueueError, LookupError):
@@ -110,6 +115,10 @@ def check_chunk_id(value: str) -> str:
     return value
 
 
+def text_hash(title: str, body: str) -> str:
+    return hashlib.sha256(f"{title}\n{body}".encode()).hexdigest()
+
+
 def check_label(value: str | None, name: str) -> str:
     if value is None or not _LABEL.match(value):
         raise ReviewValidationError(f"{name} must be a snake_case role label")
@@ -142,6 +151,10 @@ class Approval:
     effective_from: datetime
     effective_to: datetime | None = None
     product_version: str | None = None
+    #: ``None``: as proposed. A public article can support a reply to a customer.
+    visibility: Literal["public", "internal"] | None = None
+    #: Who proved to be the approver: labels for the audit trail.
+    proof: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,6 +162,7 @@ class _Decision:
     name: str  # audit decision type and action label
     status: str
     approved_by: str | None = None
+    reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -212,7 +226,8 @@ def _aware(value: datetime, name: str) -> str:
     return value.astimezone(UTC).isoformat()
 
 
-def _check_approval(approval: Approval) -> tuple[str, str | None]:
+def check_approval(approval: Approval) -> tuple[str, str | None]:
+    """The dates to store, or ``ReviewValidationError``."""
     check_label(approval.reviewer, "reviewer")
     start = _aware(approval.effective_from, "effective_from")
     end = _aware(approval.effective_to, "effective_to") if approval.effective_to else None
@@ -227,25 +242,43 @@ def _within(text: str, limit: int) -> bool:
     return 0 < len(text) <= limit
 
 
-def _check_text(title: str, body: str) -> None:
+def _checked_text(proposal: Proposal) -> tuple[str, str]:
+    """Characters first: a hidden one could split what the masking and the last rule look for."""
+    raw = with_line_breaks(proposal.title).replace("\n", " "), with_line_breaks(proposal.body)
+    hidden = unseen("".join(raw))
+    if hidden:
+        raise ReviewValidationError(
+            f"title or body holds characters that nobody sees: {hidden}", "hidden_characters"
+        )
+    title, body = (mask(one_form(text)).strip() for text in raw)
+    _check_length(title, body)
+    if detect_prompt_injection(f"{title}\n{body}"):
+        raise ReviewValidationError("the proposal contains prompt-injection signals")
+    return title, body
+
+
+def _check_length(title: str, body: str) -> None:
     if not (_within(title, _MAX_TITLE) and _within(body, _MAX_BODY)):
         raise ReviewValidationError(
             f"title (1-{_MAX_TITLE}) and body (1-{_MAX_BODY} characters) are required"
         )
 
 
-def _check_proposal(proposal: Proposal) -> tuple[str, str]:
-    title, body = (mask(one_form(t)).strip() for t in (proposal.title, proposal.body))
-    _check_text(title, body)
+def check_proposal(proposal: Proposal) -> tuple[str, str]:
+    """Title and body as they are stored, or ``ReviewValidationError``."""
+    title, body = _checked_text(proposal)
     if not _LANGUAGE.match(proposal.language):
         raise ReviewValidationError("language must be a language code")
     if not isinstance(proposal.acl_scope, str) or not _ACL_SCOPE.match(proposal.acl_scope):
-        raise ReviewValidationError("acl_scope is required (a scope label)")
-    if detect_prompt_injection(f"{title}\n{body}"):
-        raise ReviewValidationError("the proposal contains prompt-injection signals")
+        raise ReviewValidationError("acl_scope is required (a scope label)", "scope_not_usable")
     if proposal.product_version is not None and not _VERSION.match(proposal.product_version):
         raise ReviewValidationError("product_version must be a short version label")
     return title, body
+
+
+def _as_stored(proposal: Proposal) -> Proposal:
+    title, body = check_proposal(proposal)
+    return replace(proposal, title=title, body=body)
 
 
 class ReviewQueue:
@@ -316,36 +349,54 @@ class ReviewQueue:
 
     def propose(self, tenant_id: str, feedback_id: int, proposal: Proposal) -> KbCandidate:
         """Create the draft candidate of a feedback event (exported to staging on approval)."""
-        title, body = _check_proposal(proposal)
-        now = self._now()
+        checked = _as_stored(proposal)
+        with self._tx() as conn:
+            return self._insert_candidate(conn, tenant_id, feedback_id, checked)
+
+    def propose_once(
+        self, tenant_id: str, feedback: Feedback, proposal: Proposal
+    ) -> tuple[KbCandidate, bool]:
+        """Feedback and draft in one step, and whether the same one was there before (a draft or
+        an approved article). Two programs cannot both store it, and a crash leaves nothing."""
+        checked = _as_stored(proposal)
+        with self._tx() as conn:
+            same = _same_article(conn, (tenant_id, feedback.subject_ref, self._now()), checked)
+            if same is not None:
+                return self._get(conn, tenant_id, same), True
+            number = self._insert_feedback(conn, tenant_id, feedback)
+            return self._insert_candidate(conn, tenant_id, number, checked), False
+
+    def _insert_candidate(
+        self, conn: sqlite3.Connection, tenant_id: str, feedback_id: int, proposal: Proposal
+    ) -> KbCandidate:
+        """``proposal``: checked and masked."""
         stamp = f"{self._clock().astimezone(UTC):%Y%m%dT%H%M%S%fZ}"
         chunk_id = check_chunk_id(f"{QUEUE_PREFIX}{feedback_id}-{stamp}-{self._new_suffix()}")
-        with self._tx() as conn:
-            subject = _proposal_subject(conn, tenant_id, feedback_id, proposal)
-            _require_no_candidate(conn, tenant_id, feedback_id)
-            try:
-                conn.execute(  # plain INSERT: a candidate can never overwrite an existing chunk
-                    "INSERT INTO knowledge_chunks (tenant_id, chunk_id, source_type, visibility, "
-                    "acl_scope, status, product_version, language, source_updated_at, "
-                    "source_hash, title, body, subject_ref) "
-                    "VALUES (?, ?, 'approved_solution', ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        tenant_id,
-                        chunk_id,
-                        proposal.visibility,
-                        proposal.acl_scope,
-                        proposal.product_version,
-                        proposal.language,
-                        now,
-                        hashlib.sha256(f"{title}\n{body}".encode()).hexdigest(),
-                        title,
-                        body,
-                        subject,
-                    ),
-                )
-            except sqlite3.IntegrityError as exc:
-                raise InvalidTransitionError(f"candidate {chunk_id} already exists") from exc
-            return self._get(conn, tenant_id, chunk_id)
+        subject = _proposal_subject(conn, tenant_id, feedback_id, proposal)
+        _require_no_candidate(conn, tenant_id, feedback_id)
+        try:
+            conn.execute(  # plain INSERT: a candidate can never overwrite an existing chunk
+                "INSERT INTO knowledge_chunks (tenant_id, chunk_id, source_type, visibility, "
+                "acl_scope, status, product_version, language, source_updated_at, "
+                "source_hash, title, body, subject_ref) "
+                "VALUES (?, ?, 'approved_solution', ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    tenant_id,
+                    chunk_id,
+                    proposal.visibility,
+                    proposal.acl_scope,
+                    proposal.product_version,
+                    proposal.language,
+                    self._now(),
+                    text_hash(proposal.title, proposal.body),
+                    proposal.title,
+                    proposal.body,
+                    subject,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise InvalidTransitionError(f"candidate {chunk_id} already exists") from exc
+        return self._get(conn, tenant_id, chunk_id)
 
     def _export(self, candidate: KbCandidate, body: str) -> None:
         if self.staging_path is None:
@@ -432,6 +483,7 @@ class ReviewQueue:
                     "kb_ids": [candidate.chunk_id],
                     "status": decision.status,
                     "approved_by": decision.approved_by,
+                    **({"reasons": list(decision.reasons)} if decision.reasons else {}),
                 },
             )
         except sqlite3.Error as exc:
@@ -440,20 +492,32 @@ class ReviewQueue:
                 " (audit_write_failed)"
             ) from exc
 
-    def approve(self, tenant_id: str, chunk_id: str, approval: Approval) -> KbCandidate:
-        start, end = _check_approval(approval)
+    def check_staging(self) -> None:
         if self.staging_path is not None and safe_staging_path(self.staging_path) is None:
             raise ReviewValidationError(
                 "the staging file must be a .jsonl file inside its directory"
             )
+
+    def approve(self, tenant_id: str, chunk_id: str, approval: Approval) -> KbCandidate:
+        """Does not check who calls it: ``approval_cli`` asks for the approver's passphrase."""
+        start, end = check_approval(approval)
+        self.check_staging()
         with self._tx() as conn:
             candidate = self._transition(conn, tenant_id, chunk_id, "draft")
             row_id = candidate.id
             conn.execute(
                 "UPDATE knowledge_chunks SET status = 'active', approved_by = ?, "
                 "effective_from = ?, effective_to = ?, "
-                "product_version = COALESCE(?, product_version) WHERE id = ?",
-                (approval.reviewer, start, end, approval.product_version, row_id),
+                "product_version = COALESCE(?, product_version), "
+                "visibility = COALESCE(?, visibility) WHERE id = ?",
+                (
+                    approval.reviewer,
+                    start,
+                    end,
+                    approval.product_version,
+                    approval.visibility,
+                    row_id,
+                ),
             )
             self._insert_feedback(
                 conn,
@@ -473,7 +537,9 @@ class ReviewQueue:
                 )
                 record_export(conn, export)
         self._audit_decision(
-            tenant_id, approved, _Decision("kb_approve", "active", approval.reviewer)
+            tenant_id,
+            approved,
+            _Decision("kb_approve", "active", approval.reviewer, approval.proof),
         )
         try:
             self._export(approved, body)
@@ -527,6 +593,29 @@ class ReviewQueue:
 def _body(conn: sqlite3.Connection, row_id: int) -> str:
     row = conn.execute("SELECT body FROM knowledge_chunks WHERE id = ?", (row_id,)).fetchone()
     return str(row["body"]) if row is not None else ""
+
+
+def _same_article(
+    conn: sqlite3.Connection, whose: tuple[str, str | None, str], proposal: Proposal
+) -> str | None:
+    """``whose``: tenant, customer and the time now. An expired article is not found by the search,
+    so it does not count."""
+    tenant_id, subject_ref, now = whose
+    row = conn.execute(
+        "SELECT chunk_id FROM knowledge_chunks WHERE tenant_id = ? AND subject_ref IS ? "  # noqa: S608
+        "AND source_hash = ? AND acl_scope = ? AND language = ? "
+        "AND (effective_to IS NULL OR julianday(effective_to) >= julianday(?)) "
+        f"AND status IN ('draft', 'active') AND {_IS_QUEUE_ITEM} ORDER BY id",
+        (
+            tenant_id,
+            subject_ref,
+            text_hash(proposal.title, proposal.body),
+            proposal.acl_scope,
+            proposal.language,
+            now,
+        ),
+    ).fetchone()
+    return None if row is None else str(row["chunk_id"])
 
 
 def _proposal_subject(

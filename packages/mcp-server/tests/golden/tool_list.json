@@ -980,6 +980,69 @@
    "name": "prepare_customer_reply",
    "outputSchema": {
     "$defs": {
+     "ArticleDraft": {
+      "additionalProperties": false,
+      "description": "A correction as a draft article, masked: what is stored, or would be.",
+      "properties": {
+       "confirm": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "draft_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "language": {
+        "type": "string"
+       },
+       "scope": {
+        "type": "string"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "title": {
+        "type": "string"
+       },
+       "visibility": {
+        "default": "internal",
+        "enum": [
+         "internal",
+         "public"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "title",
+       "scope",
+       "language"
+      ],
+      "title": "ArticleDraft",
+      "type": "object"
+     },
      "PlanChange": {
       "additionalProperties": false,
       "properties": {
@@ -1079,6 +1142,17 @@
        "already_existed": {
         "default": false,
         "type": "boolean"
+       },
+       "article": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/ArticleDraft"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
        },
        "correlation_id": {
         "type": "string"
@@ -3021,7 +3095,7 @@
     "properties": {
      "content": {
       "additionalProperties": true,
-      "description": "note: {\"text\": at most 2000 characters, only facts the tools returned; \"engineer_facts\": list of what only the engineer told you, no links, no amounts of money} draft: An object with one or more of these parts; no other fields. \"triage\": {\"topic\": required, a configured topic label; \"priority\": \"LOW\", \"MEDIUM\" or \"HIGH\"; \"needs_handoff\": true or false; \"summary\": text, at most 500 characters; \"next_action\": the first that fits: person_decides, wait, check_ticket, check_file, ask_customer, reply_solution, hand_over; \"reason\": text, at most 300 characters (*); \"information\": \"complete\", \"missing\" or \"not_known\" (*); \"missing\": list of short texts, with the missing_fields, at most 12; \"after_that\": the step after it. (*) required with next_action}. \"draft\": {\"text\": text, at most 2000 characters, required; \"cited_kb_ids\": list of ids, at most 10; \"cited_template_ids\": list of ids, at most 10}. \"handoff\": {\"symptom\": text, at most 600 characters, required; \"ruled_out\": list of texts (at most 200 characters each), at most 10; \"facts\": list of texts (at most 200 characters each), at most 12; \"question_for_l2\": text, at most 400 characters, required}. Topic labels: app_memory, connectivity_dns, data_export, general. Stop topics (always go to a human; use one only if the ticket really is about it): access_reset, billing_refund, gdpr_delete, licensing_transfer. Omit triage if none fits. handover: {\"reason\": HITL_PAUSE | AMBIGUOUS | PARTIAL_FAILURE | sales_follow_up_candidate; \"summary\": at most 500 characters, your findings, no word about the draft; \"draft_reply\": at most 2000 characters; \"cited_kb_ids\": list} second_level: {\"handoff\": as in draft; \"status_ref\", \"priority_ref\", \"group_ref\", \"assigned_staff_ref\": ids from the part values; \"tags\": list} Person \"me\": the engineer.",
+      "description": "note: {\"text\": at most 2000 characters, only facts the tools returned; \"engineer_facts\": list of what only the engineer told you, no links, no amounts of money} draft: An object with one or more of these parts; no other fields. \"triage\": {\"topic\": required, a configured topic label; \"priority\": \"LOW\", \"MEDIUM\" or \"HIGH\"; \"needs_handoff\": true or false; \"summary\": text, at most 500 characters; \"next_action\": the first that fits: person_decides, wait, check_ticket, check_file, ask_customer, reply_solution, hand_over; \"reason\": text, at most 300 characters (*); \"information\": \"complete\", \"missing\" or \"not_known\" (*); \"missing\": list of short texts, with the missing_fields, at most 12; \"after_that\": the step after it. (*) required with next_action}. \"draft\": {\"text\": text, at most 2000 characters, required; \"cited_kb_ids\": list of ids, at most 10; \"cited_template_ids\": list of ids, at most 10}. \"handoff\": {\"symptom\": text, at most 600 characters, required; \"ruled_out\": list of texts (at most 200 characters each), at most 10; \"facts\": list of texts (at most 200 characters each), at most 12; \"question_for_l2\": text, at most 400 characters, required}. Topic labels: app_memory, connectivity_dns, data_export, general. Stop topics (always go to a human; use one only if the ticket really is about it): access_reset, billing_refund, gdpr_delete, licensing_transfer. Omit triage if none fits. handover: {\"reason\": HITL_PAUSE | AMBIGUOUS | PARTIAL_FAILURE | sales_follow_up_candidate; \"summary\": at most 500 characters, your findings, no word about the draft; \"draft_reply\": at most 2000 characters; \"cited_kb_ids\": list} second_level: {\"handoff\": as in draft; \"status_ref\", \"priority_ref\", \"group_ref\", \"assigned_staff_ref\": ids from the part values; \"tags\": list} Person \"me\": the engineer. article: article: {\"title\", \"text\": in your own words, not the customer's; \"scope\", \"confirm\": only if next_step asks for it}",
       "type": "object"
      },
      "correlation_id": {
@@ -3035,12 +3109,13 @@
       "type": "string"
      },
      "kind": {
-      "description": "note: a free note, only when the engineer asks for it. Several per ticket are possible; engineer_facts are shown as not verified and are never evidence. draft: your triage, a reply draft for staff only, or a handoff card. handover: give the ticket to a person, with your findings in summary. Sentences with ids, codes, amounts or links that the read tools did not return are left out. With new facts write it again, with everything the engineer needs, not only the news. If prepare_customer_reply is offered, prepare the short reply before this. second_level: propose metadata changes or an L1->L2 handoff. Only a plan is recorded; nothing in the ticket is changed. Only the engineer can approve it, in a terminal. Propose it last: a later note or message ends it.",
+      "description": "note: a free note, only when the engineer asks for it. Several per ticket are possible; engineer_facts are shown as not verified and are never evidence. draft: your triage, a reply draft for staff only, or a handoff card. handover: give the ticket to a person, with your findings in summary. Sentences with ids, codes, amounts or links that the read tools did not return are left out. With new facts write it again, with everything the engineer needs, not only the news. If prepare_customer_reply is offered, prepare the short reply before this. second_level: propose metadata changes or an L1->L2 handoff. Only a plan is recorded; nothing in the ticket is changed. Only the engineer can approve it, in a terminal. Propose it last: a later note or message ends it. article: the engineer's correction as a draft article; only when they ask for it.",
       "enum": [
        "note",
        "draft",
        "handover",
-       "second_level"
+       "second_level",
+       "article"
       ],
       "type": "string"
      },
@@ -3062,6 +3137,69 @@
    "name": "write_note",
    "outputSchema": {
     "$defs": {
+     "ArticleDraft": {
+      "additionalProperties": false,
+      "description": "A correction as a draft article, masked: what is stored, or would be.",
+      "properties": {
+       "confirm": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "draft_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "language": {
+        "type": "string"
+       },
+       "scope": {
+        "type": "string"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "title": {
+        "type": "string"
+       },
+       "visibility": {
+        "default": "internal",
+        "enum": [
+         "internal",
+         "public"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "title",
+       "scope",
+       "language"
+      ],
+      "title": "ArticleDraft",
+      "type": "object"
+     },
      "PlanChange": {
       "additionalProperties": false,
       "properties": {
@@ -3107,6 +3245,17 @@
      "already_existed": {
       "default": false,
       "type": "boolean"
+     },
+     "article": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/ArticleDraft"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
      },
      "correlation_id": {
       "type": "string"

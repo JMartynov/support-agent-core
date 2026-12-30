@@ -71,6 +71,7 @@ def test_the_steps_are_those_of_the_server() -> None:
         steps.DRAFT,
         steps.HANDOVER,
         steps.SECOND_LEVEL,
+        steps.ARTICLE,
     }
     assert set(steps.USUAL_PARTS) < set(tools_ticket.PARTS)
 

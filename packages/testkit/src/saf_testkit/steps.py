@@ -24,6 +24,8 @@ CHANGES = f"{READ}:changes"
 OTHER_TICKETS = f"{READ}:other_tickets"
 FREE_NOTE, DRAFT = f"{NOTE}:note", f"{NOTE}:draft"
 HANDOVER, SECOND_LEVEL = f"{NOTE}:handover", f"{NOTE}:second_level"
+#: A correction becomes a draft article; off by default.
+ARTICLE = f"{NOTE}:article"
 FOUND, COUNTS, NEXT = f"{FIND}:found", f"{FIND}:counts", f"{FIND}:next"
 FILE_INFO, FILE_TEXT = f"{FILE}:file", f"{FILE}:content"
 #: One picture that a person has released.

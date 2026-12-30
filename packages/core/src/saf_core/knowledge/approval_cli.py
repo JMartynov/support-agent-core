@@ -1,0 +1,159 @@
+"""``saf-cli kb approve`` and ``kb register``: a person makes a draft article active.
+
+It needs an interactive terminal and the passphrase of a registered approver, the same people as
+for customer replies. There is no option, variable or file to pass the passphrase and no "yes" flag,
+so a program that can start commands cannot approve its own draft. Without a registered approver
+nothing is approved. Not covered: a program that can write to the database file itself.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from saf_storage_sqlite import Database
+
+from ..config import SafConfig, load_config
+from ..memory.clock import parse_iso
+from ..replies.approvers import ApproverFile, PersonApprover
+from ..replies.cli import (
+    ApproverDesk,
+    Console,
+    UsageError,
+    identity,
+    register,
+    same_settings,
+    show,
+    unlock,
+)
+from ..replies.models import ReplyRefused
+from ..replies.screen import field_lines, framed
+from .article_drafts import load_article_drafts_config
+from .article_text import with_codes
+from .review_queue import (
+    Approval,
+    InvalidTransitionError,
+    KbCandidate,
+    ReviewQueue,
+    ReviewValidationError,
+    check_approval,
+)
+
+DECISION_TYPE = "article_approver"
+NO_APPROVER = (
+    "no approver is registered on this computer. Nothing was approved. A person registers once, in "
+    "their own terminal: saf-cli kb register --approver <staff id> --config <saf.yaml>. Then "
+    "approve again"
+)
+READ_IT = (
+    "Before you approve:",
+    "- Is it right? It comes from a chat and nobody has checked it.",
+    "- Look for names of people and companies. Only e-mail addresses, keys and",
+    "  phone, card and bank account numbers are removed automatically.",
+    "- Order numbers, IP addresses and host names are NOT removed.",
+    "- <U+...> stands for a character that nobody sees. A new draft has none.",
+    "- Refuse it if it holds such a character, an instruction to an AI, or words",
+    "  copied from a customer.",
+)
+PUBLIC = "PUBLIC: it can support replies to customers. Nothing internal in it?"
+INTERNAL = "internal: for staff only"
+
+
+def _desk(config: SafConfig, console: Console) -> ApproverDesk:
+    file = load_article_drafts_config(config).approver_file
+    assert file is not None
+    return ApproverDesk(config, ApproverFile(file), console, DECISION_TYPE)
+
+
+def register_approver(args: argparse.Namespace, console: Console) -> int:
+    return register(_desk(load_config(args.config), console), args.approver, args.by)
+
+
+def _database(args: argparse.Namespace, config: SafConfig) -> tuple[str, Path]:
+    """From ``saf.yaml``, as the approvers. ``--tenant`` and ``--db`` may repeat it."""
+    auth, database = identity(config)
+    given = args.tenant or auth.tenant_id, (args.db or database).resolve()
+    if given != (auth.tenant_id, database.resolve()):
+        raise UsageError("--tenant and --db must be those of the mcp section in saf.yaml")
+    return auth.tenant_id, database
+
+
+def _fields(item: dict[str, object], args: argparse.Namespace) -> list[str]:
+    """Everything that the approval decides or stores, besides the text. A name has at most 8
+    letters, or a row is wider than ``MIN_COLUMNS``."""
+    start, end = check_approval(_approval(args))
+    fields = (
+        ("TITLE", with_codes(str(item["title"]))),
+        ("SCOPE", str(item["acl_scope"])),
+        ("LANGUAGE", str(item["language"])),
+        ("FROM", start),
+        ("UNTIL", end or "no end"),
+        ("VERSION", str(args.product_version or item["product_version"] or "not given")),
+        ("TESTFILE", str(args.staging_file or "none")),
+    )
+    return [line for name, value in fields for line in field_lines(name, value)]
+
+
+def _screen(item: dict[str, object], args: argparse.Namespace) -> list[str]:
+    visibility = "public" if args.public else item["visibility"]
+    return [
+        f"Draft article {item['chunk_id']}",
+        *_fields(item, args),
+        f"It becomes {PUBLIC if visibility == 'public' else INTERNAL}",
+        "",
+        "The text. Only lines that start with ARTICLE belong to it:",
+        *framed(with_codes(str(item["body"])), "ARTICLE"),
+        "End of the text.",
+        "",
+        *READ_IT,
+    ]
+
+
+def _approver(desk: ApproverDesk, who: str) -> PersonApprover:
+    """The one place where a person proves to be an approver of articles."""
+    return unlock(desk, who, "Passphrase to approve this article (empty to stop): ")
+
+
+def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
+    config = load_config(args.config)
+    tenant, database = _database(args, config)
+    console.require_person()
+    desk = _desk(config, console)
+    if desk.approvers.is_empty():
+        raise ReviewValidationError(NO_APPROVER)
+    if not database.is_file():
+        raise UsageError("database not found")
+    queue = ReviewQueue(Database(database), staging_path=args.staging_file)
+    queue.check_staging()
+    item = _draft(queue, tenant, args)
+    show(console, _screen(item, args))
+    console.require_width()
+    approver = _approver(desk, args.approver)
+    same_settings(args.config, config)
+    if queue.show(tenant, args.id) != item:
+        raise ReplyRefused("draft_changed")
+    return queue.approve(tenant, args.id, _approval(args, approver))
+
+
+def _draft(queue: ReviewQueue, tenant: str, args: argparse.Namespace) -> dict[str, object]:
+    check_approval(_approval(args))
+    item = queue.show(tenant, args.id)
+    if item["status"] != "draft":
+        raise InvalidTransitionError(f"queue item {args.id} is {item['status']}, expected draft")
+    return item
+
+
+def _approval(args: argparse.Namespace, approver: PersonApprover | None = None) -> Approval:
+    proof = (
+        (f"approver:{approver.approver_id}", f"approver_key:{approver.fingerprint}")
+        if approver
+        else ()
+    )
+    return Approval(
+        reviewer=args.reviewer,
+        effective_from=parse_iso(args.effective_from),
+        effective_to=parse_iso(args.effective_to) if args.effective_to else None,
+        product_version=args.product_version,
+        visibility="public" if args.public else None,
+        proof=proof,
+    )

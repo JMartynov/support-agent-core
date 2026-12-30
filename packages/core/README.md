@@ -8,7 +8,7 @@ loaded by name from `saf.yaml` (`adapter.plugin` + opaque `adapter.settings`, AD
 | `fsm/` | `AgentRunner`: INGEST → NORMALIZE → DEDUP_BASIC → CHECK_KILL_SWITCH → INVESTIGATE → PROPOSE → GROUNDING_VERIFY → POLICY_GATE → EXECUTE_WITH_LEDGER (→ RECONCILE) → AUDIT_LOG |
 | `guardrails/` | normalisation, PII stripping, prompt boundaries / injection signal, SLA math (no LLM math), grounding |
 | `policy/` | deterministic gate: AUTO_INTERNAL_NOTE, HITL_PAUSE or BLOCK |
-| `knowledge/` | FTS5 search with tenant/status/date/visibility/ACL pre-filter; Curated KB Review Queue (`review_queue.py`: PII-masked `feedback_events`, candidates only as `draft` `approved_solution`, manual approve/reject/deprecate) |
+| `knowledge/` | FTS5 search with tenant/status/date/visibility/ACL pre-filter; Curated KB Review Queue (`review_queue.py`: PII-masked `feedback_events`, candidates only as `draft` `approved_solution`, approval with a passphrase, reject/deprecate); `article_drafts.py`: a correction in the chat becomes a draft |
 | `memory/` | `trust.py` (`TrustLevel`, `merge_taint`, stored-injection guard), `MemoryManager` over `message_dag` (branching, cycle-safe path), `case_summaries` (PII-stripped, taint-labelled) and `customer_facts` (key allowlist, live data wins), sliding TTL, purge and GDPR erasure |
 | `gateway/` | read allowlist, session cache, hard budget (8 reads, 1 write, 60 s), idempotent note write; LoopCutoff (`loop_warning` on the 3rd identical read), OCC version check before the write (`STALE_CONTEXT_ABORT`), echo suppression (`echo_filter.py`), dead-letter queue (`dlq.py`), `RateLimiter` port + `InProcessTokenBucketLimiter` (backpressure, `daily_quota`) + `ConcurrencyGuard`, `CircuitBreaker` (`egress_adapter_cb` per adapter/tenant) |
 | `reliability/` | `ExecutionLedger` (PENDING before every write, lease, `payload_hash`, checkpoints), `WriteReconciler` (Read-after-Timeout, branch A/B), `AuditTrailWriter` (hash chain, Zero-PII guard); `restore.py` notices that the database is an older copy (mark in `<database>.last-write`). Then the first note about an older message is preceded by a search for an earlier note of any workflow version (`gateway/own_notes.py`); an error of the search stops the write |
@@ -166,10 +166,14 @@ names are still queued under another blob directory (`blobs_queued_other_dirs`).
 exported a subject's candidates to are recorded and cleaned without `--staging-file`.
 
 Curated knowledge: `saf-cli kb list --status draft|active|deprecated|all`, `saf-cli kb show --id <chunk id>` (masked
-body, `acl_scope`, source), `saf-cli kb approve --id <chunk id> --reviewer <role> --effective-from <iso> [--effective-to <iso>]
-[--product-version <v>] [--staging-file <jsonl>]`, `saf-cli kb reject --id <chunk id> --reason <text>`, `saf-cli kb deprecate
---id <chunk id>` — each with `--tenant` and `--db`; a validation failure exits 1. Approved solutions only are exported to the
-golden staging file.
+body, `acl_scope`, source), `saf-cli kb reject --id <chunk id> --reason <text>`, `saf-cli kb deprecate
+--id <chunk id>` — each with `--tenant` and `--db`; a validation failure exits 1.
+
+`saf-cli kb approve --id <chunk id> --approver <staff id> --reviewer <role> --effective-from <iso> --config <saf.yaml> [--public]
+[--effective-to <iso>] [--product-version <v>] [--staging-file <jsonl>]` needs a person: an interactive terminal and the
+passphrase of a registered approver (`saf-cli kb register`, or the approvers of customer replies). Tenant and database come
+from `saf.yaml`. See [from a correction to an article](../../docs/article-drafts.md). Approved solutions only are exported
+to the golden staging file.
 
 Search words: `saf-cli kb words --id <article id> --set "no sound, cannot log in" --reviewer <role>` adds what customers
 call the problem to any article; without `--set` it shows them. They only help to find the article: they are never shown as

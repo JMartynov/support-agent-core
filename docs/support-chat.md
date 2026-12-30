@@ -59,6 +59,8 @@ It is a recommendation: nothing happens until you say so, and you can always do 
 - "Write the first reply." · "The customer answered. What is new? Write the next reply."
 - "Prepare the hand-over for engineering." · "Summarise the cause and the fix for closing."
 - "Save this as a note."
+- "Make an article of this correction." Only when your administrator has switched on `article_drafts`. Claude shows title,
+  text and who may see it; after your yes it is stored as a draft ([from a correction to an article](article-drafts.md)).
 - "Now ticket 4712." Claude opens the next ticket. It writes only to the ticket that is open, so a probable duplicate gets
   no note by mistake; it can still read other tickets.
 

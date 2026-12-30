@@ -74,6 +74,7 @@ from saf_core.guardrails.sla_math import (
 )
 from saf_core.guardrails.text_rules import TEXT_RULE_LIMIT
 from saf_core.identity import ConnectorIdentity
+from saf_core.knowledge.article_drafts import ArticleDrafts
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.memory.earlier import EarlierCases
 from saf_core.models import SlaFacts
@@ -582,6 +583,8 @@ class McpBackend:
     replies: ReplyDesk | None = None
     #: Proposing ticket changes. ``None`` (default): only the plan is noted.
     changes: ChangeDesk | None = None
+    #: Stores drafts only; no approval.
+    article_drafts: ArticleDrafts | None = None
     #: Customer attachments. ``None`` (default): the attachment tools do not exist.
     attachments: AttachmentDesk | None = None
     #: Single released pictures. ``None`` (default): every picture is refused.

@@ -10,8 +10,9 @@ import pytest
 from mcp_testkit import list_tools, run_sync, text_of
 from saf_adapter_sdk import CanonicalTicketBundle
 from saf_core.changes import ChangesConfig
+from saf_core.knowledge.article_drafts import ArticleDraftsConfig
 from saf_core.replies.unfit_wording import TOOL_NAME
-from saf_mcp_server import attachments, tools_changes, tools_note, tools_ticket
+from saf_mcp_server import attachments, tools_article, tools_changes, tools_note, tools_ticket
 from saf_mcp_server.auth import AttachmentsSection
 from saf_mcp_server.server import ALWAYS_LOADED, build_server
 from saf_testkit import steps
@@ -30,6 +31,7 @@ CONTENT: dict[str, dict[str, Any]] = {
     "draft": {"draft": {"text": "x"}},
     "handover": {"reason": "AMBIGUOUS"},
     "second_level": {"tags": ["x"]},
+    "article": {"title": "x", "text": "x"},
 }
 
 
@@ -42,19 +44,36 @@ def h(tmp_path: Path) -> SearchHarness:
     attachments.enable(harness.backend, section)
     changes = ChangesConfig(enabled=True, database=tmp_path / "changes.db")
     tools_changes.enable(harness.backend, changes)
+    tools_article.enable(harness.backend, ArticleDraftsConfig(enabled=True))
     harness.with_replies()
     return harness
+
+
+#: The kind ``article`` of ``write_note``, off by default.
+ARTICLES = 230
+
+
+def _size(h: SearchHarness) -> int:
+    tools = run_sync(list_tools(h.server))
+    return sum(len(t.description or "") + len(json.dumps(t.input_schema)) for t in tools)
 
 
 def test_the_tools_and_their_texts_stay_small(h: SearchHarness) -> None:
     tools = run_sync(list_tools(h.server))
     assert {tool.name for tool in tools} == ALL
-    size = sum(len(t.description or "") + len(json.dumps(t.input_schema)) for t in tools)
+    size = _size(h)
     # 200: ticket changes, off by default. 80: the part other_tickets.
     # 140: open_for_writing. 370: the next action of a triage.
     # 140: several wordings in the knowledge search.
-    assert size < 10_000 + 200 + 80 + 140 + 370 + 140
+    assert size < 10_000 + 200 + 80 + 140 + 370 + 140 + ARTICLES
     assert len(str(h.server.instructions)) < 4096
+
+
+def test_draft_articles_cost_little_and_nothing_while_they_are_off(h: SearchHarness) -> None:
+    with_articles = _size(h)
+    h.backend.article_drafts = None
+    h.server = build_server(h.backend)
+    assert 0 < with_articles - _size(h) < ARTICLES
 
 
 def test_no_name_of_a_tool_may_stand_in_a_reply(h: SearchHarness) -> None:
@@ -114,7 +133,7 @@ def test_no_part_at_all_is_refused(h: SearchHarness) -> None:
 
 @pytest.mark.parametrize("kind", [kind for kind in CONTENT if kind != "handover"])
 def test_the_fields_of_another_kind_are_refused_and_named(h: SearchHarness, kind: str) -> None:
-    other = "text" if kind != "note" else "summary"
+    other = "text" if kind not in ("note", "article") else "summary"
     content = {**CONTENT[kind], other: "x"}
     args = {"ticket_id": "t101", "kind": kind, "content": content, "correlation_id": "c1"}
     result = h.call("write_note", args)
@@ -124,7 +143,7 @@ def test_the_fields_of_another_kind_are_refused_and_named(h: SearchHarness, kind
     assert all(field in said for field in tools_note.FIELDS[kind])  # type: ignore[index]
 
 
-@pytest.mark.parametrize("kind", ["note", "draft", "second_level"])
+@pytest.mark.parametrize("kind", ["note", "draft", "second_level", "article"])
 def test_a_note_needs_the_ticket_to_be_read_first(h: SearchHarness, kind: str) -> None:
     args = {"ticket_id": "t101", "kind": kind, "content": CONTENT[kind]}
     result = h.call("write_note", args)

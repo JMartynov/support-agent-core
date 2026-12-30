@@ -45,6 +45,7 @@ from saf_core import (
     load_core_settings,
 )
 from saf_core.changes import load_changes_config
+from saf_core.knowledge.article_drafts import load_article_drafts_config
 from saf_core.picture_release import load_picture_release_config
 from saf_core.replies import load_replies_config
 from saf_storage_sqlite import init_db
@@ -56,6 +57,7 @@ from . import (
     chat,
     company_rules,
     pictures,
+    tools_article,
     tools_changes,
     tools_note,
     tools_read,
@@ -372,6 +374,7 @@ KIND_TEXTS: Mapping[str, str] = {
         "propose metadata changes or an L1->L2 handoff. Only a plan is recorded; nothing in the "
         "ticket is changed."
     ),
+    "article": tools_article.KIND_TEXT,
 }
 
 
@@ -733,6 +736,7 @@ def build_backend(config: SafConfig, section: McpSection) -> McpBackend:
         )
     tools_reply.enable(backend, load_replies_config(config))
     tools_changes.enable(backend, load_changes_config(config))
+    tools_article.enable(backend, load_article_drafts_config(config))
     tools_search.enable(backend, section.ticket_search)
     tools_sources.enable(backend, section.sources)
     chat_section = section.support_chat or SupportChatSection()

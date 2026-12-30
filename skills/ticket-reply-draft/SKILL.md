@@ -50,6 +50,13 @@ write_note(
 6. Handle the `status` as in the triage skill: `WRITTEN`, `HITL_PAUSE` (stop, a human decides),
    `REJECTED` (fix once), `STALE_CONTEXT` (re-read), `UNKNOWN_OUTCOME` (do not retry).
 
+## When the engineer corrects you
+
+If they ask to make an article of the correction and `write_note` offers the kind `article`: send
+`title` and `text` in your own words, without names and without the customer's sentences. The first
+call stores nothing. Show the engineer the returned title, text, scope and language, and send
+`confirm` only after they agreed. It is a draft until a person approves it: do not cite it.
+
 ## Style of the draft
 
 - Greeting, the answer in 3-6 short steps, one closing line. No promises of dates or money.
