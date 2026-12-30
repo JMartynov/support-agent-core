@@ -19,6 +19,7 @@ names no helpdesk system or product; `scripts/check_repo_boundaries.py` reports 
 | `results.py`, `report.py`, `masking.py` | Checks, stages, scenarios and the run; a page for people, JUnit for CI, and JSON, which always agree with the exit code. What is missing or unknown is never a pass |
 | `search_questions.py`, `search_checks.py`, `search_run.py` | 19 questions of an engineer about finding tickets and the next work, asked on a connector's emulator through the MCP server. Tickets, numbers and access are checked by program; a number that no tool gave is REVIEW |
 | `affected/` | Selects and runs the tests that a change can affect; see below |
+| `check/` | All local checks with one command and a stored result; the question before a push; see below |
 | `fake_api.py`, `samples.py` | Offline tests: a fake Messages API on 127.0.0.1 and hand-made events |
 
 ## Tests that a change affects
@@ -42,12 +43,37 @@ It compares the checkout with `origin/main` (`--base`): commits, uncommitted cha
   `test_issue58_growth.py` then measures only their patterns. Without the variable, as in a full run, it measures all.
 - **Everything runs**, and the reason is printed: `pyproject.toml`, lock files, the root conftest, pytest and CI files, this
   tool, `everything` in `[tool.saf-affected]` (the adapter contract), a deleted or renamed file (except a test file), a file that cannot be read,
-  a missing checkout, or a change that no test is known to reach.
+  a missing checkout, a change that no test is known to reach, or **a test that imports a helper which pytest finds, but
+  this tool does not** (add the helper's folder to `pythonpath` of pytest).
+- **`[tool.saf-affected.only]`** names slow test files with the only files that their cases depend on. They run when one of
+  these changes, and in every full run.
+- **A deleted test file** is named in a note.
 - **Known limits:** only the source is read. A name that a package only passes on (`from saf_core import X`) leads to the
   module of `X`; that importing the package also runs its other modules does not count. A module whose name is put
   together at run time is not found; a file is found only if its folder is named. Not followed either: a fixture that a
   conftest only imports or loads with `pytest_plugins`, and a name that a package binds again (`p = wrap(p)`). A change of installed packages is not seen. The daily
   full run is there for such gaps; when it finds one, correct the rule in the same fix.
+
+## All local checks
+
+```bash
+uv run python -m saf_testkit.check                       # commands of the repository and the affected tests
+uv run python -m saf_testkit.check --reason "..."        # why existing tests were deleted or changed
+uv run python -m saf_testkit.check --repo ../other       # another repository
+uv run python -m saf_testkit.check --install             # once: ask for a passed result before each push
+```
+
+- **What runs** is in `[tool.saf-check]` of `pyproject.toml`: `commands`, and `affected_tests = false` for a repository
+  without Python tests. A repository without `pyproject.toml` uses the same keys in `saf-check.toml`. The commands run
+  without a shell.
+- **The result** lies in the git folder, not in the project: commit, content, time, each step, skipped tests, changed old
+  tests with the reason. It belongs to the content: another commit message with the same content needs no second run.
+  Changes without a commit are checked, but nothing is stored.
+- **Existing tests:** a deleted test file, or one that lost lines, fails the check without `--reason`. Added lines do not.
+- **Before a push** git asks for a passed result of exactly this content. `--install` never replaces a hook that something
+  else wrote, for example pre-commit. `git push --no-verify` leaves the question out: it is a reminder, not a protection. Only a
+  required check on the server protects a branch.
+- A result says nothing about a base that has moved on since: update the branch before the merge.
 
 ## Billing rules
 

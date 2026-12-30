@@ -7,11 +7,12 @@ repeat them.
 
 ```bash
 uv run python -m saf_testkit.affected --run
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run python scripts/check_repo_boundaries.py
+uv run python -m saf_testkit.check
 ```
+
+The first command is for the work in between, the second one for the finished commit. After a change of a package run in each
+connector next to this folder: `uv run python -m saf_testkit.affected --changed-repo ../support-agent-core --run`. Never
+use `--reason` to get a weakened test past the check.
 
 ## Always
 

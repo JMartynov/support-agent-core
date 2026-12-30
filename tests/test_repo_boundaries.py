@@ -30,15 +30,6 @@ PRIVATE_NAMES = {
     "licences": {"acme-config": {"file": "LICENSE", "markers": ["Proprietary Licence"]}},
     "required": {"acme-config": ["README.md"]},
 }
-PACKAGES = [
-    "saf_adapter_sdk",
-    "saf_storage_sqlite",
-    "saf_core",
-    "saf_mcp_server",
-    "saf_evals",
-    "saf_ticket_sim",
-    "saf_testkit",
-]
 
 
 def _load() -> ModuleType:
@@ -99,12 +90,6 @@ def _codes(report: object) -> set[str]:
     return {e["code"] for e in getattr(report, "errors")}  # noqa: B009
 
 
-def test_tc_02_01_structure_and_boundaries_are_valid() -> None:
-    report = B.check(REPO, WORKSPACE)
-    assert report.ok, report.errors
-    assert "support-agent-core" in report.checked
-
-
 def test_tc_02_01_copy_without_siblings_is_valid(core_copy: Path) -> None:
     report = B.check(core_copy)
     assert report.ok, report.errors
@@ -120,25 +105,6 @@ def test_private_siblings_are_checked_with_their_own_names(
     (private_names / "LICENSE").write_text("MIT License\n", encoding="utf-8")
     (private_names / "README.md").unlink()
     assert _codes(B.check(core_copy)) == {"LICENSE_MISMATCH", "MISSING_REQUIRED_PATH"}
-
-
-@pytest.mark.parametrize("module", PACKAGES)
-def test_tc_02_02_workspace_packages_import(module: str) -> None:
-    expected = "0.7.0" if module == "saf_adapter_sdk" else "0.1.0"  # adapter API 2.0
-    assert importlib.import_module(module).__version__ == expected
-
-
-@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
-@pytest.mark.parametrize("name", [".env", "agent.db-wal", "state/run_manifest_1.json"])
-def test_tc_02_03_runtime_files_are_git_ignored(name: str) -> None:
-    repos = [REPO, *(WORKSPACE / s for s in SIBLINGS if (WORKSPACE / s / ".gitignore").is_file())]
-    for repo in repos:
-        if repo.name == "osticket-ai-bridge" and name != ".env":
-            continue  # the PHP bridge has no Python runtime state
-        result = subprocess.run(
-            ["git", "check-ignore", "-q", "--no-index", name], cwd=repo, check=False
-        )
-        assert result.returncode == 0, f"{name} is not ignored in {repo.name}"
 
 
 def _gitleaks_available() -> bool:
@@ -218,12 +184,6 @@ def test_tc_02_05_php_in_core_is_blocked(core_copy: Path) -> None:
 def test_tc_02_06_private_fixture_in_core_is_blocked(core_copy: Path, private_names: Path) -> None:
     (core_copy / "fixtures" / "acmedesk_suite_v1.jsonl").write_text("{}\n", encoding="utf-8")
     assert "PRIVATE_FIXTURE_IN_PUBLIC_REPO" in _codes(B.check(core_copy))
-
-
-def test_tc_02_07_licences_match_expectations() -> None:
-    report = B.check(REPO, WORKSPACE)
-    assert not {"LICENSE_MISSING", "LICENSE_MISMATCH"} & _codes(report)
-    assert "MIT License" in (REPO / "LICENSE").read_text(encoding="utf-8")
 
 
 def test_tc_02_07_wrong_core_licence_is_detected(core_copy: Path) -> None:

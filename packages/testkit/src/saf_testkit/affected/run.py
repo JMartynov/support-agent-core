@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .times import expected, read_report, save_times
+from .times import expected, read_report, read_skips, save_times
 
 #: A test that checks every module one by one may leave out those that are not listed here.
 MODULES_VARIABLE = "SAF_AFFECTED_MODULES"
@@ -80,6 +80,12 @@ def _usual(repo: Path, times: Mapping[str, float]) -> dict[str, float]:
     return {t: s for t, s in times.items() if MODULES_VARIABLE not in (repo / t).read_text("utf-8")}
 
 
+@dataclass(frozen=True)
+class Outcome:
+    ok: bool
+    skipped: list[str]
+
+
 def run(
     repo: Path,
     tests: list[str],
@@ -87,6 +93,15 @@ def run(
     variables: Mapping[str, str] | None = None,
 ) -> int:
     """0 when every part passed, otherwise 1."""
+    return 0 if outcome(repo, tests, parts, variables).ok else 1
+
+
+def outcome(
+    repo: Path,
+    tests: list[str],
+    parts: int,
+    variables: Mapping[str, str] | None = None,
+) -> Outcome:
     groups = split(expected(repo, tests), parts)
 
     def one(part: _Part) -> bool:
@@ -102,4 +117,5 @@ def run(
         results = list(pool.map(one, started))
         times = [read_report(part.report, part.tests) for part in started]
         save_times(repo, _usual(repo, {t: s for found in times for t, s in found.items()}))
-    return 0 if all(results) else 1
+        skipped = sorted({skip for part in started for skip in read_skips(part.report)})
+    return Outcome(all(results), skipped)

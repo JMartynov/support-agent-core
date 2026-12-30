@@ -31,6 +31,8 @@ class Project:
     everything: list[str]
     test_roots: list[str]
     python_path: list[str]
+    #: test file -> the only files that its cases depend on, whatever its source seems to read
+    only: dict[str, list[str]] = field(default_factory=dict)
     #: distribution, command and entry-point names, with the modules they stand for
     names: dict[str, set[str]] = field(default_factory=dict)
     siblings: list[Path] = field(default_factory=list)
@@ -120,6 +122,7 @@ def load(root: Path) -> Project:
         everything=list(own.get("everything", [])),
         test_roots=[str(p).strip("/") for p in pytest.get("testpaths", ["tests"])],
         python_path=list(pytest.get("pythonpath", [])),
+        only={test: list(paths) for test, paths in _table(own, "only").items()},
     )
     _add_names(project)
     _add_siblings(project, settings)

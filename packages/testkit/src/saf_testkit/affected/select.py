@@ -67,7 +67,7 @@ class Selector:
     def select(self, changes: list[Change]) -> Selection:
         selection = Selection(total=len(self.project.tests()))
         reasons = (self._why_everything(change) for change in changes)
-        why = next((reason for reason in reasons if reason), None)
+        why = next((reason for reason in reasons if reason), None) or self._lost_helper()
         if why is None:
             why = self._reached(changes, selection)
         if why is not None:
@@ -76,8 +76,36 @@ class Selector:
         elif changes:
             self._scanning(changes, selection)
             self._always(selection)
+            self._only(changes, selection)
             selection.modules = self._modules(changes)
+        self._deleted(changes, selection)
         return selection
+
+    def _lost_helper(self) -> str | None:
+        root = self.project.root
+        lost = self.graph.lost_helper(
+            root / f
+            for f in self.project.files
+            if f.endswith(".py") and root / f in self.graph.tests
+        )
+        if lost is None:
+            return None
+        return (
+            f"{self._own(lost[0])} imports the helper {lost[1]}, but no folder in pytest's "
+            f"'pythonpath' leads to it"
+        )
+
+    def _only(self, changes: list[Change], selection: Selection) -> None:
+        """Leaves out a slow test when none of the files that it depends on has changed."""
+        paths = [] if self.foreign else [change.path for change in changes]
+        for test, needs in self.project.only.items():
+            if not any(_any(path, [test, *needs]) for path in paths):
+                selection.tests.pop(test, None)
+
+    def _deleted(self, changes: list[Change], selection: Selection) -> None:
+        for change in changes:
+            if change.deleted and self.changed_in.is_test(change.path):
+                selection.notes.append(f"the test file {change.path} is deleted: is that intended?")
 
     def _why_everything(self, change: Change) -> str | None:
         path = change.path

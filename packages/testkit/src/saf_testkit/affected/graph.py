@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections import defaultdict, deque
 from collections.abc import Iterable, Iterator
 from functools import cached_property
@@ -13,6 +14,12 @@ from .project import Project
 
 _DOTTED = re.compile(r"[A-Za-z_][\w-]*(?:\.[A-Za-z_]\w*)*")
 _SCRIPT = re.compile(r"[\w-]+\.py\b")
+
+
+def _endings(file: Path) -> Iterator[str]:
+    """The names under which a file may be imported: ``a/b.py`` as ``b`` and ``a.b``."""
+    parts = file.parent.parts if file.name == "__init__.py" else (*file.parent.parts, file.stem)
+    yield from (".".join(parts[-size:]) for size in (1, 2, 3))
 
 
 class Graph:
@@ -83,6 +90,22 @@ class Graph:
 
     def edges(self, file: Path) -> set[Node]:
         return set(self._all_edges(file)) - {Node(file)}
+
+    # ---------------------------------------------------------------- gaps
+
+    def lost_helper(self, tests: Iterable[Path]) -> tuple[Path, str] | None:
+        """A test and the helper that it imports, when the helper is a file of the test folders
+        but no known folder of the Python path leads to it. pytest may still find it, so the
+        selection would leave tests out without a word."""
+        endings = {ending for file in self.tests for ending in _endings(file)}
+        for file in tests:
+            for target in self.sources[file].imports:
+                name = target.module
+                if not name or target.level or name.split(".")[0] in sys.stdlib_module_names:
+                    continue
+                if name in endings and not self.modules.is_known(file, target):
+                    return file, name
+        return None
 
     # ---------------------------------------------------------------- reach
 

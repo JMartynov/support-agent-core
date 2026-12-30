@@ -59,7 +59,7 @@ def choose(repo: Path, base: str, other: Path | None = None) -> tuple[Selection,
     return Selection(len(everything), everything, problem), changed
 
 
-def _show(selection: Selection, changed: list[Change]) -> None:
+def show(selection: Selection, changed: list[Change]) -> None:
     print(f"{len(changed)} changed files; {len(selection.tests)} of {selection.total} test files")
     if selection.everything:
         print(f"EVERYTHING runs: {selection.everything}")
@@ -72,8 +72,11 @@ def _show(selection: Selection, changed: list[Change]) -> None:
         print(f"note: {note}")
 
 
-def _list(names: set[str]) -> str:
-    return ",".join(sorted(names))
+def variables(selection: Selection) -> dict[str, str]:
+    """For the tests that check every module one by one."""
+    if selection.modules is None:
+        return {}
+    return {MODULES_VARIABLE: ",".join(sorted(selection.modules))}
 
 
 def _is_used(repo: Path, other: Path | None) -> bool:
@@ -90,7 +93,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except GitError as error:
         print(f"cannot select: {error}", file=sys.stderr)
         return 2
-    _show(selection, changed)
+    show(selection, changed)
     if not arguments.run or not selection.tests:
         return 0
     if not _is_used(repo, other):
@@ -98,5 +101,4 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"not run: the tests of {repo.name} use another checkout than {other}", file=sys.stderr
         )
         return 2
-    variables = {} if selection.modules is None else {MODULES_VARIABLE: _list(selection.modules)}
-    return run(repo, sorted(selection.tests), max(1, arguments.parts), variables)
+    return run(repo, sorted(selection.tests), max(1, arguments.parts), variables(selection))

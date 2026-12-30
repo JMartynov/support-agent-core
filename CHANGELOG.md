@@ -25,4 +25,6 @@ The first public version.
   who took it, and can write one internal note about it ([runbook](docs/runbook.md#store-the-cases-and-tell-a-person)).
 - **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
   no second note after a repeated request, audit trail without ticket text, off switch.
+- **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
+  push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

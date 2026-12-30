@@ -20,15 +20,15 @@ You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync --frozen
-uv run python -m saf_testkit.affected --run   # only the tests that your change affects
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run python scripts/check_repo_boundaries.py
+uv run python -m saf_testkit.affected --run   # while you work: only the tests that your change affects
+uv run python -m saf_testkit.check            # before a pull request: these tests, lint, types and repository boundaries
 ```
 
-While you work, the affected tests are enough. `uv run pytest -q` runs all of them and takes much longer. One test needs
-Docker.
+The second command stores its result for this content. A deleted or shortened test needs `--reason "..."`. Once in a clone,
+`uv run python -m saf_testkit.check --install` makes git ask for a passed result before each push
+([details](packages/testkit/README.md#all-local-checks)).
+
+`uv run pytest -q` runs all tests and takes much longer. One test needs Docker.
 
 In the automatic checks a skipped test makes the run red, unless `tests/allowed-skips.toml` allows its reason.
 
@@ -39,8 +39,13 @@ its page describes, then once in this folder:
 pre-commit install
 ```
 
-Did you change the adapter interface, the storage or the MCP server? Then test the connectors, too. Clone them next to this
-folder and run `uv run python scripts/check_connectors.py`.
+Every change of the packages can also break a connector. Clone the connectors next to this folder and run in each of them:
+
+```bash
+uv run python -m saf_testkit.affected --changed-repo ../support-agent-core --run
+```
+
+After a change of the adapter interface run all their tests: `uv run python scripts/check_connectors.py`.
 
 ## Review
 
