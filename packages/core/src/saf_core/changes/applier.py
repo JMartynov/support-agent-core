@@ -387,6 +387,8 @@ class ChangeApplier:
         states = {
             L.SUCCEEDED: (S.APPLIED, None),
             L.FAILED: (S.NOT_APPLIED, "not_applied"),
+            # ``_never_sent`` was stopped between its two steps.
+            L.PARTIAL_FAILURE: (S.NOT_APPLIED, "interrupted_before_applying"),
             L.AMBIGUOUS: (S.AMBIGUOUS, "check_the_helpdesk"),
         }
         state, reason = states.get(entry.status, (S.UNKNOWN, "outcome_unknown"))

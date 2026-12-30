@@ -570,6 +570,8 @@ def _outcome(entry: LedgerEntry, refs: list[ReplyRef]) -> Outcome:
     if entry.status == L.SUCCEEDED:
         state = S.DELIVERY_FAILED if delivery == "failed" else S.SENT
         return Outcome(state, _remark(refs), entry.external_result_ref, delivery)
+    if entry.status == L.PARTIAL_FAILURE:  # ``_never_posted`` was stopped between its two steps
+        return Outcome(S.NOT_SENT, "interrupted_before_sending")
     if entry.status == L.FAILED:
         return Outcome(S.NOT_SENT, "not_sent")
     if entry.status == L.AMBIGUOUS:

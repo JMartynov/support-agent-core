@@ -73,12 +73,19 @@ _OUTCOMES = """
 SELECT run_id, json_extract(decision_json, '$.outcome') AS outcome FROM audit_trail_decisions
 WHERE tenant_id = :tenant AND run_id IN (SELECT value FROM json_each(:runs))
 """
+#: With the time at which the note was written.
 _SETTLED = """
-SELECT json_extract(decision_json, '$.ticket_id') AS ticket_id, MAX(created_at) AS at
-FROM audit_trail_decisions
-WHERE tenant_id = :tenant AND decision_type = 'note_settled' AND created_at > :oldest
-  AND json_extract(decision_json, '$.action') IN ('note_found_recorded', 'note_missing_recorded')
-GROUP BY 1
+SELECT DISTINCT json_extract(a.decision_json, '$.ticket_id') AS ticket_id, l.created_at AS written
+FROM audit_trail_decisions a JOIN execution_ledger l ON l.tenant_id = a.tenant_id
+  AND l.idempotency_key = json_extract(a.decision_json, '$.idempotency_key')
+WHERE a.tenant_id = :tenant AND a.decision_type = 'note_settled' AND a.created_at > :oldest
+  AND json_extract(a.decision_json, '$.action') IN ('note_found_recorded', 'note_missing_recorded')
+"""
+#: A ticket has one run at a time, so the newest one before the note wrote it.
+_WRITER = """
+SELECT run_id FROM workflow_runs
+WHERE tenant_id = :tenant AND ticket_id = :ticket AND trigger_event_id NOT LIKE 'mcp:%'
+  AND started_at <= :written ORDER BY started_at DESC LIMIT 1
 """
 
 Rows = Callable[..., list[sqlite3.Row]]
@@ -94,6 +101,8 @@ class Item:
     settle_with: str
     possible_tickets: tuple[str, ...] = ()
     remark: str | None = None
+    #: Not shown: the run that wrote the note.
+    run_id: str | None = None
 
     def as_dict(self) -> dict[str, object]:
         shown: dict[str, object] = {"id": self.id, "ticket_id": self.ticket_id}
@@ -154,6 +163,17 @@ def _marker(event: str) -> str:
     return event.rpartition(":")[2]
 
 
+def _context(marker: str) -> str:
+    """An engineer's note is ``<marker>.eng.<hash>``; its warning note is ``<marker>.warn``."""
+    return marker.removesuffix(WARNING_SUFFIX).partition(".eng.")[0]
+
+
+def _writer(rows: Rows, ticket: str, written: str) -> str | None:
+    """The automatic run that wrote the note of a ticket at this time."""
+    found = rows(_WRITER, ticket=ticket, written=written)
+    return found[0]["run_id"] if found else None
+
+
 def _is_answer(run: sqlite3.Row, outcome: str | None) -> bool:
     """Did this later run do the work of the one that stopped? One that failed did not. An open
     note and an event that was set aside are findings of their own."""
@@ -184,12 +204,13 @@ def runs_without_an_end(rows: Rows) -> list[sqlite3.Row]:
         if _is_answer(run, outcomes.get(run["id"])):
             event = (run["ticket_id"], run["event"])
             answered[event] = max(answered.get(event, ""), run["since"])
-    settled = {row["ticket_id"]: row["at"] for row in rows(_SETTLED, oldest=oldest)}
+    settled = {
+        _writer(rows, row["ticket_id"], row["written"]) for row in rows(_SETTLED, oldest=oldest)
+    }
 
     def is_open(run: sqlite3.Row) -> bool:
-        by_a_run = answered.get((run["ticket_id"], run["event"]), "")
-        by_a_person = settled.get(run["ticket_id"], "")
-        return bool(run["since"] >= max(by_a_run, by_a_person))
+        answer = answered.get((run["ticket_id"], run["event"]), "")
+        return run["id"] not in settled and bool(run["since"] >= answer)
 
     return [run for run in stopped if is_open(run)]
 
@@ -212,11 +233,14 @@ class _Finder:
         steps = self.rows(_STEPS)
         if not steps:
             return
-        chat = {_marker(run["event"]): run for run in self.rows(_CHAT_RUNS)}
+        runs = self.rows(_CHAT_RUNS)
+        chat = {_context(_marker(run["event"])): run for run in runs}
+        chat |= {_marker(run["event"]): run for run in runs}
         keys = json.dumps([step["idempotency_key"] for step in steps])
         audited = {row["key"]: row["ticket_id"] for row in self.rows(_AUDITED, keys=keys)}
         for place, step in enumerate(steps):
-            run = chat.get(str(step["id"]).removesuffix(WARNING_SUFFIX))
+            marker = str(step["id"])
+            run = chat.get(marker) or chat.get(_context(marker))
             ticket = run["ticket_id"] if run else audited.get(step["idempotency_key"])
             tool = str(run["event"]) if run else ""
             # Only the oldest are shown, so only they need the look at the runs of that time.
@@ -238,8 +262,12 @@ class _Finder:
         if name == f"saf-{str(row['idempotency_key'])[:24]}":
             settle = self.commands.settle_run_note(name, ticket is not None)
             remark = "Is the note missing? Then --missing instead of --found."
-            return replace(item, settle_with=settle, possible_tickets=maybe, remark=remark)
-        if row["status"] == "AMBIGUOUS" and tool.startswith("mcp:save_engineer_note:"):
+            writer = _writer(self.rows, maybe[0], row["written"]) if len(maybe) == 1 else None
+            return replace(
+                item, settle_with=settle, possible_tickets=maybe, remark=remark, run_id=writer
+            )
+        is_note = tool.startswith("mcp:save_engineer_note:") and not name.endswith(WARNING_SUFFIX)
+        if row["status"] == "AMBIGUOUS" and is_note:
             settle = self.commands.note_absent(ticket)
             return replace(item, settle_with=settle, remark="Only if the note is not there.")
         return item
@@ -252,15 +280,14 @@ class _Finder:
         self, runs: Sequence[sqlite3.Row], grace_min: float, unclear: Sequence[Item]
     ) -> Iterable[Item]:
         """One that stopped while it wrote is in the list already, with its note."""
-        chat = {item.id.removesuffix(WARNING_SUFFIX) for item in unclear}
-        tickets = {item.possible_tickets[0] for item in unclear if len(item.possible_tickets) == 1}
+        notes = {item.id for item in unclear}
+        warnings = {_context(name) for name in notes if name.endswith(WARNING_SUFFIX)}
+        writers = {item.run_id for item in unclear}
         for run in runs:
             age, event = self._age(run), str(run["event"])
-            listed = (
-                _marker(event) in chat
-                if event.startswith("mcp:")
-                else (run["ticket_id"] in tickets)
-            )
+            listed = run["id"] in writers
+            if event.startswith("mcp:"):
+                listed = _marker(event) in notes or _context(_marker(event)) in warnings
             if age >= grace_min and not listed:
                 settle = NO_COMMAND.format(section=6)
                 yield Item(run["id"], run["ticket_id"], "run_without_an_end", age, settle)

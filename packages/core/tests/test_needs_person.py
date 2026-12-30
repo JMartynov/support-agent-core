@@ -22,6 +22,7 @@ from saf_core.fsm.persistence import RunStore
 from saf_core.reliability import cli, needs_person, note_cli, run_notes
 from saf_core.replies import cli as reply_cli
 from saf_core.replies.models import ReplyState
+from saf_core.replies.sender import ReplySender
 from saf_storage_sqlite import init_db
 from test_h07_cli import Install
 from test_issue126_health import FOUND, Site, _ago, site
@@ -125,14 +126,25 @@ def test_a_note_of_a_crashed_run_names_the_tickets_of_that_time(site: Site) -> N
     conn.execute("UPDATE execution_ledger SET status = 'SUCCEEDED'")
     conn.close()
     assert listed(site)[0]["reason"] == "run_without_an_end"  # until a person has recorded it
-    said = {"ticket_id": "t3", "action": "note_found_recorded"}
+    site.run(ticket_id="t3", trigger_event_id="ev2", started_at=_ago(minutes=90), finished_at=None)
+    said = {"ticket_id": "t3", "action": "note_found_recorded", "idempotency_key": key}
     site.audit.append(TENANT, "note_settled", said)
-    assert listed(site) == []
+    (other,) = listed(site)  # another event of this ticket, which nobody answered
+    assert (other["ticket_id"], other["age_min"]) == ("t3", 90)
 
 
-@pytest.mark.parametrize("ending", ["", ".warn"])
-def test_a_chat_note_that_stopped_in_the_middle_is_listed_once(site: Site, ending: str) -> None:
-    chat_note(site, "AMBIGUOUS", ended=False, ending=ending)
+def test_the_warning_for_an_engineers_note_is_listed_once(site: Site) -> None:
+    chat_note(site, "AMBIGUOUS", ended=False, ending=".warn")
+    conn = site.db.connect()
+    conn.execute("UPDATE workflow_runs SET trigger_event_id = trigger_event_id || '.eng.12ab'")
+    conn.close()
+    (one,) = listed(site)
+    assert (one["id"], one["ticket_id"]) == ("saf-1234.warn", "t7")
+    assert one["settle_with"].startswith("no command")
+
+
+def test_a_chat_note_that_stopped_in_the_middle_is_listed_once(site: Site) -> None:
+    chat_note(site, "AMBIGUOUS", ended=False)
     (one,) = listed(site)
     assert (one["ticket_id"], one["reason"], one["age_min"]) == ("t7", "unclear_note", 120)
     assert "note absent" in one["settle_with"] and "--ticket t7" in one["settle_with"]
@@ -290,6 +302,23 @@ def test_a_reply_can_be_settled_after_replies_were_switched_off(
     assert report(capsys, "--config", str(install.path))[0] == 0
     assert reply_cli.main(["reply", "cancel", *reply]) != 0
     assert "customer_replies_not_configured" in capsys.readouterr().err
+
+
+def test_a_check_that_was_stopped_itself_can_be_repeated(
+    install: Install, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set(install.path.parent / "saf_replies.sqlite", "reply_drafts", ReplyState.SENDING, 30)
+    config = ("--config", str(install.path))
+    (one,) = report(capsys, *config)[1]["needs_a_person"]
+    check = ["reply", "check", *config, "--reply-id", one["id"]]
+    with monkeypatch.context() as stopped:
+        stopped.setattr(ReplySender, "_finish", lambda *_: 1 // 0)
+        with pytest.raises(ZeroDivisionError):
+            reply_cli.main(check)
+    capsys.readouterr()
+    reply_cli.main(check)
+    assert json.loads(capsys.readouterr().out)["state"] == ReplyState.NOT_SENT
+    assert report(capsys, *config)[0] == 0
 
 
 def test_a_damaged_file_of_the_replies_is_named_and_the_rest_is_shown(
