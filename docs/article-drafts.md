@@ -63,4 +63,5 @@ they need no passphrase.
 - The passphrase stops a program that can only start commands. It does not stop a program that can write to the database
   file, exchange the approver file, or imitate a terminal and bring its own `saf.yaml`: protect these files. The audit trail
   names approver and key of every approval.
+- A tab is stored as four spaces. Do not use an article for text that needs real tabs, such as a Makefile.
 - The article stays on this computer. It is not written into the helpdesk's knowledge base.

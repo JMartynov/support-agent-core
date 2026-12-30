@@ -373,6 +373,6 @@ def test_a_crash_before_the_draft_leaves_no_feedback(
 def test_no_row_is_wider_than_the_narrowest_window(bench: Bench) -> None:
     person = Person()
     long = ("--staging-file", str(bench.db.path.parent / f"{'x' * 90}.jsonl"))
-    bench.approve(person, *long)
+    bench.approve(person, "--public", *long)
     assert "TESTFILE" in person.text
     assert max(map(len, person.text.splitlines())) <= MIN_COLUMNS
