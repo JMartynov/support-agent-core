@@ -21,6 +21,7 @@ from saf_adapter_sdk import (
     CanonicalTicketBundle,
     CapabilityNotSupportedError,
     ChangeBatch,
+    ChangedTicket,
     RateLimitError,
     TransientNetworkError,
     WriteNotSentError,
@@ -264,6 +265,37 @@ class _ReplyNotSentButStored(FakeReplyAdapter):
         raise WriteNotSentError("wrong")
 
 
+# ------------------------------------------------------------------ CONF-31
+
+
+class _CountsPositions(FakeAdapter):
+    """The next page starts at a position, so a ticket that moves to the end hides another one."""
+
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        start = int(cursor or 0)
+        order = sorted(self._tickets.items(), key=lambda kv: (kv[1].updated_at, kv[0]))
+        items = [
+            ChangedTicket(ticket_id=k, updated_at=t.updated_at, version_token=str(t.version))
+            for k, t in order[start : start + 1]
+        ]
+        more = start + 1 < len(order)
+        return ChangeBatch(items=items, has_more=more, next_cursor=str(start + 1) if more else "0")
+
+
+class _StopsAtTheStart(FakeAdapter):
+    """Lists what it knew at the first page, and never the change."""
+
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        batch = await super().pull_changes(cursor)
+        old = [item.model_copy(update={"version_token": "1"}) for item in batch.items]
+        return batch.model_copy(update={"items": old})
+
+
+class _OnePage(FakeAdapter):
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        return (await super().pull_changes(cursor)).model_copy(update={"has_more": False})
+
+
 # ------------------------------------------------------------------ all checks
 
 
@@ -348,6 +380,9 @@ WRONG: list[tuple[str, ConformanceTarget, str]] = [
         _with_connector(_ReplyNotSentButStored, not_sent_config=NOT_SENT, reply_ticket_id="t1"),
         "a reply was reported as not sent and is stored",
     ),
+    ("CONF-31", _with_connector(_CountsPositions, changes_config={}), "hid the tickets"),
+    ("CONF-31", _with_connector(_StopsAtTheStart, changes_config={}), "pages is missing"),
+    ("CONF-31", _with_connector(_OnePage, changes_config={}), "gives no page after"),
 ]
 
 

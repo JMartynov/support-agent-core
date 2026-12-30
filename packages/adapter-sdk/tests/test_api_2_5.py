@@ -1,4 +1,5 @@
-"""Adapter API 2.5: a write that was certainly not sent (CONF-30)."""
+"""Adapter API 2.5: a write that was certainly not sent (CONF-30), and a change between two pages
+of ``pull_changes`` (CONF-31)."""
 
 from __future__ import annotations
 
@@ -24,6 +25,17 @@ def test_a_write_without_a_connection_is_not_sent(factory: object) -> None:
 
 def test_an_adapter_without_the_error_passes_and_the_report_says_so() -> None:
     result = asyncio.run(run_check("CONF-30", target()))
+    assert result.status == "passed" and "not checked" in result.detail
+
+
+def test_a_change_between_two_pages_loses_nothing() -> None:
+    right = replace(target(), changes_config={})
+    result = asyncio.run(run_check("CONF-31", right))
+    assert (result.status, result.detail) == ("passed", "")
+
+
+def test_without_a_config_with_two_pages_the_report_says_so() -> None:
+    result = asyncio.run(run_check("CONF-31", target()))
     assert result.status == "passed" and "not checked" in result.detail
 
 

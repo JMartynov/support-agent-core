@@ -57,7 +57,8 @@ itself need no field: the core finds them by the entry point of the package._
 _API 2.5 (2026-12-30) deprecates `update_metadata(mode="apply")`: every adapter refuses it with
 `CapabilityNotSupportedError` (§ 4.13, CONF-29). It goes with version 3.0. An older adapter still loads, but one that
 applies the change no longer passes the conformance suite. It also adds the optional error `WriteNotSentError` (§ 5,
-CONF-30): the adapter is certain that no byte of a write left._
+CONF-30): the adapter is certain that no byte of a write left. CONF-31 changes a ticket while
+the list of changes is read (§ 4.1)._
 
 _API 2.5 adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core sees. It is
 optional._
@@ -217,7 +218,8 @@ class TicketSystemAdapter(Protocol):
 
 ### 4.1 `ChangeBatch` and `ChangedTicket` [proposed — spec defines behaviour, not fields]
 
-No program calls `pull_changes` yet, whatever `supports_webhooks` says; only the conformance suite does (CONF-04, CONF-22).
+No program calls `pull_changes` yet, whatever `supports_webhooks` says; only the conformance suite does (CONF-04, CONF-22,
+CONF-31).
 The method stays required, because it is meant for an automatic mode that looks for changed tickets by itself.
 
 | Field | Type | Meaning |
@@ -232,6 +234,10 @@ The cursor of the last page stays usable: a later call with it returns everythin
 gap (CONF-22, API 1.2). `has_more=False` means "nothing more now"; `next_cursor=None` is read as "no cursor kept", and
 the next call starts from the beginning. A ticket may be reported more than once, never too few times. A deleted ticket
 is not reported; it shows as `NotFoundError` when it is read.
+
+A ticket can change while the pages are read. It moves to the end of the list then, and all others move up. So a cursor
+must not be a position: continue after the last time and ticket ID (CONF-31, API 2.5). If the index of the helpdesk shows
+changes late, let two calls overlap by more than that delay. The caller ignores what it already knows.
 
 ### 4.2 `CanonicalTicketBundle`
 

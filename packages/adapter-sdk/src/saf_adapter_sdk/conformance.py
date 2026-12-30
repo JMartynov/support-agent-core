@@ -1,6 +1,6 @@
 """Conformance Suite v1 (ADR-012 CONF-01 ... CONF-15; customer replies CONF-16 ... CONF-18;
 note text CONF-19 and CONF-20; attachments CONF-21; API 1.2 CONF-22 ... CONF-25;
-ticket search CONF-26; sending keys CONF-27; sent replies CONF-28; API 2.5 CONF-29 and CONF-30).
+ticket search CONF-26; sending keys CONF-27; sent replies CONF-28; API 2.5 CONF-29 to CONF-31).
 
 Plugins run it against their emulator. It needs no pytest; a plugin test is typically::
 
@@ -43,7 +43,7 @@ from .conformance_api12 import conf_22, conf_23, conf_24, conf_25
 from .conformance_api13 import SearchExample, conf_26
 from .conformance_api14 import conf_27
 from .conformance_api22 import conf_28
-from .conformance_api25 import conf_29, conf_30
+from .conformance_api25 import conf_29, conf_30, conf_31
 from .conformance_attachments import conf_21
 from .conformance_base import EMAIL_RE, Status
 from .conformance_base import CheckFailed as _CheckFailed
@@ -111,6 +111,9 @@ class ConformanceTarget:
     #: API 2.5: a config with which the first write gets no connection, while every read works
     #: (CONF-30). Without it the passed check says that this was not checked.
     not_sent_config: Mapping[str, Any] | None = None
+    #: API 2.5: a config with which ``pull_changes`` needs at least two pages and ``ticket_id`` is
+    #: not on the last one (CONF-31). Without it the passed check says that this was not checked.
+    changes_config: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -523,6 +526,7 @@ CHECKS: dict[str, Callable[[ConformanceTarget], Awaitable[Status]]] = {
     "CONF-28": conf_28,
     "CONF-29": conf_29,
     "CONF-30": conf_30,
+    "CONF-31": conf_31,
 }
 CHECK_IDS: tuple[str, ...] = tuple(CHECKS)
 
@@ -538,6 +542,11 @@ def _hint(check_id: str, target: ConformanceTarget) -> str:
         return (
             "not checked: a write without a connection. If the adapter raises 'WriteNotSentError', "
             "name a config for this case as 'not_sent_config'"
+        )
+    if check_id == "CONF-31" and target.changes_config is None:
+        return (
+            "not checked: a ticket that changes between two pages of 'pull_changes'. Name a config "
+            "with at least two pages as 'changes_config'"
         )
     return ""
 

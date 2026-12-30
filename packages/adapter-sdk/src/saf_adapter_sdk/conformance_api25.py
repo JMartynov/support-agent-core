@@ -1,6 +1,7 @@
 """Conformance checks of adapter API 2.5.
 
-CONF-29: no field change without an approval. CONF-30: a write that was certainly not sent."""
+CONF-29: no field change without an approval. CONF-30: a write that was certainly not sent.
+CONF-31: a ticket that changes while the list of changes is read."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from .conformance_api12 import VISIBLE_FIELDS, other_value
-from .conformance_base import Status, require, with_adapter
+from .conformance_base import CheckFailed, Status, require, with_adapter
 from .conformance_replies import reply_request
 from .errors import AdapterError, CapabilityNotSupportedError, WriteNotSentError
 from .models import MetadataPatch
@@ -112,4 +113,54 @@ async def conf_30(target: ConformanceTarget) -> Status:
 
     for part in (note, reply):
         await with_adapter(target, part, config)
+    return "passed"
+
+
+# ------------------------------------------------------------------ CONF-31
+
+MAX_PAGES = 10_000
+
+
+async def _sweep(
+    a: TicketSystemAdapter,
+    cursor: str | None,
+    change: Callable[[], Awaitable[None]] | None,
+    at: str,
+) -> tuple[dict[str, str], str | None, bool]:
+    """All pages. ``change`` runs once, after the page with the ticket ``at``, if more follow.
+    Returns the last version of every ticket, the last cursor and whether ``change`` ran."""
+    seen: dict[str, str] = {}
+    changed = False
+    for _ in range(MAX_PAGES):
+        batch = await a.pull_changes(cursor)
+        seen.update({item.ticket_id: item.version_token for item in batch.items})
+        cursor = batch.next_cursor
+        if not batch.has_more or cursor is None:
+            return seen, cursor, changed
+        if change is not None and not changed and at in seen:
+            await change()
+            changed = True
+    raise CheckFailed("pull_changes did not terminate")
+
+
+async def conf_31(target: ConformanceTarget) -> Status:
+    """A ticket changes between two pages: no other ticket is lost, and the change arrives."""
+    if target.changes_config is None:
+        return "passed"  # see the hint
+    ticket_id = target.ticket_id
+
+    async def run(a: TicketSystemAdapter) -> None:
+        async def change() -> None:
+            await a.add_internal_note(ticket_id, "change between two pages", _cid())
+
+        before, _, _ = await _sweep(a, None, None, ticket_id)
+        seen, cursor, changed = await _sweep(a, None, change, ticket_id)
+        require(changed, "'changes_config' gives no page after the one with 'ticket_id'")
+        lost = sorted(set(before) - set(seen))
+        require(not lost, f"a change between two pages hid the tickets {', '.join(lost)}")
+        later, _, _ = await _sweep(a, cursor, None, ticket_id)
+        now = await a.get_ticket_version(ticket_id)
+        require({**seen, **later}[ticket_id] == now, "a change between two pages is missing")
+
+    await with_adapter(target, run, target.changes_config)
     return "passed"
