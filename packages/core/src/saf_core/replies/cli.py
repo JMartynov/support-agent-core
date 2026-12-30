@@ -1,6 +1,7 @@
 """``saf-cli reply …``: the approver's side of customer replies (docs/customer-replies.md).
 
-``register``, ``approve`` and ``resolve`` need a person: an interactive terminal and a passphrase.
+``approve``, ``resolve`` and what changes the approvers (``approver_desk``) need a person: an
+interactive terminal and a passphrase.
 There is no option, variable or file to pass the passphrase, and no "yes" flag. ``test-approve`` is
 the scripted approver: it works only when configured, and only for test targets of the adapter.
 ``edit``, ``reject`` and ``cancel`` send nothing and need neither.
@@ -14,13 +15,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import getpass
 import json
 import re
 import secrets
 import sys
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -31,19 +30,23 @@ from saf_storage_sqlite import init_db
 from ..config import SafConfig, load_config, load_configured_adapter, load_core_settings
 from ..knowledge.engine import KnowledgeEngine
 from ..llm_router.kill_switch import OrgKillSwitch
-from ..models import AuthContext
 from ..reliability.audit_trail import AuditTrailWriter
 from ..reliability.ledger import ExecutionLedger, InProgressError, utc_clock
-from .approvers import MIN_PASSPHRASE, ApproverFile, PersonApprover, ScriptedApprover
+from . import approver_desk
+from .approver_desk import ApproverDesk, unlock
+from .approvers import PersonApprover, ScriptedApprover
 from .characters import MOST_NAMED, code_point
 from .config import RepliesConfig, load_replies_config
+from .console import Console as Console
+from .console import UsageError as UsageError
+from .console import identity as identity
 from .desk import DECISION_TYPE, ReplyDesk, ReplyRecords
 from .gate import ReplyGate, ReplyRules
 from .models import UNSETTLED, Draft, ReplyRefused, ReplyState
-from .screen import MIN_COLUMNS, approver_line, doubt_lines, pages, review_lines
+from .rights import to_send
+from .screen import doubt_lines, pages, review_lines
 from .sender import Confirmation, ReplySender, Review
 from .store import ReplyStore
-from .terminal import columns, is_terminal
 
 _DONE = frozenset({ReplyState.SENT, ReplyState.CANCELLED})
 _NEXT = {
@@ -63,36 +66,6 @@ _REMARKS = {
 _ALSO_WHEN_OFF = ("check", "resolve")
 _REASON = re.compile(r"[a-z][a-z0-9_]{0,39}")
 _MAX_FILE = 64 * 1024
-
-
-class UsageError(Exception):
-    pass
-
-
-@dataclass(frozen=True)
-class Console:
-    """The terminal, replaceable in tests."""
-
-    interactive: Callable[[], bool] = is_terminal
-    passphrase: Callable[[str], str] = getpass.getpass
-    write: Callable[[str], None] = print
-    ask: Callable[[str], str] = input
-    columns: Callable[[], int | None] = columns
-
-    def require_person(self) -> None:
-        if not self.interactive():
-            raise ReplyRefused("needs_an_interactive_terminal")
-
-    def require_width(self) -> None:
-        """In a narrow window a text could imitate the lines of the screen."""
-        width = self.columns()
-        if width is None or width < MIN_COLUMNS:
-            found = f"has {width} columns" if width else "does not tell its width"
-            self.write(
-                f"This window {found}. Approving needs at least {MIN_COLUMNS} columns, so that no "
-                "line is broken. Nothing was sent. Use a wider window and start again."
-            )
-            raise ReplyRefused("terminal_too_narrow" if width else "terminal_width_unknown")
 
 
 def _stages(draft: Draft, records: ReplyRecords) -> dict[str, Any]:
@@ -125,16 +98,6 @@ def _summary(draft: Draft, records: ReplyRecords) -> dict[str, Any]:
         "stages": _stages(draft, records),
     }
     return {name: value for name, value in fields.items() if value is not None}
-
-
-def identity(config: SafConfig) -> tuple[AuthContext, Path]:
-    """Tenant, scopes and database of the ``mcp`` section, which the preparing server uses too."""
-    section = (config.model_extra or {}).get("mcp")
-    if not isinstance(section, Mapping) or not section.get("tenant_id"):
-        raise UsageError("saf.yaml needs an 'mcp' section with tenant_id")
-    scopes = tuple(str(s) for s in section.get("acl_scopes") or ())
-    auth = AuthContext(tenant_id=str(section["tenant_id"]), acl_scopes=scopes)
-    return auth, config.base_dir / str(section.get("database", "saf_mcp.sqlite"))
 
 
 def build_sender(
@@ -205,58 +168,6 @@ def same_settings(path: Path | None, config: SafConfig) -> None:
         raise ReplyRefused("settings_changed")
 
 
-@dataclass(frozen=True)
-class ApproverDesk:
-    """Where approvers register and unlock their key, and how that is recorded."""
-
-    config: SafConfig
-    approvers: ApproverFile
-    console: Console
-    decision_type: str  # of the audit records
-
-
-def unlock(desk: ApproverDesk, who: str, prompt: str) -> PersonApprover:
-    """A renewed key is recorded."""
-    passphrase = desk.console.passphrase(prompt)
-    if not passphrase:
-        raise ReplyRefused("not_approved")
-
-    def note_renewal(old: str, new: str) -> None:
-        auth, database = identity(desk.config)
-        reasons = [f"approver:{who}", f"key_before:{old}", f"key_after:{new}"]
-        record = {"action": "approver_key_renewal", "reasons": reasons, "approved_by": who}
-        AuditTrailWriter(init_db(database)).append(auth.tenant_id, desk.decision_type, record)
-
-    approver = desk.approvers.unlock(who, passphrase, note_renewal)
-    desk.console.write(approver_line(approver))
-    return approver
-
-
-def register(desk: ApproverDesk, name: str, by: str | None) -> int:
-    """``name``: the new approver; ``by``: the existing one who vouches."""
-    approvers, console = desk.approvers, desk.console
-    console.require_person()
-    voucher = None
-    if not approvers.is_empty():
-        if not by:
-            raise ReplyRefused("existing_approver_needed")
-        prompt = f"Passphrase of {by}, who vouches: "
-        voucher = unlock(desk, by, prompt)
-    first = console.passphrase(f"New passphrase ({MIN_PASSPHRASE}+ characters): ")
-    if console.passphrase("Repeat the passphrase: ") != first:
-        raise ReplyRefused("passphrases_differ")
-    approvers.require_new(name, first, voucher)
-    auth, database = identity(desk.config)
-    audit = AuditTrailWriter(init_db(database))
-    # Before the file: a registration nobody can trace must not exist.
-    record = {"action": "approver_registration", "reasons": [f"approver:{name}"]}
-    vouched_by = voucher.approver_id if voucher else "first_approver"
-    audit.append(auth.tenant_id, desk.decision_type, {**record, "approved_by": vouched_by})
-    fingerprint = approvers.register(name, first, voucher)
-    console.write(json.dumps({"ok": True, "approver": name, "key": fingerprint}))
-    return 0
-
-
 class _Commands:
     def __init__(self, config: SafConfig, args: argparse.Namespace, console: Console) -> None:
         self.args = args
@@ -266,13 +177,11 @@ class _Commands:
         if not self.replies.enabled and args.command not in _ALSO_WHEN_OFF:
             raise ReplyRefused("customer_replies_not_configured")
         self.config = config
-        self.desk = ApproverDesk(
-            config, ApproverFile(self.replies.approver_file), console, DECISION_TYPE
-        )
+        self.desk = ApproverDesk(config, self.replies.approver_file, console, DECISION_TYPE)
 
     def run(self) -> int:
-        if self.args.command == "register":
-            return register(self.desk, self.args.approver, self.args.by)
+        if self.args.command in approver_desk.COMMANDS:
+            return approver_desk.run(self.desk, self.args)
         return asyncio.run(self._with_sender())
 
     async def _with_sender(self) -> int:
@@ -333,6 +242,8 @@ class _Commands:
         review = await sender.review(self.args.reply_id)
         self.console.require_width()
         show(self.console, review_lines(review))
+        needed = to_send(doubt.label for doubt in review.doubts)
+        self.desk.require_stated(self.args.approver, needed)
         confirmed = _confirmed(self.console, review)
         self.console.require_width()
         approver = self._unlock("Passphrase to approve and send (empty to stop): ")
@@ -375,8 +286,8 @@ class _Parser(argparse.ArgumentParser):
 def _parser() -> _Parser:
     parser = _Parser(prog="saf-cli reply", description=(__doc__ or "").split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    approver_desk.add_commands(commands)
     help_texts = {
-        "register": "add an approver (interactive)",
         "list": "show prepared and past replies (never their text)",
         "approve": "read one prepared reply, approve it and send it (interactive)",
         "test-approve": "scripted approval for test targets only",
@@ -389,7 +300,6 @@ def _parser() -> _Parser:
         "purge": "remove expired texts and old rows",
     }
     options: dict[str, tuple[str, dict[str, Any]]] = {
-        "register": ("--by", {"help": "existing approver who vouches (from the second on)"}),
         "list": ("--ticket", {}),
         "edit": ("--text-file", {"required": True, "type": Path}),
         "reject": ("--reason", {"required": True, "help": "short label, e.g. wrong_answer"}),
@@ -398,9 +308,9 @@ def _parser() -> _Parser:
     for name, text in help_texts.items():
         command = commands.add_parser(name, help=text)
         command.add_argument("--config", type=Path, help="saf.yaml (default: SAF_CONFIG)")
-        if name not in ("register", "purge", "list"):
+        if name not in ("purge", "list"):
             command.add_argument("--reply-id", required=True)
-        if name in ("register", "approve", "resolve"):
+        if name in ("approve", "resolve"):
             command.add_argument("--approver", required=True, help="opaque staff id")
         if name in options:
             flag, settings = options[name]

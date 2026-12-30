@@ -1,9 +1,10 @@
-"""``saf-cli kb approve`` and ``kb register``: a person makes a draft article active.
+"""``saf-cli kb approve`` and the approvers of ``kb``: a person makes a draft article active.
 
-It needs an interactive terminal and the passphrase of a registered approver, the same people as
-for customer replies. There is no option, variable or file to pass the passphrase and no "yes" flag,
-so a program that can start commands cannot approve its own draft. Without a registered approver
-nothing is approved. Not covered: a program that can write to the database file itself.
+It needs an interactive terminal and the passphrase of a registered approver with the right
+``approve_articles``, in the same file as for customer replies. There is no option, variable or file
+to pass the passphrase and no "yes" flag, so a program that can start commands cannot approve its
+own draft. Without a registered approver nothing is approved. Not covered: a program that can write
+to the database file itself.
 """
 
 from __future__ import annotations
@@ -15,18 +16,13 @@ from saf_storage_sqlite import Database
 
 from ..config import SafConfig, load_config
 from ..memory.clock import parse_iso
-from ..replies.approvers import ApproverFile, PersonApprover
-from ..replies.cli import (
-    ApproverDesk,
-    Console,
-    UsageError,
-    identity,
-    register,
-    same_settings,
-    show,
-    unlock,
-)
+from ..replies import approver_desk
+from ..replies.approver_desk import ApproverDesk, unlock
+from ..replies.approvers import PersonApprover
+from ..replies.cli import same_settings, show
+from ..replies.console import Console, UsageError, identity
 from ..replies.models import ReplyRefused
+from ..replies.rights import APPROVE_ARTICLES
 from ..replies.screen import field_lines, framed
 from .article_drafts import load_article_drafts_config
 from .article_text import with_codes
@@ -62,11 +58,12 @@ INTERNAL = "internal: for staff only"
 def _desk(config: SafConfig, console: Console) -> ApproverDesk:
     file = load_article_drafts_config(config).approver_file
     assert file is not None
-    return ApproverDesk(config, ApproverFile(file), console, DECISION_TYPE)
+    return ApproverDesk(config, file, console, DECISION_TYPE)
 
 
-def register_approver(args: argparse.Namespace, console: Console) -> int:
-    return register(_desk(load_config(args.config), console), args.approver, args.by)
+def approver_command(args: argparse.Namespace, console: Console) -> int:
+    """``register``, ``rights`` and the others of ``approver_desk``."""
+    return approver_desk.run(_desk(load_config(args.config), console), args)
 
 
 def _database(args: argparse.Namespace, config: SafConfig) -> tuple[str, Path]:
@@ -111,7 +108,9 @@ def _screen(item: dict[str, object], args: argparse.Namespace) -> list[str]:
 
 def _approver(desk: ApproverDesk, who: str) -> PersonApprover:
     """The one place where a person proves to be an approver of articles."""
-    return unlock(desk, who, "Passphrase to approve this article (empty to stop): ")
+    approver = unlock(desk, who, "Passphrase to approve this article (empty to stop): ")
+    desk.approvers.require(approver, [APPROVE_ARTICLES])
+    return approver
 
 
 def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
@@ -121,9 +120,11 @@ def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
     desk = _desk(config, console)
     if desk.approvers.is_empty():
         raise ReviewValidationError(NO_APPROVER)
+    desk.require_stated(args.approver, [APPROVE_ARTICLES])
     if not database.is_file():
         raise UsageError("database not found")
     queue = ReviewQueue(Database(database), staging_path=args.staging_file)
+    queue.approvers = desk.approvers
     queue.check_staging()
     item = _draft(queue, tenant, args)
     show(console, _screen(item, args))
@@ -132,7 +133,7 @@ def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
     same_settings(args.config, config)
     if queue.show(tenant, args.id) != item:
         raise ReplyRefused("draft_changed")
-    return queue.approve(tenant, args.id, _approval(args, approver))
+    return queue.approve(tenant, args.id, _approval(args), approver)
 
 
 def _draft(queue: ReviewQueue, tenant: str, args: argparse.Namespace) -> dict[str, object]:
@@ -143,17 +144,11 @@ def _draft(queue: ReviewQueue, tenant: str, args: argparse.Namespace) -> dict[st
     return item
 
 
-def _approval(args: argparse.Namespace, approver: PersonApprover | None = None) -> Approval:
-    proof = (
-        (f"approver:{approver.approver_id}", f"approver_key:{approver.fingerprint}")
-        if approver
-        else ()
-    )
+def _approval(args: argparse.Namespace) -> Approval:
     return Approval(
         reviewer=args.reviewer,
         effective_from=parse_iso(args.effective_from),
         effective_to=parse_iso(args.effective_to) if args.effective_to else None,
         product_version=args.product_version,
         visibility="public" if args.public else None,
-        proof=proof,
     )

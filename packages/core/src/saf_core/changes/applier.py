@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import hmac
 import logging
+import math
 import uuid
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from functools import partial
 
 from saf_adapter_sdk import (
     AdapterError,
@@ -45,8 +47,9 @@ from ..reliability.ledger import (
     payload_hash,
 )
 from ..reliability.reconciler import HumanReviewRequest, ReconcileSettings, WriteReconciler
-from ..replies.approvers import PersonApprover
+from ..replies.approvers import ApproverFile, PersonApprover
 from ..replies.models import ReplyRefused
+from ..replies.rights import to_change
 from .config import ChangesConfig
 from .models import (
     UNSETTLED,
@@ -96,6 +99,10 @@ class _NoQueue:
         return None
 
 
+def _fields(plan: MetadataPlan) -> list[str]:
+    return [change.field for change in plan.changes]
+
+
 def _new_values(plan: MetadataPlan, field: str) -> list[str]:
     return [change.new_value for change in plan.changes if change.field == field]
 
@@ -131,6 +138,7 @@ class ChangeApplier:
         self.ledger = ledger
         self.config = config
         self._recheck = recheck
+        self._approvers = ApproverFile(config.approver_file)
 
     # ------------------------------------------------------------------ switches
     def require_enabled(self) -> None:
@@ -160,6 +168,10 @@ class ChangeApplier:
         off = [name for name in draft.fields if name not in self.config.fields]
         if off:
             raise ReplyRefused(*(f"field_not_enabled:{name}" for name in off))
+
+    def _require_right(self, approver: PersonApprover, fields: Iterable[str]) -> None:
+        """From the approver file, whatever the object says."""
+        self._approvers.require(approver, to_change(fields))
 
     # ------------------------------------------------------------------ approve
     async def review(self, change_id: str) -> ChangeReview:
@@ -235,9 +247,11 @@ class ChangeApplier:
     def approve(self, review: ChangeReview, approver: PersonApprover) -> ChangeApproval:
         """Record the approval of exactly the reviewed change. Changes nothing."""
         draft = self._prepared(review.draft.change_id)
+        self._require_right(approver, _fields(review.plan))
         self._require_target(review.display)
         now = self.records.now()
-        if not 0 <= (now - review.shown_at).total_seconds() <= self.config.review_ttl_sec:
+        read_for = (now - review.shown_at).total_seconds()
+        if not 0 <= read_for <= self.config.review_ttl_sec:
             raise ReplyRefused("review_expired")
         approval = ChangeApproval(
             approval_id=f"approval_{uuid.uuid4().hex}",
@@ -253,7 +267,8 @@ class ChangeApplier:
             expires_at=now + timedelta(seconds=self.config.approval_ttl_sec),
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
-        self._record(draft, "change_approved", approval, review.display)
+        about = _about(approval, review.display)
+        self.records.record(draft, "change_approved", **about, decision_seconds=math.ceil(read_for))
         self.records.store.add_approval(approval)
         return approval
 
@@ -271,6 +286,8 @@ class ChangeApplier:
             plan = await self._plan(draft, approval.version_token)
             port = await self._port()
             display = await port.describe_metadata_change(draft.ticket_id, plan.changes)
+            # again: they may have been taken away
+            self._require_right(approver, _fields(plan))
             self._require_target(display)
             now = (display.is_test_target, display.system_id)
             if now != (approval.test_target, approval.system_id):
@@ -280,11 +297,12 @@ class ChangeApplier:
             raise
         self.records.store.consume(approval, self.records.now())
         try:
-            self._record(draft, "change_applying", approval, display)
+            self.records.record(draft, "change_applying", **_about(approval, display))
         except BaseException:  # no audit record, no change
             self._settle(draft, Outcome(S.PREPARED, "audit_failed"), {S.APPLYING})
             raise
-        return await self._write(draft, approval, plan)
+        may_still = partial(self._require_right, approver, _fields(plan))
+        return await self._write(draft, approval, plan, may_still)
 
     def _authorised(
         self, approval_id: str, approver: PersonApprover
@@ -316,7 +334,11 @@ class ChangeApplier:
         return draft
 
     async def _write(
-        self, draft: ChangeDraft, approval: ChangeApproval, plan: MetadataPlan
+        self,
+        draft: ChangeDraft,
+        approval: ChangeApproval,
+        plan: MetadataPlan,
+        may_still: Callable[[], None],
     ) -> ChangeDraft:
         port = await self._port()
         done: list[bool] = []
@@ -330,12 +352,13 @@ class ChangeApplier:
         )
 
         def still_allowed() -> None:
-            """The last look at the settings, the switch, the clock and the state."""
+            """The last look at the settings, the switch, the clock, the state and the rights."""
             self.require_enabled()
             self._require_usable(approval)
             state = self.records.draft(draft.change_id).state
             if state != S.APPLYING:
                 raise ReplyRefused("no_longer_applying", f"state:{state}")
+            may_still()
 
         async def action(_correlation_id: str) -> str:
             still_allowed()
@@ -426,6 +449,7 @@ class ChangeApplier:
         draft = self.records.draft(change_id)
         if draft.state != S.AMBIGUOUS:
             raise ReplyRefused("change_not_ambiguous")
+        self._require_right(approver, draft.fields)
         self.ledger.transition(
             self._key(draft), L.SUCCEEDED if applied else L.FAILED, {L.AMBIGUOUS}
         )
@@ -490,14 +514,12 @@ class ChangeApplier:
             log.error("audit record of a ticket change failed: %s", type(exc).__name__)
         return now
 
-    def _record(
-        self, draft: ChangeDraft, action: str, approval: ChangeApproval, display: ChangeDisplay
-    ) -> None:
-        target = "test_target" if display.is_test_target else "live_ticket"
-        reasons = [target, *filter(None, [display.test_target_basis])]
-        self.records.record(
-            draft, action, approved_by=approval.approver_id, mode="person", reasons=reasons
-        )
+
+def _about(approval: ChangeApproval, display: ChangeDisplay) -> dict[str, object]:
+    """For the audit trail: who approved, and for what kind of target."""
+    target = "test_target" if display.is_test_target else "live_ticket"
+    reasons = [target, *filter(None, [display.test_target_basis])]
+    return {"approved_by": approval.approver_id, "mode": "person", "reasons": reasons}
 
 
 @dataclass(frozen=True)

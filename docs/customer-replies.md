@@ -66,11 +66,70 @@ Then register yourself in your own terminal. Use an opaque staff id, not a name 
 
 ```bash
 saf-cli reply register --approver staff_12 --config saf.yaml
-saf-cli reply register --approver staff_15 --by staff_12 --config saf.yaml   # every further approver
+saf-cli reply register --approver staff_15 --by staff_12 --may approve_replies --config saf.yaml   # every further one
 ```
 
 Write down the key fingerprint that is printed. It is shown with the registration date at every approval; if it differs,
 stop and tell your administrator. Every registration is recorded in the audit trail.
+
+### What an approver may do
+
+[proposed] The first approver gets every right; fewer cannot be chosen there. Everybody else gets only what `--may` names, once for each right, and only
+what the person behind `--by` has. Without `--may` they are registered but can approve nothing.
+
+| Right | Allows |
+| --- | --- |
+| `approve_replies` | Approve and send replies without a marked passage |
+| `confirm:<label>` | Also confirm this kind of marked passage; the labels are in [section 2](#2-approve-a-reply). `confirm:every`: all kinds, also those of later versions |
+| `change:<field>` | Approve a change of `status_ref`, `priority_ref`, `group_ref` or `assigned_staff_ref`. `change:every`: all fields |
+| `release_pictures` | Release a picture for Claude |
+| `approve_articles` | Approve a [draft article](article-drafts.md) |
+| `register_others` | Register and remove approvers, and give the rights that this person has |
+| `all` | All of these |
+
+Which person needs which right is your decision. No right opens a stop topic or a real customer.
+
+```bash
+saf-cli reply approvers --config saf.yaml                                           # who may do what, as the file says
+saf-cli reply rights --approver staff_15 --by staff_12 --may approve_replies --may confirm:claimed_action --config saf.yaml
+saf-cli reply unregister --approver staff_15 --by staff_12 --config saf.yaml        # works without staff_15
+```
+
+`rights` **replaces** the whole list. It asks for both passphrases, because only the key of `staff_15` can sign their rights. To
+take rights away from somebody who is absent, use `unregister`. The same commands exist under `saf-cli change`,
+`saf-cli picture` and `saf-cli kb`, for the same file. All changes are in the audit trail.
+
+**At least one approver must always have every right** (`nobody_left_with_every_right`). Before that person leaves, give
+all rights to somebody else. Two people with every right are safer than one: nobody can restore a lost passphrase. If the
+only one loses it, the technical owner moves the approver file away and everybody registers again.
+
+If you may not approve a text, the window says what is missing and who may, before it asks for a passphrase.
+
+**After an update from a version without rights,** an old entry allows nothing (`approver_rights_not_confirmed`). Each
+person confirms their entry once and names what they need. **The first one must keep every right:**
+
+```bash
+saf-cli reply confirm-rights --approver staff_12 --may all --config saf.yaml
+```
+
+**Make the approver file writable for the technical owner only.** The program notices if somebody changes another
+person's rights by hand. It does **not** stop an approver who can write the file from giving themselves more
+([details](adr/ADR-013-customer-replies.md#10-limits-for-each-approver-proposed)).
+
+`approver_had_rights_before`: the audit trail says that this entry had rights already. Possible causes:
+
+- Somebody removed the rights from the file. Find out who changed it.
+- An old approver file (version 1) was put back from a backup.
+- The program was stopped while it saved the confirmation.
+- The same entry is a copy in a second approver file, for example one for replies and one for articles, and was confirmed there.
+
+Another approver who has these rights gives them again with `rights --by`. **If there is nobody,** the technical owner moves
+the approver file away, and everybody registers again.
+
+`approver_file_not_writable`: nothing was changed. The file is read-only, or open in another program. Try again after that.
+`audit_trail_not_found`: `mcp.database` in `saf.yaml` names a database that does not exist, or its folder is missing; `confirm-rights` does not create
+it. `audit_trail_not_available`: the database is damaged or from a newer version, or a command that only
+records, such as `register`, finds no folder for it.
 
 ### Keep the sending credential away from the model
 
@@ -224,6 +283,11 @@ places: change the text); `rules_changed` (the program was
 updated: approve again); `not_a_test_target` (see
 `test_targets_only`); `approver_file_unreadable`; `approver_file_from_newer_version` or
 `approval_from_newer_version` (a newer version of the program wrote it: update this one, never delete the version);
+`approver_may_not:…` (this right is missing: ask one of the persons that the window names); `cannot_give:…` (you do not have it
+yourself); `approver_rights_not_confirmed` (see [the rights](#what-an-approver-may-do)); `approver_rights_not_valid` (the entry was
+changed by hand, or its key was renewed in another window: start again, and if it stays, tell the technical owner, look
+into the audit trail, and use `unregister` and `register`); `nobody_left_with_every_right`, `approver_had_rights_before`,
+`approver_file_not_writable`, `audit_trail_not_found` and `audit_trail_not_available` (see [the rights](#what-an-approver-may-do));
 `unusual_characters`
 (only English letters and common signs are allowed); `in_progress` (another process is sending it; run `check` later);
 `reply_store_key_missing_or_damaged` (see section 6); `customer_replies_off` (switch is off); `needs_an_interactive_terminal`.
@@ -242,12 +306,15 @@ agent yet, the next unattended run still writes that one note.
 Set `customer_replies_enabled: false` for the tenant. It is read again immediately before each send. Internal notes
 keep working. `saf-cli reply cancel --reply-id …` withdraws one reply.
 
-**The approver file** has format version 1. A key that this program does not know, in an entry or at the top level with
-a `$` in front, stays when the file is saved, but has no effect. A later format has `"$version": 2` or higher, and this
-program refuses the whole file. So a future limit for an approver needs a new version; an older program must not ignore it.
+**The approver file** has format version 2 (`"$version": 2`). An older program refuses it. A key that this program does not
+know, in an entry or at the top level with a `$` in front, stays when the file is saved, but has no effect. A later format
+has a higher version, and this program refuses the whole file. So a further limit for an approver needs a new version; an
+older program must not ignore it.
 
-If a passphrase may be known to someone else, remove your entry from the approver file, register again, and replace
-the sending credential.
+If a passphrase may be known to someone else, let another approver remove your entry with `unregister`, register again, and
+replace the sending credential. The other person needs `register_others`. If
+your entry is the only one with every right, they need every right (`all`) first: give it with `rights`, or register somebody with
+`--may all`. Otherwise the removal is refused (`nobody_left_with_every_right`).
 
 ## 5. Test runs without a person
 

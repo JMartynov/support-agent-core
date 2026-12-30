@@ -35,7 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from saf_storage_sqlite import Database
 
@@ -49,8 +49,12 @@ from ..memory.subject_links import (
     subject_of_feedback,
 )
 from ..reliability.audit_trail import AuditTrailWriter
+from ..replies.rights import APPROVE_ARTICLES
 from .article_text import unseen, with_line_breaks
 from .engine import QUEUE_PREFIX, one_form
+
+if TYPE_CHECKING:  # the MCP server loads this module, and must not load the approvers
+    from ..replies.approvers import ApproverFile, PersonApprover
 
 STAGING_EVAL_SET = "kb_candidates_staging_v1"
 StatusFilter = Literal["draft", "active", "deprecated", "all"]
@@ -153,8 +157,6 @@ class Approval:
     product_version: str | None = None
     #: ``None``: as proposed. A public article can support a reply to a customer.
     visibility: Literal["public", "internal"] | None = None
-    #: Who proved to be the approver: labels for the audit trail.
-    proof: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -291,6 +293,8 @@ class ReviewQueue:
         staging_path: Path | None = None,
     ) -> None:
         self._db = db
+        #: Set it before ``approve``; nothing else needs it.
+        self.approvers: ApproverFile | None = None
         self._clock = clock
         self._audit = audit or AuditTrailWriter(db)
         self.staging_path = staging_path
@@ -498,11 +502,20 @@ class ReviewQueue:
                 "the staging file must be a .jsonl file inside its directory"
             )
 
-    def approve(self, tenant_id: str, chunk_id: str, approval: Approval) -> KbCandidate:
-        """Does not check who calls it: ``approval_cli`` asks for the approver's passphrase."""
+    def _require_approver(self, approver: PersonApprover) -> None:
+        if self.approvers is None:
+            raise ReviewValidationError("approving needs the approver file")
+        self.approvers.require(approver, [APPROVE_ARTICLES])
+
+    def approve(
+        self, tenant_id: str, chunk_id: str, approval: Approval, approver: PersonApprover
+    ) -> KbCandidate:
+        """``approver`` has the right in the approver file, whatever the object says;
+        ``ReplyRefused`` otherwise. ``approval_cli`` asks for the passphrase."""
         start, end = check_approval(approval)
         self.check_staging()
         with self._tx() as conn:
+            self._require_approver(approver)
             candidate = self._transition(conn, tenant_id, chunk_id, "draft")
             row_id = candidate.id
             conn.execute(
@@ -536,10 +549,11 @@ class ReviewQueue:
                     tenant_id, approved.chunk_id, approved.subject_ref, self.staging_path
                 )
                 record_export(conn, export)
+        proof = (f"approver:{approver.approver_id}", f"approver_key:{approver.fingerprint}")
         self._audit_decision(
             tenant_id,
             approved,
-            _Decision("kb_approve", "active", approval.reviewer, approval.proof),
+            _Decision("kb_approve", "active", approval.reviewer, proof),
         )
         try:
             self._export(approved, body)

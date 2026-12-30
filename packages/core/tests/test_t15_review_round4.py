@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from article_testkit import approve_as_person
+from article_testkit import approve_as_person, approve_directly
 from saf_core.knowledge import review_queue as review_queue_module
 from saf_core.knowledge.review_queue import (
     Approval,
@@ -83,7 +83,7 @@ def test_tc_15_09_decision_cannot_reach_a_draft_that_reused_the_row_id(
     assert approve_as_person(_kb(db, "approve", "--id", str(seen.id), *approve)) == 1
     assert "chunk id" in _out(capsys)["error"]  # row ids are refused
     with pytest.raises(CandidateNotFoundError):
-        q.approve(T, seen.chunk_id, Approval("lead_support", NOW))
+        approve_directly(q, T, seen.chunk_id, Approval("lead_support", NOW))
     assert q.get(T, unseen.chunk_id).status == "draft"
 
 
@@ -96,7 +96,7 @@ def test_tc_15_09_reproposal_at_the_same_instant_gets_a_new_chunk_id(db: Databas
     second = q.propose(T, fid, Proposal(title="A2", body="B2.", acl_scope="support")).chunk_id
     assert second != first
     with pytest.raises(CandidateNotFoundError):
-        q.approve(T, first, Approval("lead_support", NOW))
+        approve_directly(q, T, first, Approval("lead_support", NOW))
 
 
 # --------------------------------------------------------------------------- guard

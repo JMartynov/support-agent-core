@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import math
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -44,7 +45,7 @@ from ..reliability.ledger import (
 )
 from ..reliability.reconciler import HumanReviewRequest, ReconcileSettings, WriteReconciler
 from ..reliability.sent_replies import ACTION_TYPE, reply_step_key
-from .approvers import Approver
+from .approvers import Approver, ApproverFile, ScriptedApprover
 from .checks import TextFindings
 from .config import RepliesConfig
 from .desk import ReplyRecords
@@ -59,6 +60,7 @@ from .models import (
     Target,
     exact_hash,
 )
+from .rights import to_send
 from .store import Counts, Outcome
 
 log = logging.getLogger(__name__)
@@ -129,6 +131,7 @@ class ReplySender:
         self.ledger = ledger
         self.config = config
         self._same_settings = recheck
+        self._approvers = ApproverFile(config.approver_file)
         self._egress: EgressGuards | None = None
 
     # ------------------------------------------------------------------ approve
@@ -166,6 +169,12 @@ class ReplySender:
         test_only = self.config.reaches_only_test_targets
         return approver.allows(context) and (context.is_test_target or not test_only)
 
+    def _require_right(self, approver: Approver, doubts: Sequence[Finding]) -> None:
+        """Of a person: from the approver file, whatever the object says. The test script has no
+        entry there; ``allows`` and ``may_confirm`` are its limits."""
+        if type(approver) is not ScriptedApprover:
+            self._approvers.require(approver, to_send(_labels(doubts)))
+
     def approve(
         self, review: Review, approver: Approver, confirmed: Sequence[Confirmation] = ()
     ) -> Approval:
@@ -178,6 +187,7 @@ class ReplySender:
         draft = self._prepared(review.draft.reply_id)
         if draft.text_hash != exact_hash(review.text):
             raise ReplyRefused("text_changed")
+        self._require_right(approver, review.doubts)
         if not self._allowed(approver, review.context):
             raise ReplyRefused("not_a_test_target")
         _require_answers(review, approver, confirmed)
@@ -200,7 +210,9 @@ class ReplySender:
             rules_version=RULES_VERSION,
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
-        self._record(draft, "reply_approved", approval, review.context)
+        seconds = None if approver.scripted else math.ceil(read_for)
+        about = _about(approval, review.context)
+        self.records.record(draft, "reply_approved", **about, decision_seconds=seconds)
         self.records.store.add_approval(approval)
         return approval
 
@@ -211,7 +223,9 @@ class ReplySender:
         try:
             context = await self._context(draft)
             found = await self._recheck(draft, approval.target, context)
-            may_confirm = approver.may_confirm(context, found.only_supported_skips)
+            self._require_right(approver, found.doubts)  # again: it may have been taken away
+            labels = _labels(found.doubts)
+            may_confirm = approver.may_confirm(context, found.only_supported_skips, labels)
             _require_confirmed(approval, found.doubts, may_confirm)
             if not self._allowed(approver, context):
                 raise ReplyRefused("not_a_test_target")
@@ -220,13 +234,14 @@ class ReplySender:
             raise
         self.records.store.consume(approval, self.records.now())
         try:
-            self._record(draft, "reply_sending", approval, context)
+            self.records.record(draft, "reply_sending", **_about(approval, context))
         except BaseException:  # no audit record, no message
             self.records.store.settle(
                 draft, Outcome(S.PREPARED, "audit_failed"), {S.SENDING}, self.records.now()
             )
             raise
-        return await self._post(draft, approval, context)
+        may_still = partial(self._require_right, approver, approval.confirmed)
+        return await self._post(draft, approval, context, may_still)
 
     def _authorised(self, approval_id: str, approver: Approver) -> tuple[Approval, Draft]:
         approval = self.records.store.approval(self.records.tenant_id, approval_id)
@@ -315,7 +330,13 @@ class ReplySender:
         )
         return [reason for changed, reason in checks if changed]
 
-    async def _post(self, draft: Draft, approval: Approval, context: ReplyContext) -> Draft:
+    async def _post(
+        self,
+        draft: Draft,
+        approval: Approval,
+        context: ReplyContext,
+        may_still: Callable[[], None],
+    ) -> Draft:
         port = await self.gate.port()
         refs: list[ReplyRef] = []
         request = ReplyRequest(
@@ -333,11 +354,12 @@ class ReplySender:
         )
 
         def still_allowed() -> None:
-            """The last look at the settings, the switch, the clock and the state."""
+            """The last look at the settings, the switch, the clock, the state and the rights."""
             self._same_settings()
             self.gate.require_enabled()
             self._require_usable(approval)
             self._require_sending(draft)
+            may_still()
 
         async def action(_correlation_id: str) -> str:
             still_allowed()
@@ -438,6 +460,7 @@ class ReplySender:
         draft = self.records.draft(reply_id)
         if draft.state != S.AMBIGUOUS or approver.scripted:
             raise ReplyRefused("reply_not_ambiguous")
+        self._require_right(approver, ())
         to = L.SUCCEEDED if delivered else L.FAILED
         self.ledger.transition(self._key(draft), to, {L.AMBIGUOUS})
         outcome = Outcome(S.SENT if delivered else S.NOT_SENT, "settled_by_person")
@@ -496,13 +519,17 @@ class ReplySender:
             log.error("audit record of a customer reply failed: %s", type(exc).__name__)
         return done
 
-    def _record(self, draft: Draft, action: str, approval: Approval, context: ReplyContext) -> None:
-        mode = "scripted_test" if approval.scripted else "person"
-        target = "test_target" if context.is_test_target else "live_customer"
-        reasons = [target, *filter(None, [context.test_target_basis])]
-        reasons += _confirmations(approval)
-        who = approval.approver_id
-        self.records.record(draft, action, approved_by=who, mode=mode, reasons=reasons)
+
+def _about(approval: Approval, context: ReplyContext) -> dict[str, object]:
+    """For the audit trail: who approved, and for what kind of recipient."""
+    mode = "scripted_test" if approval.scripted else "person"
+    target = "test_target" if context.is_test_target else "live_customer"
+    reasons = [target, *filter(None, [context.test_target_basis]), *_confirmations(approval)]
+    return {"approved_by": approval.approver_id, "mode": mode, "reasons": reasons}
+
+
+def _labels(doubts: Sequence[Finding]) -> tuple[str, ...]:
+    return tuple(found.label for found in doubts)
 
 
 def _confirmations(approval: Approval) -> list[str]:
@@ -516,7 +543,8 @@ def _confirmations(approval: Approval) -> list[str]:
 
 def _require_answers(review: Review, approver: Approver, confirmed: Sequence[Confirmation]) -> None:
     """Every question of exactly this display was answered, in order, by somebody who may."""
-    may_confirm = approver.may_confirm(review.context, review.only_supported_skips)
+    labels = _labels(review.doubts)
+    may_confirm = approver.may_confirm(review.context, review.only_supported_skips, labels)
     if review.doubts and not may_confirm:
         raise ReplyRefused("doubtful_wording_needs_a_person")
     if tuple(confirmed) != review.questions:

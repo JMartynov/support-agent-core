@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 import yaml
-from h07_testkit import ALICE, BOB, TENANT, reply_ticket, run
+from h07_testkit import ALICE, BOB, TENANT, register_approvers, reply_ticket, run
 from saf_adapter_sdk import (
     CanonicalDirectory,
     ChangeDisplay,
@@ -55,7 +55,13 @@ class Bench:
         self.switch = root / "kill_switch.yaml"
         self.switch.write_text(ON, encoding="utf-8")
         self.db = init_db(root / "core.db", fs_type_detector=lambda _p: "ext4")
-        values = {"enabled": True, "fields": FIELDS, "database": root / "changes.db", **config}
+        values = {
+            "enabled": True,
+            "fields": FIELDS,
+            "database": root / "changes.db",
+            "approver_file": register_approvers(root),
+            **config,
+        }
         self.config = ChangesConfig.model_validate(values)
         store = ChangeStore(self.config.database)
         self.records = ChangeRecords(store, AuditTrailWriter(self.db), TENANT, self.clock)

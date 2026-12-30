@@ -8,8 +8,10 @@ from typing import Any
 
 import yaml
 from saf_core.knowledge import review_queue_cli
+from saf_core.knowledge.review_queue import Approval, KbCandidate, ReviewQueue
 from saf_core.replies.approvers import ApproverFile
 from saf_core.replies.cli import Console
+from saf_testkit.approvers import made_up_approvers
 
 PASSPHRASE = "FAKE correct horse battery"  # noqa: S105 - test value
 APPROVER = "staff_alice"
@@ -45,6 +47,16 @@ def register(db: Path) -> None:
     file = ApproverFile(db.parent / "saf_approvers.json")
     if file.is_empty():
         file.register(APPROVER, PASSPHRASE)
+
+
+def approve_directly(
+    queue: ReviewQueue, tenant: str, chunk_id: str, approval: Approval
+) -> KbCandidate:
+    """Without the command, by a registered approver."""
+    path = Path(queue._db.path).parent / "queue_approvers.json"
+    [approver] = made_up_approvers(path, APPROVER)
+    queue.approvers = ApproverFile(path)
+    return queue.approve(tenant, chunk_id, approval, approver)
 
 
 def approve_as_person(argv: Sequence[str]) -> int:

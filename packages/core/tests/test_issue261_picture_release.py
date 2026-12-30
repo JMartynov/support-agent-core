@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 import yaml
-from h07_testkit import START, reply_ticket, run
+from h07_testkit import ALICE, START, reply_ticket, run
 from saf_adapter_sdk import AdapterConfigError
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core import AuthContext, SafConfig
@@ -258,7 +258,7 @@ def test_the_person_must_decide_in_time(b: Bench) -> None:
     look = run(desk.look("t1", "f1"))
     b.now += timedelta(minutes=16)
     with pytest.raises(ReplyRefused, match="review_expired"):
-        desk.release(look, "staff_1")
+        desk.release(look, ALICE)
 
 
 def test_the_script_of_a_test_run_needs_its_own_setting(

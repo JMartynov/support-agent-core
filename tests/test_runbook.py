@@ -37,11 +37,13 @@ from saf_core.reliability.audit_trail import AuditTrailWriter
 from saf_core.reliability.health import check_health
 from saf_core.reliability.ledger import ExecutionLedger, LedgerStatus
 from saf_core.replies import cli as reply_cli
+from saf_core.replies.approvers import ApproverFile
 from saf_core.replies.models import Draft, ReplyState, Target
 from saf_mcp_server.auth import TOKEN_ENV_DEFAULT, McpSection
 from saf_storage_sqlite import Database, init_db
 from saf_storage_sqlite.engine import SCHEMA_VERSION
 from saf_storage_sqlite.errors import NewerDatabaseError
+from saf_testkit.approvers import made_up_approvers
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "runbook.md"
 TEXT = PAGE.read_text(encoding="utf-8")
@@ -412,11 +414,13 @@ def test_the_expected_output_is_what_the_program_prints(
 ) -> None:
     path = tmp_path / "saf_mcp.sqlite"
     db = init_db(path)
+    [approver] = made_up_approvers(tmp_path / "approvers.json", "staff_1")
     queue = ReviewQueue(db)
+    queue.approvers = ApproverFile(tmp_path / "approvers.json")
     feedback = queue.record_feedback("TENANT", Feedback("corrected_draft", {}))
     proposal = Proposal(title="Tip", body="Body.", acl_scope="support")
     kb_id = queue.propose("TENANT", feedback, proposal).chunk_id
-    queue.approve("TENANT", kb_id, Approval("lead", datetime.now(UTC)))
+    queue.approve("TENANT", kb_id, Approval("lead", datetime.now(UTC)), approver)
     conn = db.connect()
     for run, state in (("r1", "DONE"), ("r2", "DONE"), ("r3", "DEAD_LETTER")):
         conn.execute(

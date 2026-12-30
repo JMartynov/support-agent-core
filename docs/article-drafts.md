@@ -15,8 +15,11 @@ The search does not find it until a person has approved it in a terminal window 
      # approver_file: saf_approvers.json   (default: the file of customer_replies)
    ```
 
-2. An approver, once: `saf-cli kb register --approver <staff id> --config <saf.yaml>`. Whoever is registered for customer
-   replies in the same file is an approver already.
+2. An approver, once: `saf-cli kb register --approver <staff id> --config <saf.yaml>`.
+   The first approver has every right. Everybody else needs the
+   [right](customer-replies.md#what-an-approver-may-do) `approve_articles`, also those who approve customer replies
+   already: `saf-cli kb register --approver <staff id> --by <approver> --may approve_articles --config <saf.yaml>`, or
+   `saf-cli kb rights` with the same options for somebody who is registered. `rights` replaces the whole list.
 3. `mcp.acl_scopes` must name at least one scope if tickets have none.
 
 ## Use it

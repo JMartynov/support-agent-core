@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from article_testkit import approve_directly
 from saf_core.knowledge.review_queue import Approval, Feedback, Proposal, ReviewQueue
 from saf_core.memory import (
     BlobStore,
@@ -75,7 +76,7 @@ def test_tc_15_07_bad_staging_file_does_not_stop_the_cleanup(
     q = ReviewQueue(db, clock=Clock(), staging_path=good)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}, subject_ref="subj_A"))
     proposal = Proposal(title="Tip", body="Body.", acl_scope="support")
-    q.approve(T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
+    approve_directly(q, T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
     bad = tmp_path / "bad.jsonl"
     bad.write_bytes(b"\xff\xfe not utf-8\n")
     capsys.readouterr()
@@ -95,7 +96,7 @@ def test_tc_15_07_recorded_staging_file_is_cleaned_without_flag(
     q = ReviewQueue(db, clock=Clock(), staging_path=staging)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}, subject_ref="subj_A"))
     proposal = Proposal(title="Tip", body="Body.", acl_scope="support")
-    q.approve(T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
+    approve_directly(q, T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
     assert len(staging.read_text(encoding="utf-8").splitlines()) == 1
     capsys.readouterr()
     assert saf_cli(_gdpr(db, "--confirm")) == 0
@@ -116,7 +117,7 @@ def test_tc_15_07_failed_staging_cleanup_is_retried_from_the_record(
     q = ReviewQueue(db, clock=Clock(), staging_path=staging)
     fid = q.record_feedback(T, Feedback("corrected_draft", {}, subject_ref="subj_A"))
     proposal = Proposal(title="Tip", body="Body.", acl_scope="support")
-    q.approve(T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
+    approve_directly(q, T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
 
     def failing(path: Path, candidates: object) -> int:
         raise PermissionError("FAKE_locked")

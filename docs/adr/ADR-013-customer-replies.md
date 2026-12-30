@@ -8,6 +8,8 @@
 - **Amended 2026-12-23** (owner decision of that day): doubtful wording is shown to the person,
   who confirms each passage, instead of being refused. Sections 2, 7 and 9. Nothing else in the decision above changes.
 - **Not decided by the owner:** everything marked as proposed below. It is used on the test portal as proposed.
+- **Added 2026-12-30** [proposed, not decided by the owner]: limits for each approver and counting of approvals,
+  sections 10 and 11.
 - **Changes:** the earlier rule that the first version writes only internal notes.
 
 Choices below that the ticket did not prescribe and that change what is sent, kept or refused are marked as proposed.
@@ -406,6 +408,72 @@ with a person. The residual risk above applies: for a `STANDARD` account the tes
 For unattended runs `test-approve`, `reject`, `edit`, `status` and `check` need no window and answer with JSON that
 names the stages (prepared, approved, sent, delivery). `edit` stores a **new** draft that passes the same checks and
 needs its own approval. Rejecting and editing never send.
+
+### 10. Limits for each approver [proposed]
+
+The owner has not decided this section. It does **not** allow replies to real customers: `test_targets_only` and
+`LIVE_CUSTOMERS_APPROVED` are unchanged, and the stop topics of section 6 stay refused for everybody.
+
+**What can be limited:** approving replies, each kind of doubtful wording that may be confirmed (section 7), each ticket
+field that may be changed, releasing pictures, approving draft articles, and registering others. There is no limit by topic. The names are in
+`replies/rights.py`; [customer-replies.md](../customer-replies.md#what-an-approver-may-do) explains them.
+
+- **Who gets what.** The first approver of an empty file gets every right. A new one gets nothing except what the person
+  who vouches names and has. Nobody can give a right that they do not have.
+- **At least one entry has every right.** A change after which no entry has all of them is refused
+  (`nobody_left_with_every_right`), because nobody could give the missing ones any more. An entry of version 1 that is not
+  confirmed does not count, so the first person who confirms must keep every right. The program can check the signature
+  only of the people who typed a passphrase. **An entry of somebody else that was altered by hand still counts here**; it
+  is refused when it is used.
+- **When it is checked.** When approving, and again before the message is sent or the ticket is changed. A third
+  check is part of the last look, directly before the call to the helpdesk. All are
+  in `ReplySender` and `ChangeApplier`, not in the command. They read the rights from the approver file and check them with the
+  approver's signature; what the approver object says about itself does not count. A right that was
+  taken away counts at once. `ReviewQueue.approve` checks draft articles in the same way. A picture is approved and released in one step, with one check in `ReleaseDesk`. Recording the outcome of an
+  unclear reply or change needs the same right. The command also looks before the passphrase, to say who may; that look
+  can only refuse.
+- **A withdrawn right does not end a picture that is already released.** Use `saf-cli picture withdraw`.
+- **The approver file has version 2.** An older program refuses it. An entry of version 1 allows nothing until the person
+  confirms it once with the passphrase and names the rights to keep. No other approver is needed for that, because
+  version 1 allowed everything. It is refused (`approver_had_rights_before`) if the audit trail holds an earlier record of
+  rights for this entry: then somebody probably deleted them, and another approver must give them again with `rights --by`.
+  An entry is recognised by the fingerprint of its key, also after a renewal of the key, so the same staff id in another
+  approver file does not count. A **copy** of the same entry in a second file does count. This also refuses a real version 1
+  file that was put back from a backup later. The database of `mcp.database` must exist for this; it is not created.
+- **If the file cannot be saved,** the program answers `approver_file_not_writable` and records
+  `approver_change_not_stored`, which takes the first record back; the confirmation can be repeated. If the process ends between
+  the first record and the save, that second record is missing and the confirmation stays refused. Then another approver gives the rights
+  (`rights --by`), or, if there is none, the technical owner moves the file away and everybody registers again.
+- **A new right needs a new version of the file.** Otherwise nobody would have every right after the update.
+- **Every change is recorded** in the audit trail before it is stored: who, for whom, the rights before and after, and when.
+  The commands do this. Code that uses `ApproverFile` directly must pass its own `note` and `had_rights`; otherwise only a warning is logged.
+
+**What the signature protects.** The rights in an entry carry an HMAC with a key derived from this approver's passphrase.
+
+| Somebody who can write the file | Result |
+| --- | --- |
+| changes the rights of another approver, whose passphrase they do not know | Noticed: that entry is refused (`approver_rights_not_valid`) |
+| copies the signed rights of one entry into another | Noticed in the same way |
+| is an approver and signs more rights for themselves with a program | **Not noticed.** They know their own passphrase |
+| deletes the rights in their own entry and confirms it again with more | Refused while the audit trail in the configured database holds the earlier record. **Not prevented** if they can also change that database or name another one in `saf.yaml` |
+| copies their own entry under a new staff id, or writes an entry with a new key, without rights, and confirms it | **Not prevented.** The audit trail knows no rights of that entry. The confirmation is recorded |
+| runs their own code in the same process | **Not prevented.** Python code can replace any check, also those in `ReplySender`. The checks stop mistakes and false approver objects, not a changed program |
+| puts an old, correctly signed entry back, for example from a backup | **Not noticed** |
+| deletes the file and registers first, or removes an entry | **Not prevented.** The registration is in the audit trail |
+| uses a changed or an older program | **Not prevented.** It need not look at the rights, for example after the version was changed to 1 |
+
+The person who vouches cannot close these gaps with a second signature: HMAC keys are secret, so an approver's program
+could not check it without the other person's passphrase. **The access rights of the file therefore remain the real
+protection against an approver who wants more rights.** Only the technical owner should be able to write it. The commands that change
+approvers then have to run under that account.
+
+### 11. Counting how persons decide [proposed]
+
+The audit record of an approval holds the seconds from display to decision, rounded up, also for ticket changes and pictures.
+`saf-cli health` shows totals of the last 7 days: never for one person, no number below five approvals, never as a problem,
+and without the scripted approver. **The audit trail itself holds the seconds next to the approver's id**, so times of single
+persons can be worked out from the database. Whether that may be stored is a decision of each installation before real
+use (data about employees). What the numbers mean: [runbook](../runbook.md#how-persons-decide).
 
 ## Can the model approve? What this protects against
 

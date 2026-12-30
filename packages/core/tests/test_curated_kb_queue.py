@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from article_testkit import approve_as_person
+from article_testkit import approve_as_person, approve_directly
 from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.knowledge.review_queue import (
@@ -107,7 +107,7 @@ def test_tc_15_08_feedback_corrected_json_is_pii_stripped(db: Database, tmp_path
     # The candidate and its golden-eval staging line (written on approval) are masked
     proposal = Proposal(title=f"Card {CARD} case", body=f"Call {PHONE} back.", acl_scope="support")
     row_id = q.propose(T, feedback_id, proposal).chunk_id
-    q.approve(T, row_id, Approval("lead_support", NOW))
+    approve_directly(q, T, row_id, Approval("lead_support", NOW))
     staging = (tmp_path / "staging" / "golden_staging.jsonl").read_text(encoding="utf-8")
     line = json.loads(staging)
     assert line["status"] == "active" and line["candidate_id"].startswith("kbq-")
@@ -210,7 +210,7 @@ def test_tc_15_10_deprecated_and_rejected_are_excluded(
 ) -> None:
     first = candidate(db)
     q = queue(db)
-    q.approve(T, first, Approval("lead_support", NOW))
+    approve_directly(q, T, first, Approval("lead_support", NOW))
     assert search(db) == [qid(1)]
     assert saf_cli(kb("deprecate", "--id", str(first), db=db)) == 0
     assert search(db) == []
@@ -286,7 +286,7 @@ def test_tc_15_08_staging_export_only_on_approve(db: Database, tmp_path: Path) -
     fid = q.record_feedback(T, Feedback("corrected_draft", {"reply": "ok"}))
     proposal = Proposal(title="Approved tip", body="Approved body.", acl_scope="support")
     approved = q.propose(T, fid, proposal).chunk_id
-    q.approve(T, approved, Approval("lead_support", NOW))
+    approve_directly(q, T, approved, Approval("lead_support", NOW))
     lines = [json.loads(x) for x in staging.read_text(encoding="utf-8").splitlines()]
     assert [(x["candidate_id"], x["status"]) for x in lines] == [(qid(fid), "active")]
 
@@ -341,7 +341,7 @@ def test_tc_15_09_approve_validates_the_reviewer_label(db: Database, reviewer: s
     transaction), not only through the feedback event's ``reviewer_role`` check."""
     row_id = candidate(db)
     with pytest.raises(ReviewValidationError, match="^reviewer must"):
-        queue(db).approve(T, row_id, Approval(reviewer, NOW))
+        approve_directly(queue(db), T, row_id, Approval(reviewer, NOW))
     assert one(db, "SELECT status FROM knowledge_chunks") == "draft"
 
 
@@ -386,7 +386,7 @@ def test_tc_15_09_failed_staging_export_keeps_approval_and_audit(
     staging.mkdir()
     row_id = candidate(db)
     with pytest.raises(StagingExportError):
-        queue(db, staging).approve(T, row_id, Approval("lead_support", NOW))
+        approve_directly(queue(db, staging), T, row_id, Approval("lead_support", NOW))
     assert one(db, "SELECT status FROM knowledge_chunks") == "active"
     assert int(str(one(db, "SELECT COUNT(*) FROM audit_trail_decisions"))) == 1
     q = queue(db)

@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -179,7 +180,7 @@ def test_h07_tc_42_approver_file_holds_no_passphrase_and_cannot_be_overwritten(
 ) -> None:
     install.register()
     content = (tmp_path / "saf_approvers.json").read_text(encoding="utf-8")
-    assert PASSPHRASE not in content and set(json.loads(content)) == {"staff_alice"}
+    assert PASSPHRASE not in content and set(json.loads(content)) == {"$version", "staff_alice"}
     who = "jane.doe@example.test"
     for name, new in (("staff_alice", PASSPHRASE), ("b", "short"), (who, PASSPHRASE)):
         args = ("register", "--approver", name, "--by", "staff_alice")
@@ -361,14 +362,17 @@ def test_edit_with_an_unusable_file(install: Install, tmp_path: Path, content: A
 # --------------------------------------------------- last look and renewed key
 def test_a_renewed_key_is_in_the_audit_trail(install: Install) -> None:
     salt = bytes(range(16))
-    old = {
+    key, check = approvers._derive(PASSPHRASE, salt, "n=32768,r=8,p=1")
+    old: dict[str, Any] = {
         "salt": salt.hex(),
-        "check": approvers._derive(PASSPHRASE, salt, "n=32768,r=8,p=1")[1],
+        "check": check,
         "registered_at": "2026-01-01T00:00:00+00:00",
         "registered_by": "first_approver",
+        "rights": {"may": ["approve_replies", "register_others"], "by": "staff_alice", "at": ""},
     }
+    old = approvers._sealed("staff_alice", old, partial(approvers._mac, key))
     file = load_replies_config(load_config(install.path)).approver_file
-    file.write_text(json.dumps({"staff_alice": old}), encoding="utf-8")
+    file.write_text(json.dumps({"$version": 2, "staff_alice": old}), encoding="utf-8")
     terminal = Terminal(PASSPHRASE, PASSPHRASE)
     assert _approve(install, terminal, install.prepare()) == 0
     new = json.loads(file.read_text("utf-8"))["staff_alice"]

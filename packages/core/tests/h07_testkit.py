@@ -8,6 +8,7 @@ from collections.abc import Coroutine
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, TypeVar
 
 from saf_adapter_sdk import CanonicalKnowledgeItem
@@ -26,17 +27,15 @@ from saf_core.replies import (
     ReplyRules,
     ReplyStore,
 )
-from saf_core.replies.approvers import PersonApprover
 from saf_core.replies.config import ScriptedApproverSection
 from saf_core.replies.sender import ReplySender
 from saf_storage_sqlite import init_db
+from saf_testkit.approvers import made_up_approvers
 
 T = TypeVar("T")
 TENANT = "tenant_test"
 START = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
 TEXT = "Hello,\n\nplease check that DNS can resolve the SRV record of your cluster.\n\nBest regards"
-ALICE = PersonApprover("staff_alice", b"a" * 32)
-BOB = PersonApprover("staff_bob", b"b" * 32)
 SWITCH_ON = "tenants:\n  tenant_test:\n    ai_enabled: true\n    customer_replies_enabled: true\n"
 KEYWORDS = {
     "connectivity_dns": [r"\bsrv\b", r"cannot connect"],
@@ -45,6 +44,17 @@ KEYWORDS = {
     "access_reset": [r"reset (?:my |the )?(?:access|password)"],
     "gdpr_delete": [r"delete (?:all )?my (?:personal )?data"],
 }
+
+
+def register_approvers(root: Path) -> Path:
+    """The file for ``approver_file``, with ``ALICE`` and ``BOB``. Both have every right."""
+    path = root / "bench_approvers.json"
+    made_up_approvers(path, "staff_alice", "staff_bob")
+    return path
+
+
+with TemporaryDirectory() as _folder:
+    ALICE, BOB = made_up_approvers(Path(_folder) / "approvers.json", "staff_alice", "staff_bob")
 
 
 def run(coro: Coroutine[Any, Any, T]) -> T:
@@ -114,7 +124,11 @@ class ReplyBench:
         self.switch = self.root / "kill_switch.yaml"
         self.switch.write_text(SWITCH_ON, encoding="utf-8")
         self.db = init_db(self.root / "core.db", fs_type_detector=lambda _p: "ext4")
-        self.replies = RepliesConfig(enabled=True, database=self.root / "replies.db", **self.config)
+        files: dict[str, Any] = {
+            "database": self.root / "replies.db",
+            "approver_file": register_approvers(self.root),
+        }
+        self.replies = RepliesConfig(enabled=True, **files, **self.config)
         auth = AuthContext(tenant_id=TENANT, acl_scopes=("l1",))
         core = CoreSettings(policy=self.policy)
         rules = ReplyRules(auth, core, OrgKillSwitch(self.switch), self.replies)

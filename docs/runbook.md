@@ -81,11 +81,35 @@ from 20 runs on; before that it would say nothing.
 | `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
 | `runs_without_an_end` | The oldest of the last 7 days is older than an hour | Nobody knows whether such a run has stopped or still works. Look at its ticket: [section 6](#6-the-helpdesk-does-not-answer) | Technical owner |
 | `cost_today` | Never here. The limit is `llm.daily_limit` | [Section 5](#5-the-model-does-not-answer) | Technical owner |
+| `approvals` | Never: a hint, not a proof | [How persons decide](#how-persons-decide) | Technical owner |
 
 `schema_version` is the version of the database, not a problem by itself. If it is lower than that of the program, the next
 start upgrades it. If it is higher, the call ends with exit code 2: use the newer program.
 
 That the technical owner also looks after these numbers is proposed, not decided.
+
+### How persons decide
+
+`approvals` counts the last 7 days for replies, ticket changes and pictures: approvals, and for replies and changes how
+many a person rejected or cancelled. For replies also texts replaced with `reply edit`, and drafts that the rules refused.
+`seconds_to_decide` is the time from the display to the passphrase, rounded up: the median, and how many took up to 10 seconds
+[proposed]. Approvals of the test script are not counted.
+
+With fewer than five approvals of a kind there is only "too few" [proposed]. The report names no person and has no
+number for one. **But the totals can still tell something about one person:** with one or two approvers they describe these
+people, and whoever compares the totals before and after one approval can see that one. The audit trail stores the seconds next to the id of the
+approver, so whoever can read the database can work out times of single persons. Clarify before real use whether this
+is allowed for data about employees, and whether a works council must agree.
+
+| What you see | What it can mean |
+| --- | --- |
+| Many decisions within 10 seconds | Texts are approved without reading. Or they are short and look alike |
+| No refusals and no replaced texts for weeks | Nobody looks critically. Or the drafts are good, or people correct them in the chat before the reply is prepared, which the program cannot see |
+| Many drafts refused by the rules | The model rewords a text until no rule finds anything. Or a rule is too strict |
+
+**This is a hint, not a proof.** Talk to the team and read some approved replies before you conclude anything. The time
+includes loading the ticket and any break, and it does not show whether somebody read the text. `reject` and `cancel` need no
+passphrase, so a program could have done them. Pictures that a person looked at and did not release are not recorded.
 
 **Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6). Without `--config` also
 replies and ticket changes that stopped before anything was written. The cost is an estimate for ended runs, without failed calls.
@@ -375,7 +399,7 @@ Copy this table to your contact sheet, and add for each key the exact place and 
 | Sign-in of Claude or another client | In that client, not in our program | Owner of the subscription, at the provider | The chat |
 | Key of a model that the agent calls itself, if configured (`api_key_env`) | Environment of the agent | Owner of the account, at the provider | Drafts of the agent: notes are written without AI, or the process does not start ([section 5](#5-the-model-does-not-answer)) |
 | Token of the local HTTP server, only with `--transport http` (`SAF_MCP_TOKEN`, or the name in `token_env`) | Environment of the server, and each client: some keep it in a file | Technical owner: make a new one, restart the server | Every client, until it has the new token |
-| Passphrase of an approver | In the approver's head. The approver file holds only a check value | Technical owner: remove the entry; the person registers again. **Replace the sending key as well** ([why](customer-replies.md#4-stop-everything)) | Approvals by this person; with the sending key, all approved replies and changes |
+| Passphrase of an approver | In the approver's head. The approver file holds only a check value | Another approver with `register_others`: `saf-cli reply unregister`; the person registers again. This is refused (`nobody_left_with_every_right`) if only the affected person has every right: with their passphrase they first give all rights to somebody else (`rights --may all`); if it is lost, the technical owner moves the approver file away and everybody registers again. **Replace the sending key as well** ([why](customer-replies.md#4-stop-everything)) | Approvals by this person; with the sending key, all approved replies and changes |
 | Keys of internal sources, if connected (`mcp.sources`) | See the guide of the source | Administrator of the source | Questions to this source |
 
 Only for tests, never on an installation with real customers: the key of the HubSpot test portal in the private file for

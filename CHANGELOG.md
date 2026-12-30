@@ -14,6 +14,11 @@ The first public version.
 - **From a correction to an article,** off by default: Claude stores what an engineer corrected as an internal draft. It is
   found only after a registered approver has approved it with a passphrase ([guide](docs/article-drafts.md)).
 - **Judge calibration:** limits for missed mistakes and for refused good answers, with a reason for each limit that failed.
+- **Rights per approver:** replies, kinds of doubtful wording, ticket fields, pictures, articles, registering others. At
+  least one approver always has every right. An approver file from before needs `saf-cli reply confirm-rights` once per
+  person, the first one with `--may all`; an older program refuses the new file.
+- **For the person who runs it:** `saf-cli health` names each ticket that needs a person, with the command that settles it,
+  and shows totals of approvals in the last seven days, never per person and nothing below five.
 - **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
   no second note after a repeated request, audit trail without ticket text, off switch.
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.

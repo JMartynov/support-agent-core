@@ -23,7 +23,7 @@ def bench(tmp_path: Path) -> ReplyBench:
 def _change(file: ApproverFile, head: dict[str, Any], entry: dict[str, Any]) -> None:
     data = json.loads(file.path.read_text("utf-8"))
     data["staff_a"].update(entry)
-    file.path.write_text(json.dumps({**head, **data}), encoding="utf-8")
+    file.path.write_text(json.dumps({**head, **{**data, **head}}), encoding="utf-8")
 
 
 def _data(file: ApproverFile) -> dict[str, Any]:
@@ -32,19 +32,19 @@ def _data(file: ApproverFile) -> dict[str, Any]:
 
 def test_unknown_keys_survive_a_registration_and_a_renewal(tmp_path: Path) -> None:
     file = old_file(tmp_path)
-    _change(file, {"$version": 1, "$note": ["kept"]}, {"scope": SCOPE})
+    _change(file, {"$version": 2, "$note": ["kept"]}, {"scope": SCOPE})
     alice = file.unlock("staff_a", PASS)  # renews the entry, so the file is written
     assert _data(file)["staff_a"]["scrypt"] == STRONG
     file.register("staff_b", PASS, by=alice)
     data = _data(file)
     assert list(data) == ["$version", "$note", "staff_a", "staff_b"]
-    assert data["$version"] == 1 and data["$note"] == ["kept"]
+    assert data["$version"] == 2 and data["$note"] == ["kept"]
     assert data["staff_a"]["scope"] == SCOPE and "scope" not in data["staff_b"]
 
 
 @pytest.mark.parametrize(
     ("version", "reason"),
-    [(2, "approver_file_from_newer_version")]
+    [(3, "approver_file_from_newer_version")]
     + [(wrong, "approver_file_unreadable") for wrong in (0, True, "2", None, 1.0)],
 )
 def test_another_version_is_refused_and_the_file_stays(
@@ -62,7 +62,7 @@ def test_another_version_is_refused_and_the_file_stays(
 
 def test_a_newer_file_is_named_as_such_even_if_its_entries_look_different(tmp_path: Path) -> None:
     path = tmp_path / "approvers.json"
-    path.write_text(json.dumps({"$version": 2, "approvers": ["other form"]}), encoding="utf-8")
+    path.write_text(json.dumps({"$version": 3, "approvers": ["other form"]}), encoding="utf-8")
     assert refused(ApproverFile(path).is_empty) == ("approver_file_from_newer_version",)
 
 

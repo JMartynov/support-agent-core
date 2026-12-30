@@ -25,6 +25,8 @@ All of these are needed:
 4. The key that may change tickets, only in the environment of the terminal where you approve. The MCP server refuses to
    start if it finds that key.
 5. An approver: `saf-cli change register --approver <staff id>`. Approvers of customer replies are the same people.
+   Except for the first one, each needs a [right](customer-replies.md#what-an-approver-may-do) for every field in the
+   change, for example `--may change:status_ref` [proposed]. It is checked when approving and again before the change.
 
 **No real helpdesk** [proposed]. This follows from the owner's decision of 2026-12-26 about customer
 replies; about ticket changes the owner has not decided. `test_targets_only: false` stops the MCP server and
