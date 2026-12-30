@@ -14,7 +14,8 @@ a check that should have stopped them, and a run that had started did not notice
 1. **One set of rules.** What counts as evidence, as a hidden instruction and as a risky topic is decided in one place
    (`ticket_rules.py`), for both ways of working. A topic that the model names can raise the risk, never lower it.
 2. **Amounts are read whole.** "1.234,50 €" and "EUR 1,234.50" are the same amount; another amount is not in the evidence.
-   If a separator can be read in two ways, both readings count. Plain numbers, durations and percentages are **not**
+   A number that can be read in two
+   ways, such as "1.500", equals only a number that is written the same. Plain numbers, durations and percentages are **not**
    checked: every version number and step would be marked.
 3. **Copied text of an internal article is refused**, as copied text of an internal note is, and not left to the
    approver [proposed]. Six words in a row count as copied, unless the conversation or a public article holds them, or they
