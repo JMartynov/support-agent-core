@@ -437,6 +437,20 @@ WriteStatus = Literal[
 ]
 
 
+class ArticleDraft(Out):
+    """A correction as a draft article, masked: what is stored, or would be."""
+
+    #: ``None``: not stored yet.
+    draft_id: str | None = None
+    title: str
+    #: Only before it is stored, so that the engineer can read it.
+    text: str | None = None
+    scope: str
+    visibility: Literal["internal"] = "internal"
+    #: Stands for exactly this title, text and scope.
+    confirm: str | None = None
+
+
 class WriteOutcome(Out):
     tool: str
     ticket_id: str
@@ -455,6 +469,8 @@ class WriteOutcome(Out):
     plan: list[PlanChange] = Field(default_factory=list)
     #: A ``REJECTED`` proposal whose ticket context already has a note: that note's id.
     existing_note_id: str | None = None
+    #: Only for the kind ``article``.
+    article: ArticleDraft | None = None
     next_step: str = ""
 
 

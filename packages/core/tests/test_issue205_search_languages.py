@@ -12,7 +12,7 @@ import pytest
 from hostile_text import Hostile, growth_problem
 from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_core.knowledge.engine import KnowledgeEngine, fts_query, one_form
-from saf_core.knowledge.review_queue import Proposal, _check_proposal
+from saf_core.knowledge.review_queue import Proposal, check_proposal
 from saf_core.models import AuthContext
 from saf_storage_sqlite import init_db
 
@@ -97,7 +97,7 @@ def test_a_proposed_article_is_stored_in_the_same_form() -> None:
         acl_scope="support",
         language="ru",
     )
-    assert _check_proposal(draft) == (title, body)
+    assert check_proposal(draft) == (title, body)
 
 
 def test_an_english_question_gives_the_same_words_as_before() -> None:

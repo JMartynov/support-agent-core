@@ -79,6 +79,9 @@ mcp:
     stages:                       # helpdesk status id -> stage; ids in quotes; other statuses: who wrote last
       "<status id>": intake       # first_response, waiting_on_us, technical_investigation,
                                   # waiting_on_customer, closing
+article_drafts:                   # optional: a correction in the chat becomes a draft article; see docs/article-drafts.md
+  enabled: false
+  # approver_file: saf_approvers.json   # default: the file of customer_replies
 ```
 
 **Company rules.** `company_rules` is the place for your own way of working, for example what to do with an advertisement,
@@ -217,7 +220,7 @@ descriptions and inputs together stay below 10,000 characters (checked by a test
 | --- | --- | --- |
 | `read_ticket` | One ticket, from one read of the helpdesk. `parts` chooses: `messages`, `times`, `customer` (these three without `parts`), `history`, `values` (names and ids of groups, statuses, priorities, categories), `other_tickets` (at most 10 other tickets of the customer or the organisation, if the helpdesk can tell them), and, where switched on, `files`, `replies`, `stage`, `guide` | always |
 | `search_knowledge` | Approved help articles | always |
-| `write_note` | Internal notes only. `kind`: `draft` (triage, staff-only draft, handoff card), `handover` (gives the ticket to a person), `second_level` (always a plan; nothing in the ticket changes), and `note` with the support chat | always |
+| `write_note` | Internal notes only. `kind`: `draft` (triage, staff-only draft, handoff card), `handover` (gives the ticket to a person), `article` (only with `article_drafts`: a draft article, nothing in the ticket), `second_level` (always a plan; nothing in the ticket changes), and `note` with the support chat | always |
 | `find_tickets` | Find, list or, with `count_by: "status"`, count tickets; at most 10 per page | `mcp.ticket_search.enabled` and an adapter that offers it |
 | `open_ticket_file` | Downloads one attached file and searches it. The client should ask before each use | `mcp.attachments.enabled` |
 | `prepare_customer_reply` | Checks and stores a text for approval; sends nothing | `customer_replies.enabled` |

@@ -2,10 +2,10 @@
 
     saf-cli kb list --status draft --tenant t1 --db agent.db
     saf-cli kb show --id kbq-17-20261221T090000000000Z-1a2b3c4d --tenant t1 --db agent.db
-    saf-cli kb approve --id <chunk id> --reviewer lead_support \\
-        --effective-from 2026-12-21T00:00:00Z \\
-        [--effective-to <iso>] [--product-version <v>] [--staging-file <jsonl>] \\
-        --tenant t1 --db agent.db
+    saf-cli kb register --approver <staff id> [--by <existing approver>] --config saf.yaml
+    saf-cli kb approve --id <chunk id> --approver <staff id> --reviewer lead_support \\
+        --effective-from 2026-12-21T00:00:00Z --config saf.yaml [--public] \\
+        [--effective-to <iso>] [--product-version <v>] [--staging-file <jsonl>]
     saf-cli kb reject --id <chunk id> --reason "<reason>" --tenant t1 --db agent.db
     saf-cli kb deprecate --id <chunk id> --tenant t1 --db agent.db
     saf-cli kb words [--id <article id> [--set "<words>" --reviewer lead_support]] \\
@@ -17,6 +17,9 @@ terms between commas that customers use and the article does not. ``--set ""`` r
 numeric row id: row ids are reused after a reject or an erasure, so a decision could otherwise
 reach a draft the reviewer never saw.
 
+``approve`` needs a person: an interactive terminal and the passphrase of a registered approver
+(``approval_cli.py``). ``reject`` and ``deprecate`` only take something away and need neither.
+
 The logic is in ``review_queue.py``. Output is JSON: ids, statuses, labels and masked titles;
 only ``show`` prints the (masked) body, so a reviewer sees what they approve. ``approve`` appends
 the approved solution to ``--staging-file`` (golden-eval staging), if given; when that export
@@ -24,7 +27,8 @@ fails the item stays approved and audited and the command exits 1.
 Exit codes: 0 done; 1 validation failure (missing or malformed ``--reviewer``,
 ``--effective-from`` and other arguments, unknown id, a transition that is not allowed), a locked
 or unavailable database (nothing changed), or a decision that was committed but whose audit
-record failed (``audit_write_failed``); 2 missing or uninitialised database.
+record failed (``audit_write_failed``), or an approval that was refused (``refused``: no person, no
+passphrase); 2 missing or uninitialised database, or a wrong ``saf.yaml``.
 """
 
 from __future__ import annotations
@@ -33,15 +37,18 @@ import argparse
 import json
 import sqlite3
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from saf_adapter_sdk import AdapterRegistryError
 from saf_storage_sqlite import Database
 
 from ..guardrails.pii_strip import mask
 from ..memory.clock import parse_iso
+from ..replies.cli import Console, UsageError
+from ..replies.models import ReplyRefused
+from . import approval_cli
 from .review_queue import (
-    Approval,
     KbCandidate,
     ReviewQueue,
     ReviewQueueError,
@@ -75,7 +82,13 @@ def _parser() -> argparse.ArgumentParser:
         "--status", choices=("draft", "active", "deprecated", "all"), default="draft"
     )
     show = commands.add_parser("show", help="one queue item with its masked body and acl_scope")
-    approve = commands.add_parser("approve", help="draft -> active")
+    register = commands.add_parser("register", help="add an approver (interactive)")
+    register.add_argument("--by", help="existing approver who vouches (from the second on)")
+    approve = commands.add_parser("approve", help="draft -> active (interactive, passphrase)")
+    approve.add_argument("--public", action="store_true", help="customers' replies may cite it")
+    for command in (register, approve):
+        command.add_argument("--approver", required=True, help="opaque staff id")
+        command.add_argument("--config", type=Path, help="saf.yaml (default: SAF_CONFIG)")
     approve.add_argument("--reviewer", required=True, help="reviewer role label")
     approve.add_argument("--effective-from", required=True, type=_iso, help="ISO-8601 with zone")
     approve.add_argument("--effective-to", type=_iso, help="ISO-8601 with zone")
@@ -91,8 +104,9 @@ def _parser() -> argparse.ArgumentParser:
     words.add_argument("--set", help='the new words, for example "no sound, cannot log in"')
     words.add_argument("--reviewer", help="role label of the person who sets them")
     for command in (listing, show, approve, reject, deprecate, words):
-        command.add_argument("--tenant", required=True, help="tenant id")
-        command.add_argument("--db", required=True, type=Path, help="SQLite database path")
+        needed = command is not approve  # its saf.yaml names both
+        command.add_argument("--tenant", required=needed, help="tenant id")
+        command.add_argument("--db", required=needed, type=Path, help="SQLite database path")
     return parser
 
 
@@ -103,15 +117,7 @@ def _run(queue: ReviewQueue, args: argparse.Namespace) -> object:
     if args.command == "show":
         return queue.show(tenant, str(args.id))
     item: KbCandidate
-    if args.command == "approve":
-        approval = Approval(
-            reviewer=str(args.reviewer),
-            effective_from=parse_iso(args.effective_from),
-            effective_to=parse_iso(args.effective_to) if args.effective_to else None,
-            product_version=args.product_version,
-        )
-        item = queue.approve(tenant, str(args.id), approval)
-    elif args.command == "reject":
+    if args.command == "reject":
         item = queue.reject(tenant, str(args.id), str(args.reason))
         return {"id": item.id, "chunk_id": item.chunk_id, "status": "rejected"}
     else:
@@ -132,26 +138,43 @@ def _fail(message: str, code: int) -> int:
     return code
 
 
-def main(argv: Sequence[str]) -> int:
+def main(argv: Sequence[str], console: Console | None = None) -> int:
     try:
         args = _parser().parse_args(argv)
     except _UsageError as exc:
         return _fail(f"invalid arguments: {mask(str(exc))}", 1)  # Exit code 1
     except SystemExit as exc:  # --help
         return int(exc.code or 0) if isinstance(exc.code, int) else 1
+    if args.command in _FOR_PERSONS:
+        return _by_person(args, console or Console())
     if not Path(args.db).is_file():
         return _fail("database not found", 2)
-    return _execute(args)
+    return _execute(args, _result)
 
 
-def _execute(args: argparse.Namespace) -> int:
+_FOR_PERSONS = ("register", "approve")
+
+
+def _by_person(args: argparse.Namespace, console: Console) -> int:
     try:
-        db = Database(Path(args.db))
-        if args.command == "words":
-            result = _words(SearchWords(db), args)
-        else:
-            staging = getattr(args, "staging_file", None)
-            result = _run(ReviewQueue(db, staging_path=staging), args)
+        if args.command == "register":
+            return approval_cli.register_approver(args, console)
+        return _execute(args, lambda given: approval_cli.approve(given, console).as_dict())
+    except ReplyRefused as exc:
+        print(json.dumps({"ok": False, "refused": list(exc.reasons)}), file=sys.stderr)
+        return 1
+    except (AdapterRegistryError, UsageError) as exc:  # names of settings only
+        return _fail(str(exc), 2)
+
+
+def _result(args: argparse.Namespace) -> object:
+    db = Database(Path(args.db))
+    return _words(SearchWords(db), args) if args.command == "words" else _run(ReviewQueue(db), args)
+
+
+def _execute(args: argparse.Namespace, work: Callable[[argparse.Namespace], object]) -> int:
+    try:
+        result = work(args)
     except ReviewQueueError as exc:
         return _fail(str(exc), 1)
     except OSError as exc:  # never a traceback; the message names the error type only

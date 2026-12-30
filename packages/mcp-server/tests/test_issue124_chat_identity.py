@@ -20,9 +20,10 @@ from saf_adapter_sdk import AdapterCapabilities
 from saf_core import identity as core_identity
 from saf_core.changes import ChangesConfig
 from saf_core.identity import article_hash
+from saf_core.knowledge.article_drafts import ArticleDraftsConfig
 from saf_core.models import KnowledgeHit
 from saf_core.reliability import cli
-from saf_mcp_server import attachments, server, tools_changes
+from saf_mcp_server import attachments, server, tools_article, tools_changes
 from saf_mcp_server.auth import AttachmentsSection
 from saf_mcp_server.chat import guide
 from saf_mcp_server.server import build_server
@@ -46,6 +47,7 @@ def h(tmp_path: Path) -> SearchHarness:
     attachments.enable(harness.backend, files)
     changes = ChangesConfig(enabled=True, database=tmp_path / "changes.db")
     tools_changes.enable(harness.backend, changes)
+    tools_article.enable(harness.backend, ArticleDraftsConfig(enabled=True))
     harness.with_replies()
     harness.server = build_server(harness.backend)
     return harness

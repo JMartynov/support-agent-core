@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from article_testkit import approve_as_person
 from saf_core.knowledge import review_queue as review_queue_module
 from saf_core.knowledge.review_queue import (
     Approval,
@@ -77,10 +78,10 @@ def test_tc_15_09_decision_cannot_reach_a_draft_that_reused_the_row_id(
     )
     assert unseen.id == seen.id and unseen.chunk_id != seen.chunk_id  # the row id is reused
     approve = ("--reviewer", "lead_support", "--effective-from", "2026-12-21T00:00:00Z")
-    assert saf_cli(_kb(db, "approve", "--id", seen.chunk_id, *approve)) == 1
+    assert approve_as_person(_kb(db, "approve", "--id", seen.chunk_id, *approve)) == 1
     assert "not found" in _out(capsys)["error"]
-    assert saf_cli(_kb(db, "approve", "--id", str(seen.id), *approve)) == 1  # row ids refused
-    assert "chunk id" in _out(capsys)["error"]
+    assert approve_as_person(_kb(db, "approve", "--id", str(seen.id), *approve)) == 1
+    assert "chunk id" in _out(capsys)["error"]  # row ids are refused
     with pytest.raises(CandidateNotFoundError):
         q.approve(T, seen.chunk_id, Approval("lead_support", NOW))
     assert q.get(T, unseen.chunk_id).status == "draft"
@@ -200,7 +201,7 @@ def test_tc_15_09_kb_cli_lock_and_audit_failures(
         assert _out(capsys)["error"] == "database unavailable (e.g. locked); nothing was changed"
     monkeypatch.setattr(AuditTrailWriter, "append", _locked)
     approve = ("--reviewer", "lead_support", "--effective-from", "2026-12-21T00:00:00Z")
-    assert saf_cli(_kb(db, "approve", "--id", item.chunk_id, *approve)) == 1
+    assert approve_as_person(_kb(db, "approve", "--id", item.chunk_id, *approve)) == 1
     error = _out(capsys)["error"]
     assert "committed" in error and "audit_write_failed" in error
     assert q.get(T, item.chunk_id).status == "active"
@@ -234,7 +235,7 @@ def test_tc_15_09_unsafe_staging_file_is_refused_before_the_approval(
         "--staging-file",
         str(tmp_path / "notes.txt"),
     )
-    assert saf_cli(argv) == 1
+    assert approve_as_person(argv) == 1
     assert "staging file" in _out(capsys)["error"]
     assert q.get(T, item.chunk_id).status == "draft"
     assert rows(db, "SELECT COUNT(*) FROM audit_trail_decisions") == [(0,)]

@@ -17,6 +17,7 @@ package makes no LLM calls. `find_tickets`,
 | `tools_read.py` | What the read tools return (allowlist DTOs, size limits, XML boundaries), `search_knowledge` |
 | `tools_search.py` | `find_tickets`: find, list and count |
 | `tools_note.py` | `write_note`: the kinds of a note and their fields |
+| `tools_article.py` | `write_note`, kind `article`: a correction becomes a draft article; off by default |
 | `tools_reply.py` | `prepare_customer_reply`: stores a reply for approval, never sends |
 | `attachments.py` | Optional reading of attached files, with or without the support chat; off unless `mcp.attachments.enabled` |
 | `chat.py` | Optional staff support chat: guide, ticket stage, what changed; off unless `mcp.support_chat` is set |

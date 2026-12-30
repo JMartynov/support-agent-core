@@ -176,6 +176,11 @@ def _is_own(piece: list[str], own_runs: Collection[int]) -> bool:
     return len(piece) == 1 or hash(tuple(piece)) in own_runs
 
 
+def shares_words(text: str, source: str, size: int) -> bool:
+    """Whether ``text`` repeats ``size`` words in a row of ``source``."""
+    return bool(_runs(_with_decoded(text), size) & _runs(_with_decoded(source), size))
+
+
 @dataclass(frozen=True)
 class _Shown:
     subjects: frozenset[tuple[str, ...]] = frozenset()
