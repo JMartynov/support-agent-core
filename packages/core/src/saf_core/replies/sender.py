@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import math
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -209,7 +210,7 @@ class ReplySender:
             rules_version=RULES_VERSION,
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
-        seconds = None if approver.scripted else int(read_for)
+        seconds = None if approver.scripted else math.ceil(read_for)
         about = _about(approval, review.context)
         self.records.record(draft, "reply_approved", **about, decision_seconds=seconds)
         self.records.store.add_approval(approval)

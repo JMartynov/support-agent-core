@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,12 @@ def test_fewer_than_five_show_no_number(site: Site) -> None:
     assert code == 0 and report["approvals"] == NONE
 
 
+def test_ten_seconds_are_quick_and_eleven_are_not(site: Site) -> None:
+    approved(site, REPLY, 9, 10, 11, 11, 12)
+    timed = site.health()[1]["approvals"]["replies"]["seconds_to_decide"]
+    assert timed == {"median": 11, "up_to_10_seconds": 2, "of": 5}
+
+
 def test_quick_approvals_are_no_problem(site: Site) -> None:
     approved(site, REPLY, *[0] * 50)
     code, report = site.health()
@@ -134,7 +141,7 @@ def test_a_reply_stores_the_seconds_with_the_approval_only(tmp_path: Path) -> No
     bench.wait(7.9)
     bench.send(bench.sender.approve(review, ALICE).approval_id)
     records = [json.loads(row) for row in bench.audit_json()]
-    assert of_action(records, "reply_approved")["decision_seconds"] == 7
+    assert of_action(records, "reply_approved")["decision_seconds"] == 8  # rounded up
     assert "decision_seconds" not in of_action(records, "reply_sending")
 
 
@@ -177,3 +184,18 @@ def test_a_picture_stores_the_seconds_and_who_decided(tmp_path: Path, scripted: 
     record = of_action(bench.records.audit.records_of("tenant_test", "t1"), "released")
     assert record["mode"] == ("scripted_test" if scripted else "person")
     assert record.get("decision_seconds") == (None if scripted else 20)
+
+
+@pytest.mark.parametrize(("waited", "stored"), [(10.0, 10), (10.9, 11), (0.2, 1), (0, 0)])
+def test_a_started_second_counts(tmp_path: Path, waited: float, stored: int) -> None:
+    bench = ReplyBench(tmp_path / "replies")
+    review = run(bench.sender.review(bench.prepare().reply_id))
+    bench.wait(waited)
+    bench.sender.approve(review, ALICE)
+    assert json.loads(bench.audit_json()[-1])["decision_seconds"] == stored
+    b = ChangeBench(tmp_path)
+    change = run(b.applier.review(b.propose()))
+    b.now += timedelta(seconds=waited)
+    b.applier.approve(change, ALICE)
+    record = b.records.audit.records_of("tenant_test", "t1")[-1]
+    assert record["decision_seconds"] == stored

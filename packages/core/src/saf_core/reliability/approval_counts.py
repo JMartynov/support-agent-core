@@ -46,7 +46,8 @@ _MORE: dict[str, dict[str, tuple[str, ...]]] = {
 
 
 def _times(approvals: list[sqlite3.Row]) -> object:
-    """Approvals of an earlier version have no time."""
+    """Approvals of an earlier version have no time. The others are rounded up when stored, so
+    10.9 seconds are not "up to 10"."""
     seconds = [row["seconds"] for row in approvals if row["seconds"] is not None]
     if len(seconds) < MIN_APPROVALS:
         return TOO_FEW

@@ -92,11 +92,12 @@ That the technical owner also looks after these numbers is proposed, not decided
 
 `approvals` counts the last 7 days for replies, ticket changes and pictures: approvals, and for replies and changes how
 many a person rejected or cancelled. For replies also texts replaced with `reply edit`, and drafts that the rules refused.
-`seconds_to_decide` is the time from the display to the passphrase: the median, and how many took up to 10 seconds
+`seconds_to_decide` is the time from the display to the passphrase, rounded up: the median, and how many took up to 10 seconds
 [proposed]. Approvals of the test script are not counted.
 
-With fewer than five approvals of a kind there is only "too few" [proposed]. There is never a number for one person. **But if
-only one or two people approve, the totals describe them.** The audit trail stores the seconds next to the id of the
+With fewer than five approvals of a kind there is only "too few" [proposed]. The report names no person and has no
+number for one. **But the totals can still tell something about one person:** with one or two approvers they describe these
+people, and whoever compares the totals before and after one approval can see that one. The audit trail stores the seconds next to the id of the
 approver, so whoever can read the database can work out times of single persons. Clarify before real use whether this
 is allowed for data about employees, and whether a works council must agree.
 

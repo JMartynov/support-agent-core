@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import math
 import uuid
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -267,7 +268,7 @@ class ChangeApplier:
         )
         approval = replace(approval, mac=approver.sign(approval.signed_bytes()))
         about = _about(approval, review.display)
-        self.records.record(draft, "change_approved", **about, decision_seconds=int(read_for))
+        self.records.record(draft, "change_approved", **about, decision_seconds=math.ceil(read_for))
         self.records.store.add_approval(approval)
         return approval
 

@@ -5,6 +5,7 @@ Used by ``saf-cli picture`` only. Nothing here can be reached through the MCP se
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -106,7 +107,7 @@ class ReleaseDesk:
         if approver.scripted:
             about["mode"] = "scripted_test"
         else:
-            seconds = int((now - look.shown_at).total_seconds())
+            seconds = math.ceil((now - look.shown_at).total_seconds())
             about |= {"mode": "person", "decision_seconds": seconds}
         self._record(release, "released", about)
         self.store.add(release)
