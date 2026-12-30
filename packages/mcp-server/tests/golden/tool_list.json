@@ -3019,12 +3019,20 @@
        },
        "title": {
         "type": "string"
+       },
+       "visibility": {
+        "enum": [
+         "public",
+         "internal"
+        ],
+        "type": "string"
        }
       },
       "required": [
        "kb_id",
        "title",
        "source_type",
+       "visibility",
        "text"
       ],
       "title": "KnowledgeResult",

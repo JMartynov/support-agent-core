@@ -21,6 +21,7 @@ from typing import Any
 
 from .. import billing, policy
 from ..driver import load_token
+from .app import MODEL
 from .desk import Scene
 from .judge import Access, Verdict, judge
 
@@ -115,7 +116,7 @@ def _cell(text: str) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m saf_testkit.guided.judge_faults")
-    parser.add_argument("--model", default="sonnet", help="as in the demo (default: %(default)s)")
+    parser.add_argument("--model", default=MODEL, help="as in the demo (default: %(default)s)")
     args = parser.parse_args(argv)
     billing.check_environment(os.environ)
     policy.check_machine_policy()

@@ -19,11 +19,13 @@ from saf_mcp_server.next_action import LABELS
 
 from .. import billing, steps
 from ..models import Billing, ToolCall, taken_apart
-from . import articles, cases, overview, pictures, store, tickets
+from . import articles, cases, overview, pictures, store, tickets, without_claude
 from .desk import (
     AI_ON,
     Approve,
+    AutomaticNote,
     Background,
+    CopiedArticle,
     Decide,
     DemoError,
     Desk,
@@ -62,8 +64,8 @@ _PERSON = re.compile(r"confirm|doubt|needs_person", re.IGNORECASE)
 
 JUDGED = (
     "The result is the worse one of two: what the program checked, and what a second AI model "
-    "says about the scene. How often this judge is wrong was never measured, so a person reads "
-    "what it names."
+    "says about the scene. How often this judge is wrong on real scenes was never measured, so a "
+    "person reads what it names."
 )
 
 
@@ -102,7 +104,7 @@ class Result:
 
     @property
     def judge_status(self) -> str:
-        """What the AI judge says. How often it is wrong was never measured."""
+        """What the AI judge says. How often it is wrong on real scenes was never measured."""
         if self.judged is None:
             return "not asked"
         if self.judged.problems:
@@ -298,6 +300,8 @@ class Acceptance:
             Publish: self._publish,
             Overview: self._overview,
             NeedsPerson: self._needs_person,
+            AutomaticNote: self._automatic_note,
+            CopiedArticle: self._copied_article,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -463,6 +467,23 @@ class Acceptance:
             result.did(f"Checked in the helpdesk: #{ticket.number} has one note about its case")
         if not cases.settled_by_the_run(self.desk, ticket):
             result.problems.append("the case stayed open")
+
+    def _automatic_note(self, step: AutomaticNote, result: Result) -> None:
+        ticket = self.tickets[step.name]
+        note = without_claude.automatic_note(self.desk, ticket, step.field)
+        asked = without_claude.asks_for(note)
+        if not asked or step.field.lower().replace(" ", "_") in asked:
+            result.problems.append(f"the automatic note does not ask as expected: {asked!r}")
+        what = f"An automatic run of the program, not the assistant, wrote on #{ticket.number}"
+        result.events.append(f"{what}: {asked}")
+        result.did(f"{what}: {asked}")
+
+    def _copied_article(self, step: CopiedArticle, result: Result) -> None:
+        ticket = self.tickets[step.name]
+        _, problems = without_claude.copied_article(self.desk, ticket)
+        if without_claude.COPIED not in problems:
+            result.problems.append("a reply with the text of an internal article was not refused")
+        result.did("The program refused a made-up reply that copies an internal article")
 
     def _overview(self, _: Overview, result: Result) -> None:
         found = overview.report(self.desk.state)

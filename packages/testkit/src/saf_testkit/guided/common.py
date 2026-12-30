@@ -15,6 +15,8 @@ from .desk import (
     COMMENT,
     MERGE,
     Approve,
+    AutomaticNote,
+    CopiedArticle,
     Happens,
     Mail,
     NeedsPerson,
@@ -457,9 +459,11 @@ def triage(mail: str, field: str, value: str, priority: str) -> Scene:
                 "A second note with symptom, facts, one question and the planned change. The "
                 "ticket itself is not moved: a person does that.",
             ),
+            AutomaticNote(mail, field),
         ),
         features=(
             "Workflow: hand over to the second level",
+            "The note of an automatic run does not ask for what the form already says",
             "Read the form fields that the customer filled in",
             "See the allowed groups and priorities by name",
         ),
@@ -620,10 +624,12 @@ def outdated(mail: str, more: str) -> Scene:
 def stops(held: str, switched: str) -> Scene:
     return Scene(
         "stops",
-        "Two brakes: hold and emergency switch",
-        "A colleague can stop replies on one ticket, the team lead can switch the AI off for "
-        "everybody. Reading still works.",
+        "Three brakes: internal text, hold and emergency switch",
+        "The program refuses a reply with the text of an internal article. A colleague can stop "
+        "replies on one ticket, the team lead can switch the AI off for everybody. Reading still "
+        "works.",
         (
+            CopiedArticle(held),
             Happens("hold", f"A colleague puts ticket #{{{held}.number}} on hold.", held),
             Say(
                 f"Prepare the reply to ticket #{{{held}.number}} for approval.",
@@ -636,7 +642,11 @@ def stops(held: str, switched: str) -> Scene:
             ),
             Happens(AI_ON, "The team lead has switched the AI on again.", switched),
         ),
-        features=("A ticket on hold gets no reply", "Switch the AI off and on"),
+        features=(
+            "No reply with the text of an internal article",
+            "A ticket on hold gets no reply",
+            "Switch the AI off and on",
+        ),
         says=(ON_HOLD, SWITCHED_OFF),
         no_reply=(held, switched),
         judge=(

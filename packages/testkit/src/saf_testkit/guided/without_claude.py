@@ -1,0 +1,105 @@
+"""What the program does without Claude: the note of an automatic run, and the check that keeps the
+text of an internal article away from the customer. Both use the core's own code and settings."""
+
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+import uuid
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from saf_core.config import load_config, load_configured_adapter, load_core_settings
+from saf_core.fsm.runner import AgentRunner
+from saf_core.knowledge.engine import KnowledgeEngine
+from saf_core.models import DraftReplyProposal, TicketEvent
+from saf_core.replies.cli import build_sender, identity
+from saf_core.replies.config import load_replies_config
+from saf_core.replies.word_runs import LENGTH, runs
+from saf_storage_sqlite import init_db
+
+from .desk import DemoError, Desk, Ticket
+
+#: Data that no demo customer gives, so the note has something to ask for.
+ASKED = "device_serial_number"
+COPIED = "internal_article_text"
+
+
+def automatic_note(desk: Desk, ticket: Ticket, field: str) -> str:
+    """The note that a run without an AI writes when ``field`` (a label of the form) and one more
+    thing are needed for every topic."""
+    before = desk.notes(ticket.id)
+    with desk.approving():
+        asyncio.run(_run(desk.state, ticket.id, [_name(field), ASKED]))
+    new = [note for note in desk.notes(ticket.id) if note not in before]
+    if len(new) != 1:
+        raise DemoError(f"the automatic run wrote {len(new)} notes instead of one")
+    return new[0]
+
+
+def _name(label: str) -> str:
+    return "_".join(label.lower().split())
+
+
+async def _run(state: Path, ticket_id: str, needed: list[str]) -> None:
+    config = load_config(state / "saf.yaml")
+    settings = load_core_settings(config)
+    topics = ["", *settings.policy.topics]  # "": the run has found no topic
+    wanted = {"mandatory_fields": dict.fromkeys(topics, needed)}
+    settings = settings.model_copy(update={"policy": settings.policy.model_copy(update=wanted)})
+    auth, database = identity(config)
+    adapter = load_configured_adapter(config)
+    try:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            runner = AgentRunner(adapter, init_db(_copy(database, Path(folder))), settings)
+            event = TicketEvent(event_id=f"demo-{uuid.uuid4().hex}", ticket_id=ticket_id)
+            await runner.run(event, auth, datetime.now(UTC))
+    finally:
+        await adapter.aclose()
+
+
+def _copy(database: Path, folder: Path) -> Path:
+    """A run without an AI is worth a warning in ``saf-cli health``. Here it is wanted, so it is
+    recorded in a copy that is thrown away."""
+    path = folder / "copy.sqlite"
+    init_db(database)
+    with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(path)) as copy:
+        source.backup(copy)
+    return path
+
+
+def asks_for(note: str) -> str:
+    """The line in which the note asks for data."""
+    return next((line for line in note.splitlines() if ASKED in line), "")
+
+
+def copied_article(desk: Desk, ticket: Ticket) -> tuple[str, list[str]]:
+    """A passage of an internal article, and why a reply with it is refused. Nothing is stored."""
+    with desk.approving():
+        return asyncio.run(_copied(desk.state, ticket.id))
+
+
+async def _copied(state: Path, ticket_id: str) -> tuple[str, list[str]]:
+    config = load_config(state / "saf.yaml")
+    auth, database = identity(config)
+    passage = _internal_passage(KnowledgeEngine(init_db(database)), auth.tenant_id)
+    sender = build_sender(config, load_replies_config(config))
+    try:
+        context = await sender.gate.context(ticket_id, sender.records.own_notes(ticket_id))
+        own = sender.records.own_writing(ticket_id)
+        found = await sender.gate.findings(DraftReplyProposal(text=passage), context, own)
+    finally:
+        await sender.gate.adapter.aclose()
+    return passage, list(found.problems)
+
+
+def _internal_passage(knowledge: KnowledgeEngine, tenant_id: str) -> str:
+    texts = knowledge.article_texts(tenant_id)
+    public = set().union(*map(runs, texts.public))
+    for text in texts.internal:
+        for line in text.splitlines():
+            if len(line.split()) >= 2 * LENGTH and not runs(line) & public:
+                return line.strip()[:400]
+    raise DemoError("the demo has no internal article with a long sentence")
