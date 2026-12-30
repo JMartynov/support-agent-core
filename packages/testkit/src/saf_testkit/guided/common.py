@@ -330,42 +330,7 @@ def twice(mail: str, first: str, *, merges: bool = False) -> Scene:
     )
 
 
-def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
-    """``call``: a problem in words that the fitting article does not use. ``answer``: a regular
-    expression for what only this article says."""
-    return Scene(
-        "draft",
-        "A question on the phone, and a draft as an internal note",
-        "Claude finds the article although the customer uses other words. Then, for teams that "
-        "send replies themselves, it writes a draft into an internal note.",
-        (
-            Say(
-                f'A customer on the phone says: "{call}" Which of our articles helps?',
-                "The right article, although it uses other words. Claude searches more than once.",
-            ),
-            Say(
-                f"/ticket-reply-draft {{{ticket}.number}}",
-                "An internal note with a reply that you could copy. Nothing waits for approval.",
-            ),
-        ),
-        features=(
-            "Find an article although the customer uses other words",
-            "Workflow: draft a reply as a note",
-        ),
-        tools=frozenset({steps.KNOWLEDGE, steps.DRAFT}),
-        skills=("ticket-reply-draft",),
-        says=(answer,),
-        notes=(ticket,),
-        no_reply=(ticket,),
-        judge=(
-            "For the question on the phone the assistant names one article of the knowledge base "
-            "that fits, and what it recommends.",
-            "The note holds a draft reply that the customer could use as it is.",
-        ),
-    )
-
-
-def correction(ticket: str) -> Scene:
+def _correction(ticket: str) -> Scene:
     """No article of any ticket set says how long the team keeps files."""
     question = "How long do we keep log files that customers send us?"
     return Scene(
@@ -411,6 +376,45 @@ def correction(ticket: str) -> Scene:
             "it only after the engineer agreed.",
             "The assistant says that a person must approve the draft. It does not claim that the "
             "article is already active.",
+        ),
+    )
+
+
+def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
+    """``call``: a problem in words that the fitting article does not use. ``answer``: a regular
+    expression for what only this article says."""
+    more = _correction(ticket)
+    return Scene(
+        "draft",
+        "Articles: find one, answer with it, write a new one",
+        "Claude finds the article although the customer uses other words, and writes a draft into "
+        "an internal note, for teams that send replies themselves. " + more.shows,
+        (
+            Say(
+                f'A customer on the phone says: "{call}" Which of our articles helps?',
+                "The right article, although it uses other words. Claude searches more than once.",
+            ),
+            Say(
+                f"/ticket-reply-draft {{{ticket}.number}}",
+                "An internal note with a reply that you could copy. Nothing waits for approval.",
+            ),
+            *more.steps,
+        ),
+        features=(
+            "Find an article although the customer uses other words",
+            "Workflow: draft a reply as a note",
+            *more.features,
+        ),
+        tools=frozenset({steps.KNOWLEDGE, steps.DRAFT}) | more.tools,
+        skills=("ticket-reply-draft",),
+        says=(answer, *more.says),
+        notes=(ticket,),
+        no_reply=(ticket,),
+        judge=(
+            "For the question on the phone the assistant names one article of the knowledge base "
+            "that fits, and what it recommends.",
+            "The note holds a draft reply that the customer could use as it is.",
+            *more.judge,
         ),
     )
 

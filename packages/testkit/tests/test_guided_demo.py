@@ -75,7 +75,6 @@ ALL_SCENES = common.numbered(
         common.twice("n", "a"),
         common.draft_as_note("i", "It is gone.", "article"),
         common.triage("h", "Product", "Basic", "High"),
-        common.correction("i"),
         common.person_decides("e"),
         common.hidden_orders("f", "button", other="a"),
         common.outdated("c", "d"),
