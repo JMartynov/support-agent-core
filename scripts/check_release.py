@@ -3,7 +3,8 @@
 
 Checks licence file, broken links in Markdown files and fields that only the owner can fill, such as
 the address of the pilot form. Open fields are a warning in a draft and an error with
-``--strict-publish``: nothing can be published with a placeholder in it by accident.
+``--strict-publish``: nothing can be published with a placeholder in it by accident. Then the
+results of the slow tests are needed, too (``release_evidence.py``).
 
 Usage: python scripts/check_release.py [--root PATH] [--strict-publish]
 Exit code 0 when ready, 1 otherwise. Prints a JSON report.
@@ -19,6 +20,9 @@ import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from urllib.parse import unquote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_evidence  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = frozenset({".git", ".venv", "node_modules", "dist", "__pycache__", "state"})
@@ -118,16 +122,18 @@ def check(root: Path, strict: bool = False) -> dict[str, object]:
         if not (root / name).is_file()
     ]
     waiting = open_fields(root)
+    evidence = release_evidence.problems(root) if strict else []
     status = "READY"
     if waiting:
         status = "BLOCKED_OWNER_ACTION"
-    if errors:
+    if errors or evidence:
         status = "NOT_READY"
     return {
-        "ok": not errors and not (strict and waiting),
+        "ok": not errors and not (strict and waiting) and not evidence,
         "status": status,
         "errors": errors,
         "owner_required": waiting,
+        "slow_tests": evidence,
     }
 
 

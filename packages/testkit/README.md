@@ -114,3 +114,8 @@ masks the secrets that it is given in `progress.json`. A secret is also found in
 with Markdown, invisible characters or other hyphens inside. It is **not** found when it is encoded, spelled out, given in
 part, or shorter than six characters and changed. The page shows invisible characters and direction marks as their code, for
 example `[U+202E]`; the JSON files keep them as they are.
+
+## Are the most important tests still good?
+
+`python -m saf_testkit.protections` takes seven protections out of a copy, one at a time, and expects the named test to fail
+([list](../../tests/protections.toml)). Run it by hand before a release; it takes a few minutes.

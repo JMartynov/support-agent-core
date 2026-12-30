@@ -99,13 +99,13 @@ class AdapterNotInstalledError(AdapterRegistryError):
 
 
 class IncompatibleAdapterError(AdapterRegistryError):
-    """The plugin implements another major version of the adapter API."""
+    """The plugin implements another major version of the adapter API, or needs a newer one."""
 
-    def __init__(self, name: str, plugin_major: int | None, sdk_major: int) -> None:
-        super().__init__(
-            f"adapter plugin {name!r} implements SDK API major {plugin_major}, "
-            f"this core needs {sdk_major}"
-        )
+    def __init__(self, name: str, plugin_major: int | str | None, sdk_major: int | str) -> None:
+        said = f"implements SDK API major {plugin_major}, this core needs {sdk_major}"
+        if isinstance(plugin_major, str):
+            said = f"needs adapter API {plugin_major}, this core has {sdk_major}. Update the core"
+        super().__init__(f"adapter plugin {name!r} {said}")
         self.name = name
         self.plugin_major = plugin_major
         self.sdk_major = sdk_major

@@ -102,7 +102,7 @@ from .settings_hash import settings_hash
 from .trimming import MAX_OUTPUT_TOKENS, estimate_tokens, trim_bundle
 from .version import SDK_API_MAJOR, SDK_API_VERSION
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "IN_PROCESS",

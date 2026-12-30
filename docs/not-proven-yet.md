@@ -14,6 +14,7 @@ are set; "by when" names the event before which a point has to be settled.
 | The ticket chat in the Claude desktop app; automated tests use Claude Code ([#3](https://github.com/JMartynov/support-agent-core/issues/3)) | Maintainer | Before the first release |
 | How often the model that judges answers is wrong. People have not labelled the fifty answers yet, so it stays off ([#47](https://github.com/JMartynov/support-agent-core/issues/47)) | Two people | Before the judge is switched on |
 | How often the second AI model is wrong that judges each scene of the unattended demo. This one **is** used; the report shows its result apart from that of the program | Maintainer | Before a release relies on it |
+| A release with [docs/maintaining.md](maintaining.md), done by somebody else than the author of the page | A second person | Before the first release |
 | [Articles from corrections](article-drafts.md) with a real model and a real helpdesk | Maintainer | Before it is switched on for a real helpdesk |
 | [Ticket changes](ticket-changes.md) on a real helpdesk, and an independent security review of them | Administrator; somebody who did not build them | Before they are switched on outside a test system |
 | [A released picture](release-a-picture.md) in a real Claude session | Maintainer | Before the function is switched on for a real helpdesk |

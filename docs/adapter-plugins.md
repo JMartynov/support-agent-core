@@ -165,6 +165,9 @@ It is a pytest plugin: the adapter repo supplies one fixture that returns `creat
 | CONF-30 | Without a connection for the write, a note and a reply raise `WriteNotSentError`; nothing is stored and nothing is sent again (API 2.5, optional; needs `not_sent_config`) |
 | CONF-31 | A ticket that changes between two pages of `pull_changes` hides no other ticket, and its change arrives (API 2.5; needs `changes_config`) |
 
+A plugin that uses something of a newer interface names it next to `SAF_SDK_API_MAJOR`: `SAF_SDK_API_MIN = "2.5"`. An older
+core refuses it at the start, and the message names both versions. Cores from before 2.5 do not know this name.
+
 `update_metadata(mode="apply")` knows no approval, so it is deprecated and goes with version 3.0. `WriteNotSentError` is the
 only error of the connection that means "certainly not sent"; when in doubt the outcome is unknown.
 

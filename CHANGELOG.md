@@ -45,3 +45,5 @@ The first public version.
   carry a mark, and the report of the unattended demo shows the AI judge apart from the program's own checks.
 - **Deletion of a person** also removes the data that finds duplicates, which now ends after 30 days
   ([what is stored](docs/stored-data.md)).
+- **Releases:** the job stops without the results of the slow tests for the released code, and a guide describes the order and the
+  way back ([maintaining](docs/maintaining.md)). A connector can name the lowest interface that it needs.

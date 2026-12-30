@@ -7,6 +7,8 @@ against it. `tests/test_threats.py` checks that every named file and test exists
 On 2026-12-30 the main protections of each line with a test were taken out, one at a time, and at least one test named in
 that line failed. Where two protections cover the same case, it may fail only when both are missing. A part
 of a line that no named test covers has not been tried. A new line needs the same trial.
+For the seven most important protections one command repeats it before each release: `python -m saf_testkit.protections`
+([list](../tests/protections.toml)).
 
 **The limit of all of this:** a program under the same account of the operating system as the person who approves can do
 what that person can do. What really separates them is the key for sending and the account

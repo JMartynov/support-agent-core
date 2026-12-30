@@ -60,7 +60,7 @@ def test_tc_02_01_structure_and_boundaries_are_valid(report: Any) -> None:
 
 @pytest.mark.parametrize("module", PACKAGES)
 def test_tc_02_02_workspace_packages_import(module: str) -> None:
-    expected = "0.7.0" if module == "saf_adapter_sdk" else "0.1.0"  # adapter API 2.0
+    expected = "0.8.0" if module == "saf_adapter_sdk" else "0.1.0"  # adapter API 2.5
     assert importlib.import_module(module).__version__ == expected
 
 
