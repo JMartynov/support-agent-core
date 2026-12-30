@@ -26,9 +26,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from saf_adapter_sdk import CanonicalAuditEvent, CanonicalTicketBundle, CanonicalTimelineEntry
+from saf_core.ticket_rules import is_own_note
 from saf_storage_sqlite import Database
-
-from .service import is_own_note
 
 _VERSION = "2"  # 2: the names of the fields changed
 #: Instead of ``_VERSION``: the caller also got the messages that this token describes.

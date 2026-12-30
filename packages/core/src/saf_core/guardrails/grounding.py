@@ -10,14 +10,14 @@ import re
 from collections.abc import Iterable
 
 from ..models import DraftReplyProposal, GroundingVerdict, HandoffCard
+from . import amounts
+from .amounts import AMOUNT
 
 #: 10 or more parts joined by "-", at least one with a letter (see ``error_code``).
 LONG_CODE = (
     r"(?<![A-Z0-9])(?<![A-Z0-9]-)(?=[0-9]*+(?:-[0-9]++)*+-?[A-Z])"
     r"[A-Z0-9]++(?:-[A-Z0-9]++){9,}+[\w-]*+"
 )
-#: As written, in capitals only. Codes that are also words or names (TRY, RON) are left out.
-_CODES = r"(?-i:CHF|JPY|PLN|SEK|NOK|DKK|CZK|HUF|AUD|CAD|NZD|INR|BRL|CNY|UAH|ILS|ZAR)"
 _KINDS_AND_PATTERNS = (
     ("reference_id", re.compile(r"\b(?:KB|INV|ERR)-[A-Z0-9][A-Z0-9-]*\b", re.I)),
     # Linear on hostile text such as "A1-A1-A1-...": a code of up to 10 parts is read
@@ -33,13 +33,7 @@ _KINDS_AND_PATTERNS = (
     ("template_id", re.compile(r"\btpl_[a-z0-9_]+\b")),
     (
         "amount",
-        re.compile(
-            r"(?:[$€£]\s?\d[\d,]*(?:\.\d+)?"
-            rf"|\b(?:USD|EUR|GBP|{_CODES})\s?\d[\d,]*(?:\.\d+)?"
-            r"|\b\d++(?:,++\d++){0,12},*+(?:\.\d+)?\s?"
-            rf"(?:[€£¥]|(?:USD|EUR|GBP|{_CODES}|dollars?|bucks|euros?|pounds?)\b))",
-            re.I,
-        ),
+        AMOUNT,
     ),
     ("url", re.compile(r"\bhttps?://[^\s)>\]]+", re.I)),
 )
@@ -93,11 +87,20 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
     """Entities absent from the evidence, compared as whole entities (``KB-1`` ≠ ``KB-12``).
 
     The evidence is tokenised with the same patterns; plain-word ids (cited knowledge or template
-    ids without a prefix pattern) must appear as a whole token.
+    ids without a prefix pattern) must appear as a whole token. Amounts are compared by currency and
+    value (``amounts``).
     """
+    sums = set(amounts.keys_in(evidence))
     known = {_norm(e) for e in extract_entities(evidence)}
     tokens = {_norm(t) for t in _TOKEN.findall(evidence)}
-    return [e for e in entities if _norm(e) not in known and _norm(e) not in tokens]
+
+    def is_known(entity: str) -> bool:
+        amount = amounts.key(entity)
+        if amount is not None:
+            return amount in sums
+        return _norm(entity) in known or _norm(entity) in tokens
+
+    return [e for e in entities if not is_known(e)]
 
 
 def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:

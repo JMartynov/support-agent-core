@@ -11,9 +11,10 @@ from ..guardrails.grounding import describe_ungrounded
 from ..guardrails.note_text import DRAFT_HEADING, clean_note_text
 from ..guardrails.sla_math import sla_note_lines
 from ..policy.engine import TICKET_UNREADABLE
+from ..ticket_rules import NOTE_HEADER
 from .context import RunContext
 
-HEADER = "[Support Agent — internal note, not visible to the customer]"
+HEADER = NOTE_HEADER
 
 
 def _facts_lines(ctx: RunContext) -> list[str]:

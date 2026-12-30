@@ -32,6 +32,7 @@ from saf_core.guardrails.prompt_boundary import (
 )
 from saf_core.guardrails.rule_text import is_source_incomplete
 from saf_core.models import KnowledgeHit
+from saf_core.ticket_rules import is_own_note
 
 from .models import (
     AllowedValues,
@@ -57,7 +58,6 @@ from .service import (
     capped_text,
     clean_text,
     entry_text,
-    is_own_note,
     masked_text,
     tool_error,
     typed_text,

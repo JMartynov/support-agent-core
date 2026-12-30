@@ -58,7 +58,6 @@ from ..gateway.rate_limiter import RateLimiter
 from ..guardrails.cut_text import PLAIN, RULES, TYPED, Reader, kinds_in, read_body, read_subject
 from ..guardrails.decoding import left_out, rule_text, shown
 from ..guardrails.pii_strip import mask, strip_pii
-from ..guardrails.prompt_boundary import detect_prompt_injection
 from ..guardrails.quoted import quoted_text
 from ..guardrails.rule_text import FieldSignals, field_signals, for_rules
 from ..guardrails.sla_math import (
@@ -101,6 +100,7 @@ from ..reliability import (
 from ..reliability.reconciler import SleepFn
 from ..reliability.sent_replies import with_own_replies_marked
 from ..telemetry.otel import SpanRecorder, pseudonymous_ref
+from ..ticket_rules import agreed_topic, has_hidden_instructions, without_own_notes
 from .context import RunContext
 from .degrade import (
     HUMAN_REASONS,
@@ -144,12 +144,14 @@ def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
 
 
 def _entry_lines(bundle: CanonicalTicketBundle, reader: Reader) -> list[tuple[str, str]]:
-    entries = [e for e in bundle.entries if not e.is_agent_action]
+    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
+    entries = [e for e in bundle.entries if e.entry_id in people]
     return [(e.kind, read_body(bundle, e, reader)) for e in entries]
 
 
 def _all_lines(bundle: CanonicalTicketBundle) -> list[tuple[str, str]]:
-    return [(e.kind, rule_text(e.body)) for e in bundle.entries if not e.is_agent_action]
+    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
+    return [(e.kind, rule_text(e.body)) for e in bundle.entries if e.entry_id in people]
 
 
 def _thread(subject: str, lines: list[tuple[str, str]]) -> str:
@@ -567,20 +569,14 @@ class AgentRunner:
     ) -> None:
         """Topics, stop topics, injection and credentials: from the whole ticket, not the part
         that fits the size cap."""
-        # Only customer and staff text: the agent's own notes quote drafts and must not trip
-        # the injection detector on later events.
-        own = [e.body for e in whole.entries if not e.is_agent_action]
-        raw = "\n".join([whole.subject, *own])
         client = [t for k, t in lines if k == "client"]
         stripped = strip_pii("\n".join([rule_text(clean_subject(whole.subject)), *client]))
         ctx.client_text = stripped.text
-        headers = "\n".join(map(left_out, own))
+        headers = "\n".join(left_out(body) for _, body in without_own_notes(whole))
         kinds = [*ctx.redactions, *stripped.kinds, *strip_pii(headers).kinds]
         ctx.redactions = tuple(dict.fromkeys(kinds))
-        ctx.prompt_injection = any(
-            detect_prompt_injection(t)
-            for t in (raw, headers, ctx.text, ctx.rule_text, ctx.client_text)
-        )
+        read = (ctx.text, ctx.rule_text, ctx.client_text)
+        ctx.prompt_injection = has_hidden_instructions(whole, read)
         keywords = self.settings.policy.topic_keywords
         stop = self.settings.policy.stop_topics_high
         ctx.stop_topic_hits = detect_stop_topics(ctx.client_text, keywords, stop)
@@ -674,6 +670,8 @@ class AgentRunner:
         if ctx.triage is None:
             ctx.invalid_proposal, ctx.error_code = True, "INVALID_PROPOSAL_SCHEMA"
             return
+        rules = self.settings.policy_rules()
+        ctx.agreed_topic = agreed_topic(ctx.guessed_topic, ctx.triage.topic, rules)
         self._compute_sla(ctx)  # the topic decides the mandatory-field checklist
         ctx.draft = await proposer.draft(ctx)
         handoff_required = ctx.triage.needs_handoff or ctx.escalated

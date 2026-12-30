@@ -78,6 +78,8 @@ class RunContext:
     template_ids: list[str] = field(default_factory=list)
     evidence: list[str] = field(default_factory=list)
     triage: TriageProposal | None = None
+    #: The model's topic, or the riskier one that the configured words found.
+    agreed_topic: str | None = None
     draft: DraftReplyProposal | None = None
     handoff: HandoffCard | None = None
     grounding: GroundingVerdict | None = None
@@ -113,7 +115,9 @@ class RunContext:
 
     @property
     def topic(self) -> str | None:
-        return self.triage.topic if self.triage else self.guessed_topic
+        if self.triage is None:
+            return self.guessed_topic
+        return self.agreed_topic or self.triage.topic
 
     @property
     def ai_active(self) -> bool:

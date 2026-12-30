@@ -42,7 +42,6 @@ from saf_adapter_sdk import (
 from saf_core import AuthContext, CoreSettings, OrgKillSwitch, env_forces_off
 from saf_core.changes import ChangeDesk
 from saf_core.dedup.engine import RULE_SUBJECT, DedupEngine, clean_subject
-from saf_core.fsm.note import HEADER
 from saf_core.fsm.persistence import RunStore
 from saf_core.gateway.circuit_breaker import CircuitBreakerRegistry
 from saf_core.gateway.egress import EgressGuard, EgressGuards
@@ -78,7 +77,7 @@ from saf_core.knowledge.article_drafts import ArticleDrafts
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.memory.earlier import EarlierCases
 from saf_core.models import SlaFacts
-from saf_core.policy.engine import TICKET_UNREADABLE, topic_risk
+from saf_core.policy.engine import TICKET_UNREADABLE
 from saf_core.policy.topics import detect_stop_topics, guess_topic
 from saf_core.reliability import (
     AuditTrailWriter,
@@ -92,6 +91,7 @@ from saf_core.reliability import (
     payload_hash,
 )
 from saf_core.replies import ReplyDesk
+from saf_core.ticket_rules import agreed_topic, has_hidden_instructions, is_own_note
 from saf_storage_sqlite import Database
 
 from .chat_identity import ChatIdentity
@@ -127,7 +127,6 @@ UNTRUSTED_NOTE_TAG = "untrusted_ticket_note"
 UNTRUSTED_ATTACHMENT_TAG = "untrusted_attachment_name"
 UNTRUSTED_AUDIT_TAG = "untrusted_audit_value"
 KNOWLEDGE_TTL_SEC = 15 * 60
-_RISK = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
 Visibility = Literal["public", "internal"]
 T = TypeVar("T")
 _EVIDENCE_PER_TICKET = 64
@@ -146,12 +145,6 @@ def _messages(bundle: CanonicalTicketBundle) -> list[CanonicalTimelineEntry]:
     """Customer and staff messages, oldest first; notes (ours or a human's) are not messages."""
     found = [e for e in bundle.entries if e.kind in ("client", "staff") and not e.is_agent_action]
     return sorted(found, key=lambda e: (e.created_at, e.entry_id))
-
-
-def is_own_note(text: str, is_agent_action: bool = False) -> bool:
-    """A note this server (or another Support Agent) wrote, or a pasted copy of one: never
-    grounding evidence, or a proposal could cite what an earlier proposal invented."""
-    return is_agent_action or HEADER in text
 
 
 def _human_notes(bundle: CanonicalTicketBundle) -> list[CanonicalTimelineEntry]:
@@ -486,11 +479,8 @@ def _signals(bundle: CanonicalTicketBundle) -> _Signals:
     messages = _messages(whole)
     client = [rule_text(e.body) for e in messages if e.kind == "client"]
     stripped = strip_pii("\n".join([rule_text(clean_subject(whole.subject)), *client]))
-    names = [a.filename for a in whole.attachments]  # attacker-chosen text too
-    raw = "\n".join([whole.subject, *(e.body for e in messages), *names])
-    decoded = "\n".join(rule_text(name) for name in names)
     headers = "\n".join(left_out(e.body) for e in messages)
-    injection = any(detect_prompt_injection(t) for t in (raw, decoded, headers, stripped.text))
+    injection = has_hidden_instructions(whole, (stripped.text,))
     kinds = tuple(dict.fromkeys([*stripped.kinds, *strip_pii(headers).kinds]))
     return _Signals(stripped.text, kinds, injection, gap, field_signals(bundle))
 
@@ -938,14 +928,9 @@ class McpBackend:
 
     # ------------------------------------------------------------------ deterministic facts
     def riskier_topic(self, proposed: str | None, text: str) -> str | None:
-        """Mode B: the client's model is not ours, so its topic never lowers the risk of the
-        topic the configured keywords find in the customer text (equal risk: the proposal)."""
+        """The model of the client only raises the risk (``agreed_topic``)."""
         guessed, _ = self.topic_and_stop_topics(text)
-        if guessed is None or proposed is None:
-            return proposed or guessed
-        rules = self.settings.policy_rules()
-        riskier = _RISK[topic_risk(guessed, rules)] > _RISK[topic_risk(proposed, rules)]
-        return guessed if riskier else proposed
+        return agreed_topic(guessed, proposed, self.settings.policy_rules())
 
     def topic_and_stop_topics(self, text: str) -> tuple[str | None, list[str]]:
         policy = self.settings.policy

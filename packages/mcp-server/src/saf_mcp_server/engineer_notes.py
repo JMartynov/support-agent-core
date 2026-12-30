@@ -22,6 +22,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from saf_core.fsm.note import HEADER
+from saf_core.guardrails.amounts import ANY_AMOUNT
 from saf_core.guardrails.grounding import entity_kind, extract_entities, ungrounded
 from saf_core.reliability import LedgerStatus
 from saf_core.reliability.ledger import LedgerEntry
@@ -77,10 +78,6 @@ _LINK = re.compile(
     r"://|\bwww\.|\bmailto:|\]\(|(?:^|\s)//\S|\.[a-z]{2,24}/",
     re.I,
 )
-_CODES = "CHF|JPY|PLN|SEK|NOK|DKK|CZK|HUF|RON|AUD|CAD|NZD|INR|BRL|CNY|RUB|UAH|TRY|ILS|ZAR"
-_MORE_AMOUNTS = re.compile(
-    rf"[$€£¥₹₽₩₪₺₴¢]\s?\d|\d\s?[$€£¥₹₽₩₪₺₴¢]|\b(?:{_CODES})\s?\d|\d\s?(?:{_CODES})\b", re.I
-)
 _MARKUP = re.compile(r"<(?=[A-Za-z/!?])")
 #: The reply checks treat what follows this heading in an agent's note as the draft of the
 #: reply, not as internal text. A chat note must not switch that check off for its other parts.
@@ -135,7 +132,7 @@ def _has_link_or_amount(fact: str) -> bool:
     plain = unicodedata.normalize("NFKC", fact)
     kinds = {entity_kind(e) for e in extract_entities(plain)}
     found = kinds & {"url", "amount"}
-    return bool(found or _LINK.search(plain) or _MORE_AMOUNTS.search(plain))
+    return bool(found or _LINK.search(plain) or ANY_AMOUNT.search(plain))
 
 
 async def save_note(call: WriteCall, text: str, facts: Sequence[str]) -> WriteOutcome:
