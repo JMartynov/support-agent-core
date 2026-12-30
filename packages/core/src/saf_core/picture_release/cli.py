@@ -25,21 +25,15 @@ from saf_storage_sqlite import init_db
 from ..config import SafConfig, load_config, load_configured_adapter
 from ..reliability.audit_trail import AuditTrailWriter
 from ..reliability.ledger import utc_clock
-from ..replies.approvers import SCRIPTED_ID, ApproverFile
-from ..replies.cli import (
-    ApproverDesk,
-    Console,
-    UsageError,
-    identity,
-    register,
-    same_settings,
-    show,
-    unlock,
-)
+from ..replies import approver_desk
+from ..replies.approver_desk import ApproverDesk, unlock
+from ..replies.cli import same_settings, show
+from ..replies.console import Console, UsageError, identity
 from ..replies.models import ReplyRefused
+from ..replies.rights import RELEASE_PICTURES
 from ..replies.screen import field_lines
 from .config import PictureReleaseConfig, load_picture_release_config
-from .desk import DECISION_TYPE, Look, ReleaseDesk
+from .desk import DECISION_TYPE, Look, ReleaseDesk, ScriptedReleaser
 from .store import Release, ReleaseStore
 from .viewing import folder_of, open_in_viewer, sweep, view_copy
 
@@ -95,14 +89,12 @@ class _Commands:
         # A release can be withdrawn also after the feature was switched off.
         if not self.pictures.enabled and args.command not in ("list", "withdraw"):
             raise ReplyRefused("picture_release_not_configured")
-        self.approvers = ApproverDesk(
-            config, ApproverFile(self.pictures.approver_file), console, DECISION_TYPE
-        )
+        self.approvers = ApproverDesk(config, self.pictures.approver_file, console, DECISION_TYPE)
 
     def run(self) -> int:
         sweep(folder_of(self.pictures.database), self.pictures.review_ttl_sec)
-        if self.args.command == "register":
-            return register(self.approvers, self.args.approver, self.args.by)
+        if self.args.command in approver_desk.COMMANDS:
+            return approver_desk.run(self.approvers, self.args)
         return asyncio.run(self._with_desk())
 
     async def _with_desk(self) -> int:
@@ -121,6 +113,7 @@ class _Commands:
 
     async def _release(self, desk: ReleaseDesk) -> int:
         self.console.require_person()
+        self.approvers.require_stated(self.args.approver, [RELEASE_PICTURES])
         look = await desk.look(self.args.ticket, self.args.file)
         with view_copy(folder_of(self.pictures.database), look.fetched.picture) as path:
             show(self.console, look_lines(look, path))
@@ -129,7 +122,7 @@ class _Commands:
             prompt = "Passphrase to release this one picture for Claude (empty to stop): "
             approver = unlock(self.approvers, self.args.approver, prompt)
         same_settings(self.args.config, self.config)
-        return self._report(desk, desk.release(look, approver.approver_id))
+        return self._report(desk, desk.release(look, approver))
 
     def _wait_for_the_look(self, path: Path) -> None:
         """``y`` counts only after ``o``: then it was opened, or the person knows that no program
@@ -156,7 +149,7 @@ class _Commands:
         look = await desk.look(self.args.ticket, self.args.file)
         if look.basis is None:
             raise ReplyRefused("not_a_test_target")
-        return self._report(desk, desk.release(look, SCRIPTED_ID))
+        return self._report(desk, desk.release(look, ScriptedReleaser()))
 
     async def _list(self, desk: ReleaseDesk) -> int:
         found = [_summary(r, desk) for r in desk.releases(self.args.ticket)]
@@ -191,14 +184,11 @@ class _Parser(argparse.ArgumentParser):
 def _parser() -> _Parser:
     parser = _Parser(prog="saf-cli picture", description=(__doc__ or "").split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    approver_desk.add_commands(commands)
     needed: dict[str, Any] = {"required": True}
     ticket, file = ("--ticket", needed), ("--file", needed | {"help": "file_id, not the name"})
     approver = ("--approver", needed | {"help": "opaque staff id"})
     known: dict[str, tuple[str, list[tuple[str, dict[str, Any]]]]] = {
-        "register": (
-            "add an approver, also for customer replies (interactive)",
-            [approver, ("--by", {"help": "existing approver who vouches (from the second on)"})],
-        ),
         "release": (
             "look at one picture and release it for Claude (interactive)",
             [ticket, file, approver],

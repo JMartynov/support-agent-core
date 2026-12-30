@@ -48,6 +48,9 @@ picture_release:
 `saf-cli picture list` shows the releases. `saf-cli picture withdraw --release-id …` ends one at once; it cannot take back
 what Claude has already read.
 
+Except for the first approver, a person needs the [right](customer-replies.md#what-an-approver-may-do) `release_pictures`
+[proposed]. Taking it away does not end a release that is still open: withdraw it.
+
 ## What the program checks
 
 - **Type:** PNG, JPEG, GIF or WEBP by content, not by name. A picture that moves, a damaged one, or another file with the

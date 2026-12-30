@@ -47,6 +47,7 @@ from ..reliability.ledger import (
 from ..reliability.reconciler import HumanReviewRequest, ReconcileSettings, WriteReconciler
 from ..replies.approvers import PersonApprover
 from ..replies.models import ReplyRefused
+from ..replies.rights import require, to_change
 from .config import ChangesConfig
 from .models import (
     UNSETTLED,
@@ -235,6 +236,7 @@ class ChangeApplier:
     def approve(self, review: ChangeReview, approver: PersonApprover) -> ChangeApproval:
         """Record the approval of exactly the reviewed change. Changes nothing."""
         draft = self._prepared(review.draft.change_id)
+        require(approver, to_change(change.field for change in review.plan.changes))
         self._require_target(review.display)
         now = self.records.now()
         if not 0 <= (now - review.shown_at).total_seconds() <= self.config.review_ttl_sec:
@@ -271,6 +273,8 @@ class ChangeApplier:
             plan = await self._plan(draft, approval.version_token)
             port = await self._port()
             display = await port.describe_metadata_change(draft.ticket_id, plan.changes)
+            # again: they may have been taken away
+            require(approver, to_change(change.field for change in plan.changes))
             self._require_target(display)
             now = (display.is_test_target, display.system_id)
             if now != (approval.test_target, approval.system_id):
@@ -426,6 +430,7 @@ class ChangeApplier:
         draft = self.records.draft(change_id)
         if draft.state != S.AMBIGUOUS:
             raise ReplyRefused("change_not_ambiguous")
+        require(approver, to_change(draft.fields))
         self.ledger.transition(
             self._key(draft), L.SUCCEEDED if applied else L.FAILED, {L.AMBIGUOUS}
         )

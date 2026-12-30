@@ -5,10 +5,10 @@ Used by ``saf-cli picture`` only. Nothing here can be reached through the MCP se
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Protocol
 
 from saf_adapter_sdk import CanonicalTicketBundle, TicketSystemAdapter
 
@@ -16,12 +16,37 @@ from ..attachments.kinds import AttachmentRefused
 from ..attachments.picture_file import Fetched, fetch
 from ..models import AuthContext
 from ..reliability.audit_trail import AuditTrailWriter
+from ..replies.approvers import SCRIPTED_ID
 from ..replies.models import ReplyRefused
+from ..replies.rights import RELEASE_PICTURES, require
 from .config import PictureReleaseConfig
 from .store import Release, ReleaseStore, new_release
 from .target import target_basis
 
 DECISION_TYPE = "picture_release"
+
+
+class Releaser(Protocol):
+    """``PersonApprover``, or the script of a test run."""
+
+    @property
+    def approver_id(self) -> str: ...
+
+    @property
+    def scripted(self) -> bool: ...
+
+    def missing(self, needed: Iterable[str]) -> tuple[str, ...]: ...
+
+
+class ScriptedReleaser:
+    """Unattended test runs only: needs ``scripted_release`` and a test target, both checked in
+    ``release``. It has no entry in the file of approvers."""
+
+    approver_id = SCRIPTED_ID
+    scripted = True
+
+    def missing(self, needed: Iterable[str]) -> tuple[str, ...]:
+        return ()
 
 
 @dataclass(frozen=True)
@@ -63,11 +88,14 @@ class ReleaseDesk:
             return None
         return await target_basis(self.adapter, ticket_id)
 
-    def release(self, look: Look, approver_id: str) -> Release:
+    def release(self, look: Look, approver: Releaser) -> Release:
+        """The approval and the action in one step, so the right is checked once, right here."""
         now = self.now()
         self._require_recent(look, now)
         if look.basis is None and self.config.reaches_only_test_targets:
             raise ReplyRefused("not_a_test_target")
+        self._require_may_release(look, approver)
+        approver_id = approver.approver_id
         until = now + timedelta(seconds=self.config.release_ttl_sec)
         who = (self.auth.tenant_id, approver_id)
         where = (look.ticket_id, look.file_id)
@@ -77,6 +105,13 @@ class ReleaseDesk:
         self._record(release, "released", {"approved_by": approver_id, "reasons": why})
         self.store.add(release)
         return release
+
+    def _require_may_release(self, look: Look, approver: Releaser) -> None:
+        if approver.scripted and not self.config.scripted_release:
+            raise ReplyRefused("scripted_release_off")
+        if approver.scripted and look.basis is None:
+            raise ReplyRefused("not_a_test_target")
+        require(approver, [RELEASE_PICTURES])
 
     def _require_recent(self, look: Look, now: datetime) -> None:
         if not 0 <= (now - look.shown_at).total_seconds() <= self.config.review_ttl_sec:

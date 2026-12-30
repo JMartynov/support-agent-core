@@ -43,10 +43,11 @@ whoever registers first needs nobody's consent.
    uv run --directory "<connector>" saf-cli reply register --approver staff_12 --config "<path>/saf.yaml"
    ```
 
-   For every further approver, `--by` names a registered one, who types their passphrase first:
+   For every further approver, `--by` names a registered one, who types their passphrase first, and `--may` names what the
+   new one [may do](customer-replies.md#what-an-approver-may-do); without it they can approve nothing:
 
    ```bash
-   uv run --directory "<connector>" saf-cli reply register --approver staff_15 --by staff_12 --config "<path>/saf.yaml"
+   uv run --directory "<connector>" saf-cli reply register --approver staff_15 --by staff_12 --may approve_replies --config "<path>/saf.yaml"
    ```
 
 3. **Connect Claude** and give its server the normal key. `NORMAL_KEY_NAME` is the name of its variable.
@@ -178,7 +179,7 @@ The second command is only for `AMBIGUOUS`; the other outcome is `not-delivered`
 - Claude's server has no tool that approves or sends, and it does not hold the sending key.
 - The approval command needs a real terminal and the passphrase of a registered person. An approval is valid for one text,
   one recipient and one attempt.
-- A further approver can be registered only with the passphrase of an existing one.
+- A further approver can be registered only with the passphrase of an existing one, and gets only rights that this one has.
 
 **Not protected:** Claude Code can run programs under your account. The passphrase does not stop a program that reads the
 sending key from a file, a variable or the command history, changes `saf.yaml`, replaces the approver file or registers itself before you do. A deny

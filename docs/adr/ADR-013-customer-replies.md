@@ -8,6 +8,7 @@
 - **Amended 2026-12-23** (owner decision of that day): doubtful wording is shown to the person,
   who confirms each passage, instead of being refused. Sections 2, 7 and 9. Nothing else in the decision above changes.
 - **Not decided by the owner:** everything marked as proposed below. It is used on the test portal as proposed.
+- **Added 2026-12-30** [proposed, not decided by the owner]: limits for each approver, section 10.
 - **Changes:** the earlier rule that the first version writes only internal notes.
 
 Choices below that the ticket did not prescribe and that change what is sent, kept or refused are marked as proposed.
@@ -406,6 +407,47 @@ with a person. The residual risk above applies: for a `STANDARD` account the tes
 For unattended runs `test-approve`, `reject`, `edit`, `status` and `check` need no window and answer with JSON that
 names the stages (prepared, approved, sent, delivery). `edit` stores a **new** draft that passes the same checks and
 needs its own approval. Rejecting and editing never send.
+
+### 10. Limits for each approver [proposed]
+
+The owner has not decided this section. It does **not** allow replies to real customers: `test_targets_only` and
+`LIVE_CUSTOMERS_APPROVED` are unchanged, and the stop topics of section 6 stay refused for everybody.
+
+**What can be limited:** approving replies, each kind of doubtful wording that may be confirmed (section 7), each ticket
+field that may be changed, releasing pictures, and registering others. There is no limit by topic. The names are in
+`replies/rights.py`; [customer-replies.md](../customer-replies.md#what-an-approver-may-do) explains them.
+
+- **Who gets what.** The first approver of an empty file gets every right. A new one gets nothing except what the person
+  who vouches names and has. Nobody can give a right that they do not have. A change that would leave nobody who may
+  register others is refused.
+- **When it is checked.** When approving, and again before the message is sent or the ticket is changed. Both checks are
+  in `ReplySender` and `ChangeApplier`, not in the command, and read the rights from the file again, so a right that was
+  taken away counts at once. A picture is approved and released in one step, with one check in `ReleaseDesk`. Recording the outcome of an
+  unclear reply or change needs the same right. The command also looks before the passphrase, to say who may; that look
+  can only refuse.
+- **A withdrawn right does not end a picture that is already released.** Use `saf-cli picture withdraw`.
+- **The approver file has version 2.** An older program refuses it. An entry of version 1 allows nothing until the person
+  confirms it once with the passphrase and names the rights to keep. No other approver is needed for that, because
+  version 1 allowed everything.
+- **Every change is recorded** in the audit trail before it is stored: who, for whom, the rights before and after, and when.
+  The commands do this. Code that uses `ApproverFile` directly must pass its own `note`; otherwise only a warning is logged.
+
+**What the signature protects.** The rights in an entry carry an HMAC with a key derived from this approver's passphrase.
+
+| Somebody who can write the file | Result |
+| --- | --- |
+| changes the rights of another approver, whose passphrase they do not know | Noticed: that entry is refused (`approver_rights_not_valid`) |
+| copies the signed rights of one entry into another | Noticed in the same way |
+| is an approver and signs more rights for themselves with a program | **Not noticed.** They know their own passphrase |
+| is an approver, deletes the rights in their own entry and confirms it again with more | **Not prevented.** The confirmation is in the audit trail |
+| puts an old, correctly signed entry back, for example from a backup | **Not noticed** |
+| deletes the file and registers first, or removes an entry | **Not prevented.** The registration is in the audit trail |
+| uses a changed or an older program | **Not prevented.** It need not look at the rights, for example after the version was changed to 1 |
+
+The person who vouches cannot close these gaps with a second signature: HMAC keys are secret, so an approver's program
+could not check it without the other person's passphrase. **The access rights of the file therefore remain the real
+protection against an approver who wants more rights.** Only the technical owner should be able to write it. The commands that change
+approvers then have to run under that account.
 
 ## Can the model approve? What this protects against
 

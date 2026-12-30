@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
 from saf_core.replies import approvers
 from saf_core.replies.approvers import ApproverFile
 from saf_core.replies.models import ReplyRefused
+from saf_core.replies.rights import ALL_RIGHTS
 from saf_core.replies.screen import approver_line
 
 PASS = "FAKE correct horse battery"  # noqa: S105 - test value
@@ -18,17 +21,23 @@ STRONG = "n=131072,r=8,p=1"
 
 
 def old_file(root: Path) -> ApproverFile:
-    """As written before: no cost settings, N = 2**15."""
+    """A confirmed entry with the cost from before: no cost settings, N = 2**15."""
     salt = bytes(range(16))
-    check = approvers._derive(PASS, salt, "n=32768,r=8,p=1")[1]
-    entry = {"salt": salt.hex(), "check": check, "registered_by": "first_approver"}
+    key, check = approvers._derive(PASS, salt, "n=32768,r=8,p=1")
+    entry: dict[str, Any] = {"salt": salt.hex(), "check": check, "registered_by": "first_approver"}
     entry["registered_at"] = "2026-01-01T00:00:00+00:00"
+    entry["rights"] = {"may": sorted(ALL_RIGHTS), "by": "staff_a", "at": entry["registered_at"]}
+    entry = approvers._sealed("staff_a", entry, partial(approvers._mac, key))
     path = root / "approvers.json"
-    path.write_text(json.dumps({"staff_a": entry}), encoding="utf-8")
+    path.write_text(json.dumps({"$version": 2, "staff_a": entry}), encoding="utf-8")
     return ApproverFile(path)
 
 
-def stored(file: ApproverFile) -> dict[str, str]:
+def names(file: ApproverFile) -> set[str]:
+    return set(json.loads(file.path.read_text("utf-8"))) - {"$version"}
+
+
+def stored(file: ApproverFile) -> dict[str, Any]:
     return dict(json.loads(file.path.read_text("utf-8"))["staff_a"])
 
 
@@ -70,7 +79,7 @@ def test_an_old_entry_works_where_the_file_cannot_be_written(
 def test_other_cost_settings_are_refused(tmp_path: Path) -> None:
     file = old_file(tmp_path)
     entry = {**stored(file), "scrypt": "n=2,r=8,p=1"}
-    file.path.write_text(json.dumps({"staff_a": entry}), encoding="utf-8")
+    file.path.write_text(json.dumps({"$version": 2, "staff_a": entry}), encoding="utf-8")
     with pytest.raises(ReplyRefused, match="unreadable"):
         file.unlock("staff_a", PASS)
 
@@ -111,12 +120,15 @@ def test_a_renewal_keeps_an_approver_registered_meanwhile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file = old_file(tmp_path)
-    voucher = file.unlock("staff_a", PASS, _refuse)
+    # Vouched for by somebody else: the renewal ends the old key of staff_a at once.
+    file.register("staff_v", PASS, file.unlock("staff_a", PASS, _refuse), ALL_RIGHTS)
+    voucher = file.unlock("staff_v", PASS)
     other = ApproverFile(file.path)
     thread = _meanwhile(file, monkeypatch, lambda: _register(other, "staff_b", voucher))
     assert file.unlock("staff_a", PASS).renewed_from
     thread.join(20)
-    assert set(json.loads(file.path.read_text("utf-8"))) == {"staff_a", "staff_b"}
+    assert names(file) == {"staff_a", "staff_b", "staff_v"}
+    assert file.unlock("staff_a", PASS).rights == ALL_RIGHTS  # signed again with the new key
 
 
 def test_two_registrations_at_once_are_both_kept(
@@ -128,7 +140,7 @@ def test_two_registrations_at_once_are_both_kept(
     thread = _meanwhile(file, monkeypatch, lambda: _register(other, "staff_b", voucher))
     _register(file, "staff_c", voucher)
     thread.join(20)
-    assert set(json.loads(file.path.read_text("utf-8"))) == {"staff_a", "staff_b", "staff_c"}
+    assert names(file) == {"staff_a", "staff_b", "staff_c"}
 
 
 def _refuse(_old: str, _new: str) -> None:

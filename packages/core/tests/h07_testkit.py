@@ -28,6 +28,7 @@ from saf_core.replies import (
 )
 from saf_core.replies.approvers import PersonApprover
 from saf_core.replies.config import ScriptedApproverSection
+from saf_core.replies.rights import ALL_RIGHTS
 from saf_core.replies.sender import ReplySender
 from saf_storage_sqlite import init_db
 
@@ -35,8 +36,8 @@ T = TypeVar("T")
 TENANT = "tenant_test"
 START = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
 TEXT = "Hello,\n\nplease check that DNS can resolve the SRV record of your cluster.\n\nBest regards"
-ALICE = PersonApprover("staff_alice", b"a" * 32)
-BOB = PersonApprover("staff_bob", b"b" * 32)
+ALICE = PersonApprover("staff_alice", b"a" * 32, rights=ALL_RIGHTS)
+BOB = PersonApprover("staff_bob", b"b" * 32, rights=ALL_RIGHTS)
 SWITCH_ON = "tenants:\n  tenant_test:\n    ai_enabled: true\n    customer_replies_enabled: true\n"
 KEYWORDS = {
     "connectivity_dns": [r"\bsrv\b", r"cannot connect"],

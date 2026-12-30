@@ -90,6 +90,7 @@ def test_h07_tc_51_the_server_never_loads_the_sending_code() -> None:
         "import sys, saf_mcp_server.server\n"
         "bad = [m for m in sys.modules if m in ('saf_core.replies.sender', "
         "'saf_core.replies.approvers', 'saf_core.replies.cli', "
+        "'saf_core.replies.approver_desk', "
         "'saf_core.changes.applier', 'saf_core.changes.cli', "
         "'saf_core.picture_release.desk', 'saf_core.picture_release.cli')]\n"
         "raise SystemExit(','.join(bad) or 0)"

@@ -4,9 +4,16 @@ The approver file holds a salt and a verifier per approver, not the passphrase o
 Both are derived with scrypt; without the passphrase no valid approval can be written, even by
 someone who can edit the database.
 
-The format of the file is version 1, and a file without a version is one too. ``$version`` names a
-later one, which this program refuses. A new key that limits what an approver may do needs a new
-version: a key that is not known here is kept when the file is saved, but it has no effect.
+The format of the file is version 2: each entry says what the approver may do (``rights``). A file
+without a version is version 1; its entries allow nothing until the person confirms them once.
+``$version`` can name a later one, which this program refuses. A new key that limits an approver
+further needs a new version: a key that is not known here is kept when the file is saved, but it has
+no effect.
+
+The rights are signed with the approver's own key. So a change of them by hand is noticed at the
+next unlock, unless it was made by somebody who knows that passphrase, which includes the approver.
+Whoever can write the file can also delete it and register first. Only the access rights of the file
+protect against these two.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ import os
 import re
 import secrets
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -32,7 +39,19 @@ from saf_adapter_sdk import IN_PROCESS, ConnectionFacts, ReplyContext
 
 from ..reliability.audit_trail import AuditZeroPIIViolationError as AuditError
 from .config import RepliesConfig
+from .doubts import DOUBTFUL
 from .models import ReplyRefused
+from .rights import (
+    ALL_RIGHTS,
+    APPROVE_REPLIES,
+    KNOWN_RIGHTS,
+    NO_RIGHTS,
+    REGISTER_OTHERS,
+    Rights,
+    missing,
+    refusal,
+    to_confirm,
+)
 
 log = logging.getLogger(__name__)
 MIN_PASSPHRASE = 12
@@ -41,7 +60,8 @@ SCRIPTED_ID = "scripted-test-approver"
 _APPROVER_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 #: Keys of the file itself; no approver id can start like this.
 _FILE_KEY, _VERSION = "$", "$version"
-FILE_VERSION = 1
+FILE_VERSION = 2
+_RIGHTS = "rights"
 
 
 class Approver(Protocol):
@@ -57,10 +77,23 @@ class Approver(Protocol):
         """Whether this approver may approve for this conversation at all."""
         ...
 
-    def may_confirm(self, context: ReplyContext, only_supported_skips: bool = False) -> bool:
+    def may_confirm(
+        self,
+        context: ReplyContext,
+        only_supported_skips: bool = False,
+        labels: Collection[str] = (),
+    ) -> bool:
         """Whether this approver may confirm doubtful wording for this conversation.
-        ``only_supported_skips``: see ``TextFindings``."""
+        ``only_supported_skips``: see ``TextFindings``. ``labels``: the kinds; none: every kind."""
         ...
+
+    def missing(self, needed: Iterable[str]) -> tuple[str, ...]:
+        """Which of these rights (``rights.py``) this approver does not have now."""
+        ...
+
+
+def _mac(key: bytes, data: bytes) -> str:
+    return hmac.new(key, data, hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -73,15 +106,28 @@ class PersonApprover:
     registered_at: str = ""
     #: The key's fingerprint until now, if this unlock stored the passphrase's check more strongly.
     renewed_from: str = ""
+    #: At the time of the unlock.
+    rights: Rights = NO_RIGHTS
+    #: Reads them again from the file, so that a right that was taken away counts at once.
+    _rights_now: Callable[[], Rights] | None = field(default=None, repr=False, compare=False)
 
     def sign(self, data: bytes) -> str:
-        return hmac.new(self._key, data, hashlib.sha256).hexdigest()
+        return _mac(self._key, data)
+
+    def missing(self, needed: Iterable[str]) -> tuple[str, ...]:
+        rights = self.rights if self._rights_now is None else self._rights_now()
+        return missing(rights, needed)
 
     def allows(self, context: ReplyContext) -> bool:
-        return True
+        return not self.missing([APPROVE_REPLIES])
 
-    def may_confirm(self, context: ReplyContext, only_supported_skips: bool = False) -> bool:
-        return True
+    def may_confirm(
+        self,
+        context: ReplyContext,
+        only_supported_skips: bool = False,
+        labels: Collection[str] = (),
+    ) -> bool:
+        return not self.missing(to_confirm(labels or DOUBTFUL))
 
 
 def is_local_emulator(connection: ConnectionFacts | None) -> bool:
@@ -118,12 +164,21 @@ class ScriptedApprover:
         )
 
     def sign(self, data: bytes) -> str:
-        return hmac.new(self._key, data, hashlib.sha256).hexdigest()
+        return _mac(self._key, data)
+
+    def missing(self, needed: Iterable[str]) -> tuple[str, ...]:
+        """It has no entry in the file; ``allows`` and ``may_confirm`` are its limits."""
+        return ()
 
     def allows(self, context: ReplyContext) -> bool:
         return context.is_test_target is True
 
-    def may_confirm(self, context: ReplyContext, only_supported_skips: bool = False) -> bool:
+    def may_confirm(
+        self,
+        context: ReplyContext,
+        only_supported_skips: bool = False,
+        labels: Collection[str] = (),
+    ) -> bool:
         """Only if configured and for a test target. Any wording: on the emulator only. On a test
         account of a real helpdesk: only a skipped validation of documents that a cited public
         article supports, and only if the adapter names a reason why it is a test
@@ -162,15 +217,108 @@ def _entry(raw: _Entry) -> _Entry:
         raise ValueError("unknown cost settings")
     since = datetime.fromisoformat(raw["registered_at"]).isoformat()
     names = {"registered_by": str(raw["registered_by"]), "registered_at": since}
+    if _RIGHTS in raw:
+        _require_rights_form(raw[_RIGHTS])
     return {**raw, "scrypt": cost, **names}
 
 
-def _require_known_version(head: _Entry) -> None:
-    version = head.get(_VERSION, FILE_VERSION)
+def _require_rights_form(rights: _Entry) -> None:
+    texts = [*rights["may"], rights["by"], rights["at"], rights["mac"]]
+    if type(rights["may"]) is not list or not all(type(text) is str for text in texts):
+        raise ValueError("rights have a wrong form")
+
+
+def _of_version_1(raw: _Entry) -> _Entry:
+    """There ``rights`` was an unknown key without effect; it must not get one now."""
+    return {name: value for name, value in raw.items() if name != _RIGHTS}
+
+
+def _rights_data(approver_id: str, entry: _Entry) -> bytes:
+    """What the signature covers. ``kind`` keeps it apart from the signature of an approval."""
+    names = ("salt", "check", "registered_at", "registered_by")
+    fields = {
+        "kind": "approver_rights",
+        "approver_id": approver_id,
+        **{name: entry[name] for name in names},
+        _RIGHTS: {name: value for name, value in entry[_RIGHTS].items() if name != "mac"},
+    }
+    return json.dumps(fields, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+Sign = Callable[[bytes], str]
+
+
+def _sealed(approver_id: str, entry: _Entry, sign: Sign) -> _Entry:
+    mac = sign(_rights_data(approver_id, entry))
+    return {**entry, _RIGHTS: {**entry[_RIGHTS], "mac": mac}}
+
+
+def _proven_rights(approver_id: str, entry: _Entry, sign: Sign) -> Rights:
+    """The rights of the entry, if the key behind ``sign`` signed exactly them."""
+    if _RIGHTS not in entry:
+        raise ReplyRefused("approver_rights_not_confirmed")
+    mac = sign(_rights_data(approver_id, entry))
+    if not hmac.compare_digest(mac.encode(), entry[_RIGHTS]["mac"].encode()):
+        raise ReplyRefused("approver_rights_not_valid")
+    return frozenset(entry[_RIGHTS]["may"])
+
+
+def _stated_rights(entry: _Entry) -> Rights | None:
+    return frozenset(entry[_RIGHTS]["may"]) if _RIGHTS in entry else None
+
+
+def _require_can_give(giver: Rights, given: Iterable[str]) -> None:
+    if lacking := missing(giver, [REGISTER_OTHERS]):
+        raise refusal(lacking)
+    if lacking := missing(giver, given):
+        raise ReplyRefused(*(f"cannot_give:{right}" for right in lacking))
+
+
+def _require_known(may: Collection[str]) -> None:
+    if not KNOWN_RIGHTS.issuperset(may):
+        raise ReplyRefused("unknown_right")
+
+
+def _of_the_first(may: Collection[str]) -> Rights:
+    """Every right. Fewer cannot be asked for: nobody could give the missing ones later."""
+    if may and missing(may, ALL_RIGHTS):
+        raise ReplyRefused("first_approver_gets_every_right")
+    return ALL_RIGHTS
+
+
+def _require_a_registrar(entries: dict[str, _Entry]) -> None:
+    """Otherwise only deleting the file would help. An unconfirmed entry can still become one."""
+    stated = [_stated_rights(entry) for entry in entries.values()]
+    if not any(rights is None or REGISTER_OTHERS in rights for rights in stated):
+        raise ReplyRefused("nobody_left_who_may_register")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+@dataclass(frozen=True)
+class RightsChange:
+    """For the audit trail: who changed what for whom."""
+
+    action: str
+    approver_id: str
+    by: str
+    may: Rights = NO_RIGHTS
+    before: Rights = NO_RIGHTS
+
+
+def _not_recorded(change: RightsChange) -> None:
+    log.warning("not in the audit trail: %s", change.action)
+
+
+def _version_of(head: _Entry) -> int:
+    version = head.get(_VERSION, 1)
     if type(version) is not int or version < 1:
         raise ValueError("not a version")
     if version > FILE_VERSION:
         raise ReplyRefused("approver_file_from_newer_version")
+    return version
 
 
 def _fingerprint(entry: _Entry) -> str:
@@ -179,10 +327,13 @@ def _fingerprint(entry: _Entry) -> str:
 
 class ApproverFile:
     """Whoever can write this file can register an approver. That is why registering is audited,
-    a second approver needs an existing one, and the fingerprint is shown at every approval."""
+    a second approver needs an existing one, and the fingerprint is shown at every approval.
+    ``note`` gets every change of approvers and rights before it is stored; if it fails, nothing
+    is stored."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, note: Callable[[RightsChange], None] = _not_recorded) -> None:
         self.path = path
+        self._note = note
 
     def _read(self) -> tuple[_Entry, dict[str, _Entry]]:
         """The keys of the file itself, and the approvers."""
@@ -191,8 +342,8 @@ class ApproverFile:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             head = {name: raw for name, raw in data.items() if name.startswith(_FILE_KEY)}
-            _require_known_version(head)
-            return head, {name: _entry(raw) for name, raw in data.items() if name not in head}
+            known = _entry if _version_of(head) > 1 else lambda raw: _entry(_of_version_1(raw))
+            return head, {name: known(raw) for name, raw in data.items() if name not in head}
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             raise ReplyRefused("approver_file_unreadable") from None
 
@@ -201,7 +352,7 @@ class ApproverFile:
 
     def _save(self, entries: dict[str, _Entry]) -> None:
         """All or nothing: an interrupted write leaves the old file."""
-        whole = {**self._read()[0], **entries}
+        whole = {**self._read()[0], _VERSION: FILE_VERSION, **entries}
         draft = self.path.with_name(f"{self.path.name}.{secrets.token_hex(4)}.tmp")
         try:
             with draft.open("w", encoding="utf-8") as file:
@@ -221,8 +372,27 @@ class ApproverFile:
             conn.execute("BEGIN IMMEDIATE")
             yield
 
+    @contextmanager
+    def _changing(self) -> Iterator[dict[str, _Entry]]:
+        """The entries, while no other process changes them."""
+        try:
+            with self._locked():
+                yield self._load()
+        except sqlite3.Error:
+            raise ReplyRefused("approver_file_not_writable") from None
+
     def is_empty(self) -> bool:
         return not self._load()
+
+    def stated(self) -> dict[str, Rights | None]:
+        """What the file says, without a proof: only to tell people. ``None``: not confirmed."""
+        return {name: _stated_rights(entry) for name, entry in self._load().items()}
+
+    def _rights_of(self, approver_id: str, sign: Sign) -> Rights:
+        entry = self._load().get(approver_id)
+        if entry is None:
+            raise ReplyRefused("approver_not_registered")
+        return _proven_rights(approver_id, entry, sign)
 
     def require_new(
         self, approver_id: str, passphrase: str, by: PersonApprover | None = None
@@ -243,27 +413,98 @@ class ApproverFile:
             raise ReplyRefused(failed[0])
         return entries
 
-    def register(self, approver_id: str, passphrase: str, by: PersonApprover | None = None) -> str:
-        """Add an approver; from the second on, an existing one (``by``) must vouch for them.
-        Returns the fingerprint."""
-        try:
-            with self._locked():
-                return self._registered(approver_id, passphrase, by)
-        except sqlite3.Error:
-            raise ReplyRefused("approver_file_not_writable") from None
+    def register(
+        self,
+        approver_id: str,
+        passphrase: str,
+        by: PersonApprover | None = None,
+        may: Collection[str] = NO_RIGHTS,
+    ) -> str:
+        """Add an approver; from the second on, an existing one (``by``) must vouch for them and
+        gives them ``may``. The first one gets every right. Returns the fingerprint."""
+        with self._changing():
+            entries = self.require_new(approver_id, passphrase, by)
+            _require_known(may)
+            if entries and by is not None:
+                _require_can_give(self._rights_of(by.approver_id, by.sign), may)
+            rights = frozenset(may) if entries else _of_the_first(may)
+            voucher = by.approver_id if by else "first_approver"
+            salt = secrets.token_bytes(16)
+            key, check = _derive(passphrase, salt, _COST)
+            entry = {
+                "salt": salt.hex(),
+                "check": check,
+                "scrypt": _COST,
+                "registered_at": _now(),
+                "registered_by": voucher,
+            }
+            change = RightsChange("approver_registration", approver_id, voucher, rights)
+            self._give(entries, entry, change, partial(_mac, key))
+            return _fingerprint(entry)
 
-    def _registered(self, approver_id: str, passphrase: str, by: PersonApprover | None) -> str:
-        entries = self.require_new(approver_id, passphrase, by)
-        salt = secrets.token_bytes(16)
-        entries[approver_id] = {
-            "salt": salt.hex(),
-            "check": _derive(passphrase, salt, _COST)[1],
-            "scrypt": _COST,
-            "registered_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "registered_by": by.approver_id if by else "first_approver",
-        }
+    def _give(
+        self, entries: dict[str, _Entry], entry: _Entry, change: RightsChange, sign: Sign
+    ) -> None:
+        """Store the entry with exactly the rights of ``change``."""
+        rights = {"may": sorted(change.may), "by": change.by, "at": _now()}
+        sealed = _sealed(change.approver_id, {**entry, _RIGHTS: rights}, sign)
+        self._store({**entries, change.approver_id: sealed}, change)
+
+    def _store(self, entries: dict[str, _Entry], change: RightsChange) -> None:
+        _require_a_registrar(entries)
+        self._note(change)
         self._save(entries)
-        return _fingerprint(entries[approver_id])
+
+    def change_rights(
+        self, person: PersonApprover, may: Collection[str], by: PersonApprover
+    ) -> None:
+        """``person`` has exactly ``may`` from now on. ``by`` needs what is new in it. Both are
+        unlocked: only the person's own key can sign their rights."""
+        _require_known(may)
+        with self._changing() as entries:
+            before = self._rights_of(person.approver_id, person.sign)
+            _require_can_give(self._rights_of(by.approver_id, by.sign), missing(before, may))
+            who = person.approver_id
+            change = RightsChange(
+                "approver_rights_change", who, by.approver_id, frozenset(may), before
+            )
+            self._give(entries, entries[who], change, person.sign)
+
+    def confirm_rights(self, approver_id: str, passphrase: str, may: Collection[str]) -> None:
+        """Once for an entry of version 1, which allowed everything: the person says what of it
+        they keep."""
+        _require_known(may)
+        with self._changing() as entries:
+            entry, key = self._authenticated(approver_id, passphrase)
+            if _RIGHTS in entry:
+                raise ReplyRefused("rights_already_confirmed")
+            if not may:
+                raise ReplyRefused("rights_not_named")
+            change = RightsChange(
+                "approver_rights_confirmed", approver_id, approver_id, frozenset(may)
+            )
+            self._give(entries, entry, change, partial(_mac, key))
+
+    def unregister(self, approver_id: str, by: PersonApprover) -> None:
+        """Without the person: this is also how to take rights away from somebody absent."""
+        with self._changing() as entries:
+            _require_can_give(self._rights_of(by.approver_id, by.sign), NO_RIGHTS)
+            if approver_id not in entries:
+                raise ReplyRefused("approver_not_registered")
+            before = _stated_rights(entries.pop(approver_id)) or NO_RIGHTS
+            change = RightsChange(
+                "approver_removal", approver_id, by.approver_id, before=before & KNOWN_RIGHTS
+            )
+            self._store(entries, change)
+
+    def _authenticated(self, approver_id: str, passphrase: str) -> tuple[_Entry, bytes]:
+        """The same answer for an unknown approver and a wrong passphrase."""
+        unknown = {"salt": "00" * 16, "check": "", "registered_at": "", "scrypt": _COST}
+        entry = self._load().get(approver_id, unknown)
+        key, check = _derive(passphrase, bytes.fromhex(entry["salt"]), entry["scrypt"])
+        if not hmac.compare_digest(check, entry["check"]):
+            raise ReplyRefused("approver_not_authenticated")
+        return entry, key
 
     def unlock(
         self,
@@ -271,13 +512,10 @@ class ApproverFile:
         passphrase: str,
         note_renewal: Callable[[str, str], None] = lambda _old, _new: None,
     ) -> PersonApprover:
-        """The same answer for an unknown approver and a wrong passphrase. ``note_renewal`` gets
-        both fingerprints before a stronger entry is stored; if it fails, the old entry stays."""
-        unknown = {"salt": "00" * 16, "check": "", "registered_at": "", "scrypt": _COST}
-        entry = self._load().get(approver_id, unknown)
-        key, check = _derive(passphrase, bytes.fromhex(entry["salt"]), entry["scrypt"])
-        if not hmac.compare_digest(check, entry["check"]):
-            raise ReplyRefused("approver_not_authenticated")
+        """``note_renewal`` gets both fingerprints before a stronger entry is stored; if it fails,
+        the old entry stays. Refused if the rights are not confirmed or were changed by hand."""
+        entry, key = self._authenticated(approver_id, passphrase)
+        rights = _proven_rights(approver_id, entry, partial(_mac, key))
         renewed_from = ""
         if entry["scrypt"] != _COST:
             note = partial(note_renewal, _fingerprint(entry))
@@ -290,6 +528,8 @@ class ApproverFile:
             fingerprint=_fingerprint(entry),
             registered_at=entry["registered_at"],
             renewed_from=renewed_from,
+            rights=rights,
+            _rights_now=partial(self._rights_of, approver_id, partial(_mac, key)),
         )
 
     def _renewed(
@@ -305,6 +545,7 @@ class ApproverFile:
             salt = secrets.token_bytes(16)
             key, check = _derive(passphrase, salt, _COST)
             entry = {**old, "salt": salt.hex(), "check": check, "scrypt": _COST}
+            entry = _sealed(approver_id, entry, partial(_mac, key))
             with self._locked():
                 entries = self._load()  # again: somebody may have registered meanwhile
                 if entries.get(approver_id) != old:

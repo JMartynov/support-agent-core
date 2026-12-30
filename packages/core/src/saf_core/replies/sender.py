@@ -59,6 +59,7 @@ from .models import (
     Target,
     exact_hash,
 )
+from .rights import require, to_send
 from .store import Counts, Outcome
 
 log = logging.getLogger(__name__)
@@ -178,6 +179,7 @@ class ReplySender:
         draft = self._prepared(review.draft.reply_id)
         if draft.text_hash != exact_hash(review.text):
             raise ReplyRefused("text_changed")
+        require(approver, to_send(_labels(review.doubts)))
         if not self._allowed(approver, review.context):
             raise ReplyRefused("not_a_test_target")
         _require_answers(review, approver, confirmed)
@@ -211,7 +213,9 @@ class ReplySender:
         try:
             context = await self._context(draft)
             found = await self._recheck(draft, approval.target, context)
-            may_confirm = approver.may_confirm(context, found.only_supported_skips)
+            labels = _labels(found.doubts)
+            require(approver, to_send(labels))  # again: they may have been taken away
+            may_confirm = approver.may_confirm(context, found.only_supported_skips, labels)
             _require_confirmed(approval, found.doubts, may_confirm)
             if not self._allowed(approver, context):
                 raise ReplyRefused("not_a_test_target")
@@ -438,6 +442,7 @@ class ReplySender:
         draft = self.records.draft(reply_id)
         if draft.state != S.AMBIGUOUS or approver.scripted:
             raise ReplyRefused("reply_not_ambiguous")
+        require(approver, to_send(()))
         to = L.SUCCEEDED if delivered else L.FAILED
         self.ledger.transition(self._key(draft), to, {L.AMBIGUOUS})
         outcome = Outcome(S.SENT if delivered else S.NOT_SENT, "settled_by_person")
@@ -505,6 +510,10 @@ class ReplySender:
         self.records.record(draft, action, approved_by=who, mode=mode, reasons=reasons)
 
 
+def _labels(doubts: Sequence[Finding]) -> tuple[str, ...]:
+    return tuple(found.label for found in doubts)
+
+
 def _confirmations(approval: Approval) -> list[str]:
     """Labels and counts for the audit trail; a script must not look like a person there."""
     count = len(approval.confirmed)
@@ -516,7 +525,8 @@ def _confirmations(approval: Approval) -> list[str]:
 
 def _require_answers(review: Review, approver: Approver, confirmed: Sequence[Confirmation]) -> None:
     """Every question of exactly this display was answered, in order, by somebody who may."""
-    may_confirm = approver.may_confirm(review.context, review.only_supported_skips)
+    labels = _labels(review.doubts)
+    may_confirm = approver.may_confirm(review.context, review.only_supported_skips, labels)
     if review.doubts and not may_confirm:
         raise ReplyRefused("doubtful_wording_needs_a_person")
     if tuple(confirmed) != review.questions:

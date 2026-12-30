@@ -25,18 +25,13 @@ from ..config import SafConfig, load_config, load_configured_adapter
 from ..llm_router.kill_switch import OrgKillSwitch
 from ..reliability.audit_trail import AuditTrailWriter
 from ..reliability.ledger import ExecutionLedger, InProgressError, utc_clock
-from ..replies.approvers import ApproverFile, PersonApprover
-from ..replies.cli import (
-    ApproverDesk,
-    Console,
-    UsageError,
-    identity,
-    register,
-    same_settings,
-    show,
-    unlock,
-)
+from ..replies import approver_desk
+from ..replies.approver_desk import ApproverDesk, unlock
+from ..replies.approvers import PersonApprover
+from ..replies.cli import same_settings, show
+from ..replies.console import Console, UsageError, identity
 from ..replies.models import ReplyRefused
+from ..replies.rights import to_change
 from .applier import ChangeApplier
 from .config import ChangesConfig, load_changes_config
 from .models import ChangeDraft, ChangeState
@@ -44,7 +39,7 @@ from .screen import review_lines
 from .store import DECISION_TYPE, ChangeRecords, ChangeStore
 
 _DONE = (ChangeState.APPLIED, ChangeState.CANCELLED)
-_NEED_THE_FEATURE = ("register", "approve")
+_NEED_THE_FEATURE = ("approve", *approver_desk.COMMANDS)
 _NEXT = {
     ChangeState.UNKNOWN: "Do not change it by hand. Run 'saf-cli change check' in a minute.",
     ChangeState.AMBIGUOUS: "Look at the ticket, then run 'saf-cli change resolve'.",
@@ -84,13 +79,11 @@ class _Commands:
         # An outcome that is open must be settled also after the feature was switched off.
         if not self.changes.enabled and args.command in _NEED_THE_FEATURE:
             raise ReplyRefused("ticket_changes_not_configured")
-        self.desk = ApproverDesk(
-            config, ApproverFile(self.changes.approver_file), console, DECISION_TYPE
-        )
+        self.desk = ApproverDesk(config, self.changes.approver_file, console, DECISION_TYPE)
 
     def run(self) -> int:
-        if self.args.command == "register":
-            return register(self.desk, self.args.approver, self.args.by)
+        if self.args.command in approver_desk.COMMANDS:
+            return approver_desk.run(self.desk, self.args)
         return asyncio.run(self._with_applier())
 
     async def _with_applier(self) -> int:
@@ -118,6 +111,8 @@ class _Commands:
         self.console.require_person()
         review = await applier.review(self.args.change_id)
         show(self.console, review_lines(review))
+        needed = to_change(change.field for change in review.plan.changes)
+        self.desk.require_stated(self.args.approver, needed)
         self.console.require_width()
         approver = self._unlock("Passphrase to approve and change the ticket (empty to stop): ")
         approval = applier.approve(review, approver)
@@ -152,8 +147,8 @@ class _Parser(argparse.ArgumentParser):
 def _parser() -> _Parser:
     parser = _Parser(prog="saf-cli change", description=(__doc__ or "").split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    approver_desk.add_commands(commands)
     help_texts = {
-        "register": "add an approver, also for customer replies (interactive)",
         "list": "show proposed and past changes, without names",
         "approve": "read one proposed change, approve it and make it (interactive)",
         "check": "look at a change whose outcome is open; never changes the ticket",
@@ -165,10 +160,8 @@ def _parser() -> _Parser:
         command.add_argument("--config", type=Path, help="saf.yaml (default: SAF_CONFIG)")
         if name in ("approve", "check", "resolve", "cancel"):
             command.add_argument("--change-id", required=True)
-        if name in ("register", "approve", "resolve"):
+        if name in ("approve", "resolve"):
             command.add_argument("--approver", required=True, help="opaque staff id")
-        if name == "register":
-            command.add_argument("--by", help="existing approver who vouches (from the second on)")
         if name == "list":
             command.add_argument("--ticket")
         if name == "resolve":
