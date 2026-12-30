@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Run the tests of the connectors against this working copy of the core.
 
-Connectors are the folders ``adapter-*`` next to this repository. Before its tests run, each one
-must be free of uncommitted changes and must import the core from this working copy. Exit code 0
-only when every chosen connector was tested and passed; no connector at all is a failure. A skipped
-test is a failure too, because a test may skip itself when the core has lost what it needs; only
-the reasons in ``ALLOWED_SKIPS`` are accepted. No network is needed: whether a copy is
-behind its remote is NOT checked, commit and age are shown instead.
+Connectors are the folders next to this repository whose ``pyproject.toml`` registers an entry
+point in the group ``saf.adapters``. A folder ``adapter-*`` without one is named, too, and counts as
+not tested. Before its tests run, each one must be free of uncommitted changes and must import the
+core from this working copy. Exit code 0 only when every chosen connector was tested and passed; no
+connector at all is a failure. A skipped test is a failure too, because a test may skip itself when
+the core has lost what it needs; only the reasons in ``ALLOWED_SKIPS`` are accepted. No network is
+needed: whether a copy is behind its remote is NOT checked, commit and age are shown instead.
 
 Usage: python scripts/check_connectors.py [--allow-dirty] [--only NAME] [--minutes N]
                                            [-- PYTEST ARGS]
@@ -26,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -39,6 +41,7 @@ STOP_SEC = 30.0
 TEST_MINUTES = 90.0
 MAX_MINUTES = 24 * 60
 INTERFACE = "saf_adapter_sdk"
+ENTRY_POINTS = "saf.adapters"
 UV = ("uv", "run", "--frozen")
 PYTHON = (*UV, "python")
 RUNNER = REPO / "scripts" / "run_counted_tests.py"
@@ -173,7 +176,22 @@ def skip_reasons(cases: Sequence[ET.Element]) -> list[str]:
 
 
 def find_connectors(core: Path) -> list[Path]:
-    return sorted(p for p in core.parent.glob("adapter-*") if p.is_dir())
+    """By what they register, not by their name. A folder that is called like a connector and is
+    none stays in the list, so that the result names it instead of leaving it out."""
+    folders = (p for p in core.parent.iterdir() if p.is_dir() and p != core)
+    return sorted(p for p in folders if p.name.startswith("adapter-") or registers_adapter(p))
+
+
+def registers_adapter(folder: Path) -> bool:
+    try:
+        text = (folder / "pyproject.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    try:
+        groups = tomllib.loads(text).get("project", {}).get("entry-points", {})
+    except tomllib.TOMLDecodeError:
+        return ENTRY_POINTS in text  # a broken file of a connector must not hide it
+    return bool(groups.get(ENTRY_POINTS))
 
 
 def check(
@@ -188,8 +206,9 @@ def check(
     core_state, core_dirty = state(core, now)
     print(f"core: {core_state}", flush=True)
     if not connectors:
-        print(f"FAILED: no connector (adapter-*) next to {core}")
+        print(f"FAILED: no connector next to {core}")
         return 1
+    print(f"connectors: {', '.join(c.name for c in connectors)}", flush=True)
     results = []
     trusted = not core_dirty
     for connector in connectors:
