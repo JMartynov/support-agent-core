@@ -98,6 +98,32 @@ def test_connectors_are_found_next_to_the_core(
     assert "adapter-broken: NOT TESTED: it has no pyproject.toml" in capsys.readouterr().out
 
 
+def test_a_connector_is_found_by_what_it_registers(core: Path, connector: Path) -> None:
+    def folder(name: str, text: str) -> Path:
+        path = core.parent / name
+        path.mkdir()
+        (path / "pyproject.toml").write_text(text, encoding="utf-8")
+        return path
+
+    entry = '[project.entry-points."saf.adapters"]\ny = "y:create"\n'
+    other = folder("saf-adapter-y", entry)
+    broken = folder("saf-broken", entry + "[")
+    folder("a-library", '[project]\nname = "a-library"\n')
+    folder("a-source", '[project.entry-points."saf.sources"]\ny = "y:create"\n')
+    (core / "pyproject.toml").write_text(entry, encoding="utf-8")
+    (core.parent / "no-project").mkdir()
+    assert cc.find_connectors(core) == [connector, other, broken]
+
+
+@pytest.mark.usefixtures("good_origin")
+def test_the_connectors_are_named_before_the_tests(
+    core: Path, connector: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(core, connector) == (0, ["adapter-demo"])
+    out = capsys.readouterr().out
+    assert out.index("connectors: adapter-demo") < out.index("adapter-demo: passed")
+
+
 @pytest.mark.usefixtures("good_origin")
 def test_uncommitted_changes(
     core: Path, connector: Path, capsys: pytest.CaptureFixture[str]
