@@ -128,7 +128,9 @@ def test_a_renewal_keeps_an_approver_registered_meanwhile(
     assert file.unlock("staff_a", PASS).renewed_from
     thread.join(20)
     assert names(file) == {"staff_a", "staff_b", "staff_v"}
-    assert file.unlock("staff_a", PASS).rights == ALL_RIGHTS  # signed again with the new key
+    assert (
+        file.rights_of(file.unlock("staff_a", PASS)) == ALL_RIGHTS
+    )  # signed again with the new key
 
 
 def test_two_registrations_at_once_are_both_kept(

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from article_testkit import approve_directly
 from saf_core.knowledge.review_queue import Approval, Feedback, Proposal, ReviewQueue
 from saf_core.memory import BlobStore, detect_stored_injection
 from saf_core.memory.subject_links import remove_staging_lines
@@ -47,7 +48,7 @@ def _approved_export(db: Database, staging: Path) -> tuple[str, bytes]:
     q = ReviewQueue(db, clock=Clock(), staging_path=staging)
     fid = q.record_feedback(T, Feedback("corrected_draft", {"reply": "x"}, subject_ref="subj_A"))
     chunk_id = q.propose(T, fid, Proposal(title="A", body="B.", acl_scope="support")).chunk_id
-    q.approve(T, chunk_id, Approval("lead_support", NOW))
+    approve_directly(q, T, chunk_id, Approval("lead_support", NOW))
     return chunk_id, staging.read_bytes()
 
 

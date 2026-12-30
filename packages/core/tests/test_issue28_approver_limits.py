@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, get_args
 
 import pytest
-from h07_testkit import START, TENANT, ReplyBench, reply_ticket, run
+from h07_testkit import ALICE, START, TENANT, ReplyBench, register_approvers, reply_ticket, run
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core import AuthContext
 from saf_core.changes.config import ChangeField
@@ -36,11 +35,16 @@ PASS = "FAKE correct horse battery"  # noqa: S105 - test value
 OTHER = "FAKE another passphrase"
 PROMISE = "Hello,\n\nwe will refund you the full price next week.\n\nBest regards"
 DOUBT = "unsupported_promise"
-KEY = b"c" * 32
 
 
-def person(*may: str) -> PersonApprover:
-    return PersonApprover("staff_carol", KEY, rights=frozenset(may))
+def person(path: Path, *may: str) -> PersonApprover:
+    """``staff_carol`` has exactly these rights in this file from now on."""
+    file = ApproverFile(path)
+    if "staff_carol" in file.stated():
+        file.change_rights("staff_carol", OTHER, may, ALICE)
+    else:
+        file.register("staff_carol", OTHER, ALICE, may)
+    return file.unlock("staff_carol", OTHER)
 
 
 @pytest.fixture(autouse=True)
@@ -89,13 +93,14 @@ def test_every_covers_one_kind_only() -> None:
 # ------------------------------------------------------------------ replies
 def test_without_the_right_no_reply_is_approved(tmp_path: Path) -> None:
     bench = ReplyBench(tmp_path)
-    draft = bench.prepare()
+    draft, path = bench.prepare(), bench.replies.approver_file
     everything_else = ALL_RIGHTS - {"approve_replies"}
     for may in (NO_RIGHTS, everything_else):
         reasons = ("approver_may_not:approve_replies",)
-        assert refused(bench.approve, draft, person(*may)) == reasons
+        assert refused(bench.approve, draft, person(path, *may)) == reasons
     assert "reply_approved" not in "".join(bench.audit_json())
-    assert bench.send(bench.approve(draft, person("approve_replies")), person("approve_replies"))
+    carol = person(path, "approve_replies")
+    assert bench.send(bench.approve(draft, carol), carol)
 
 
 def test_a_kind_of_doubt_needs_its_own_right(tmp_path: Path) -> None:
@@ -104,14 +109,15 @@ def test_a_kind_of_doubt_needs_its_own_right(tmp_path: Path) -> None:
     review = run(bench.sender.review(draft.reply_id))
     labels = {found.label for found in review.doubts}
     assert labels
-    lacks = person("approve_replies", "confirm:says_it_is_an_ai")
+    path = bench.replies.approver_file
+    lacks = person(path, "approve_replies", "confirm:says_it_is_an_ai")
     reasons = tuple(f"approver_may_not:confirm:{label}" for label in sorted(labels))
     assert refused(bench.sender.approve, review, lacks, review.questions) == reasons
-    may = person(*to_send(labels))
+    may = person(path, *to_send(labels))
     approval = bench.sender.approve(review, may, review.questions)
-    assert not may.may_confirm(review.context)  # not every kind
     # checked again before it is sent, and the approval has ended
-    assert refused(bench.send, approval.approval_id, lacks) == reasons
+    person(path, "approve_replies", "confirm:says_it_is_an_ai")
+    assert refused(bench.send, approval.approval_id, may) == reasons
     assert refused(bench.send, approval.approval_id, may) == ("approval_already_used",)
     assert bench.sent == []
 
@@ -121,10 +127,11 @@ def test_a_right_that_is_taken_away_after_the_approval_counts(
 ) -> None:
     alice, bob = with_b(file, "approve_replies")
     bench = ReplyBench(tmp_path / "bench")
+    file.path.replace(bench.replies.approver_file)
+    file = ApproverFile(bench.replies.approver_file)
     approval = bench.approve(bench.prepare(), bob)
-    file.change_rights(bob, NO_RIGHTS, alice)
-    held = replace(bob, rights=ALL_RIGHTS)  # what the object says does not count
-    assert refused(bench.send, approval, held) == ("approver_may_not:approve_replies",)
+    file.change_rights("staff_b", OTHER, NO_RIGHTS, alice)
+    assert refused(bench.send, approval, bob) == ("approver_may_not:approve_replies",)
     approval = bench.approve(bench.prepare(), alice)
     file.register("staff_c", OTHER, alice, ALL_RIGHTS)
     file.unregister("staff_a", file.unlock("staff_c", OTHER))
@@ -136,12 +143,13 @@ def test_a_right_that_is_taken_away_after_the_approval_counts(
 def test_a_field_needs_its_own_right(tmp_path: Path) -> None:
     b = ChangeBench(tmp_path)
     review = run(b.applier.review(b.propose(CLOSE + ASSIGN)))
-    half = person("change:status_ref", "approve_replies")
+    path, half = b.config.approver_file, ("change:status_ref", "approve_replies")
     reasons = ("approver_may_not:change:assigned_staff_ref",)
-    assert refused(b.applier.approve, review, half) == reasons
-    may = person("change:status_ref", "change:assigned_staff_ref")
+    assert refused(b.applier.approve, review, person(path, *half)) == reasons
+    may = person(path, "change:status_ref", "change:assigned_staff_ref")
     approval = b.applier.approve(review, may).approval_id
-    assert refused(lambda: run(b.applier.apply(approval, half))) == reasons
+    person(path, *half)
+    assert refused(lambda: run(b.applier.apply(approval, may))) == reasons
     assert refused(lambda: run(b.applier.apply(approval, may))) == ("approval_already_used",)
     assert b.value() == "open" and b.adapter.post_calls == 0
 
@@ -156,20 +164,21 @@ def test_a_picture_needs_its_own_right(tmp_path: Path) -> None:
     store = ReleaseStore(tmp_path / "pictures.db")
     auth = AuthContext(tenant_id=TENANT, acl_scopes=("l1",))
     audit = ReplyBench(tmp_path / "bench").records.audit
-    config = PictureReleaseConfig(enabled=True)
+    path = register_approvers(tmp_path)
+    config = PictureReleaseConfig(enabled=True, approver_file=path)
     desk = ReleaseDesk(adapter, auth, config, store, audit, lambda: START)
     look = run(desk.look("t1", "f1"))
-    lacks = person(*(ALL_RIGHTS - {"release_pictures"}))
+    lacks = person(path, *(ALL_RIGHTS - {"release_pictures"}))
     assert refused(desk.release, look, lacks) == ("approver_may_not:release_pictures",)
     assert store.live(TENANT, "t1", "f1", START) is None
-    assert desk.release(look, person("release_pictures")).approver_id == "staff_carol"
+    assert desk.release(look, person(path, "release_pictures")).approver_id == "staff_carol"
 
 
 # ------------------------------------------------------------------ giving rights
 def test_the_first_gets_everything_and_the_next_nothing(file: ApproverFile) -> None:
     _, bob = with_b(file)
     assert file.stated() == {"staff_a": ALL_RIGHTS, "staff_b": NO_RIGHTS}
-    assert bob.rights == NO_RIGHTS and bob.missing(["approve_replies"])
+    assert file.rights_of(bob) == NO_RIGHTS
     assert json.loads(file.path.read_text("utf-8"))["$version"] == 2
 
 
@@ -189,15 +198,17 @@ def test_nobody_gives_what_they_do_not_have(file: ApproverFile) -> None:
     third = ("staff_c", PASS, bob)
     assert refused(file.register, *third, ["release_pictures"]) == ("cannot_give:release_pictures",)
     assert refused(file.register, *third, ["confirm:every"]) == ("cannot_give:confirm:every",)
-    assert refused(file.change_rights, bob, ALL_RIGHTS, bob)[0].startswith("cannot_give:")
+    assert refused(file.change_rights, "staff_b", OTHER, ALL_RIGHTS, bob)[0].startswith(
+        "cannot_give:"
+    )
     file.register(*third, ["approve_replies"])
     carol = file.unlock("staff_c", PASS)
     lacks = ("approver_may_not:register_others",)
     assert refused(file.register, "staff_d", PASS, carol) == lacks
-    assert refused(file.change_rights, carol, NO_RIGHTS, carol) == lacks
+    assert refused(file.change_rights, "staff_c", PASS, NO_RIGHTS, carol) == lacks
     assert refused(file.unregister, "staff_a", carol) == lacks
-    file.change_rights(carol, ["release_pictures"], alice)
-    assert carol.missing(["approve_replies", "release_pictures"]) == ("approve_replies",)
+    file.change_rights("staff_c", PASS, ["release_pictures"], alice)
+    assert file.rights_of(carol) == {"release_pictures"}
 
 
 def test_an_unknown_right_cannot_be_given(file: ApproverFile) -> None:
@@ -209,16 +220,16 @@ def test_an_unknown_right_cannot_be_given(file: ApproverFile) -> None:
 
 
 def test_a_voucher_must_prove_the_key(file: ApproverFile) -> None:
-    false = PersonApprover("staff_a", b"x" * 32, rights=ALL_RIGHTS)
+    false = PersonApprover("staff_a", b"x" * 32)
     assert refused(file.register, "staff_b", OTHER, false) == ("approver_rights_not_valid",)
     assert refused(file.unregister, "staff_a", false) == ("approver_rights_not_valid",)
 
 
-def test_somebody_who_may_register_others_stays(file: ApproverFile) -> None:
+def test_the_last_one_with_every_right_stays(file: ApproverFile) -> None:
     alice, _ = with_b(file, "approve_replies")
-    reasons = ("nobody_left_who_may_register",)
+    reasons = ("nobody_left_with_every_right",)
     assert refused(file.unregister, "staff_a", alice) == reasons
-    assert refused(file.change_rights, alice, ["approve_replies"], alice) == reasons
+    assert refused(file.change_rights, "staff_a", PASS, ["approve_replies"], alice) == reasons
     file.unregister("staff_b", alice)
     assert set(file.stated()) == {"staff_a"}
     assert refused(file.unlock, "staff_b", OTHER) == ("approver_not_authenticated",)
@@ -228,7 +239,7 @@ def test_every_change_is_noted_before_it_is_made(
     file: ApproverFile, notes: list[RightsChange]
 ) -> None:
     alice, bob = with_b(file, "approve_replies")
-    file.change_rights(bob, ["release_pictures"], alice)
+    file.change_rights("staff_b", OTHER, ["release_pictures"], alice)
     file.unregister("staff_b", alice)
     assert [(n.action, n.approver_id, n.by) for n in notes] == [
         ("approver_registration", "staff_a", "first_approver"),
@@ -269,8 +280,8 @@ def test_a_change_by_hand_is_noticed(
     alice, bob = with_b(file, "release_pictures")
     edit(file, lambda data: change(data["staff_b"]))
     assert refused(file.unlock, "staff_b", OTHER) == ("approver_rights_not_valid",)
-    assert refused(bob.missing, ["release_pictures"]) == ("approver_rights_not_valid",)
-    assert file.unlock("staff_a", PASS).rights == ALL_RIGHTS  # the others still work
+    assert refused(file.require, bob, ["release_pictures"]) == ("approver_rights_not_valid",)
+    assert file.rights_of(file.unlock("staff_a", PASS)) == ALL_RIGHTS  # the others still work
     file.unregister("staff_b", alice)  # the way out
     file.register("staff_b", OTHER, alice)
 
@@ -298,7 +309,7 @@ def test_known_gap_a_person_can_sign_their_own_rights(file: ApproverFile) -> Non
         data["staff_b"] = approvers._sealed("staff_b", entry, bob.sign)
 
     edit(file, forge)
-    assert file.unlock("staff_b", OTHER).rights == ALL_RIGHTS
+    assert file.rights_of(file.unlock("staff_b", OTHER)) == ALL_RIGHTS
 
 
 # ------------------------------------------------------------------ files of version 1
@@ -327,7 +338,7 @@ def test_an_entry_of_version_1_allows_nothing_until_it_is_confirmed(tmp_path: Pa
     assert refused(file.confirm_rights, "staff_a", PASS, []) == ("rights_not_named",)
     assert file.path.read_bytes() == before  # nothing by itself
     file.confirm_rights("staff_a", PASS, ALL_RIGHTS)
-    assert file.unlock("staff_a", PASS).rights == ALL_RIGHTS
+    assert file.rights_of(file.unlock("staff_a", PASS)) == ALL_RIGHTS
     assert refused(file.unlock, "staff_b", PASS) == ("approver_rights_not_confirmed",)
     assert refused(file.confirm_rights, "staff_a", PASS, ALL_RIGHTS) == (
         "rights_already_confirmed",

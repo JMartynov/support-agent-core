@@ -44,7 +44,7 @@ from ..reliability.ledger import (
 )
 from ..reliability.reconciler import HumanReviewRequest, ReconcileSettings, WriteReconciler
 from ..reliability.sent_replies import ACTION_TYPE, reply_step_key
-from .approvers import Approver
+from .approvers import Approver, ApproverFile, ScriptedApprover
 from .checks import TextFindings
 from .config import RepliesConfig
 from .desk import ReplyRecords
@@ -59,7 +59,7 @@ from .models import (
     Target,
     exact_hash,
 )
-from .rights import require, to_send
+from .rights import to_send
 from .store import Counts, Outcome
 
 log = logging.getLogger(__name__)
@@ -130,6 +130,7 @@ class ReplySender:
         self.ledger = ledger
         self.config = config
         self._same_settings = recheck
+        self._approvers = ApproverFile(config.approver_file)
         self._egress: EgressGuards | None = None
 
     # ------------------------------------------------------------------ approve
@@ -167,6 +168,12 @@ class ReplySender:
         test_only = self.config.reaches_only_test_targets
         return approver.allows(context) and (context.is_test_target or not test_only)
 
+    def _require_right(self, approver: Approver, doubts: Sequence[Finding]) -> None:
+        """Of a person: from the approver file, whatever the object says. The test script has no
+        entry there; ``allows`` and ``may_confirm`` are its limits."""
+        if not isinstance(approver, ScriptedApprover):
+            self._approvers.require(approver, to_send(_labels(doubts)))
+
     def approve(
         self, review: Review, approver: Approver, confirmed: Sequence[Confirmation] = ()
     ) -> Approval:
@@ -179,7 +186,7 @@ class ReplySender:
         draft = self._prepared(review.draft.reply_id)
         if draft.text_hash != exact_hash(review.text):
             raise ReplyRefused("text_changed")
-        require(approver, to_send(_labels(review.doubts)))
+        self._require_right(approver, review.doubts)
         if not self._allowed(approver, review.context):
             raise ReplyRefused("not_a_test_target")
         _require_answers(review, approver, confirmed)
@@ -215,8 +222,8 @@ class ReplySender:
         try:
             context = await self._context(draft)
             found = await self._recheck(draft, approval.target, context)
+            self._require_right(approver, found.doubts)  # again: it may have been taken away
             labels = _labels(found.doubts)
-            require(approver, to_send(labels))  # again: they may have been taken away
             may_confirm = approver.may_confirm(context, found.only_supported_skips, labels)
             _require_confirmed(approval, found.doubts, may_confirm)
             if not self._allowed(approver, context):
@@ -232,7 +239,8 @@ class ReplySender:
                 draft, Outcome(S.PREPARED, "audit_failed"), {S.SENDING}, self.records.now()
             )
             raise
-        return await self._post(draft, approval, context)
+        may_still = partial(self._require_right, approver, approval.confirmed)
+        return await self._post(draft, approval, context, may_still)
 
     def _authorised(self, approval_id: str, approver: Approver) -> tuple[Approval, Draft]:
         approval = self.records.store.approval(self.records.tenant_id, approval_id)
@@ -321,7 +329,13 @@ class ReplySender:
         )
         return [reason for changed, reason in checks if changed]
 
-    async def _post(self, draft: Draft, approval: Approval, context: ReplyContext) -> Draft:
+    async def _post(
+        self,
+        draft: Draft,
+        approval: Approval,
+        context: ReplyContext,
+        may_still: Callable[[], None],
+    ) -> Draft:
         port = await self.gate.port()
         refs: list[ReplyRef] = []
         request = ReplyRequest(
@@ -339,11 +353,12 @@ class ReplySender:
         )
 
         def still_allowed() -> None:
-            """The last look at the settings, the switch, the clock and the state."""
+            """The last look at the settings, the switch, the clock, the state and the rights."""
             self._same_settings()
             self.gate.require_enabled()
             self._require_usable(approval)
             self._require_sending(draft)
+            may_still()
 
         async def action(_correlation_id: str) -> str:
             still_allowed()
@@ -444,7 +459,7 @@ class ReplySender:
         draft = self.records.draft(reply_id)
         if draft.state != S.AMBIGUOUS or approver.scripted:
             raise ReplyRefused("reply_not_ambiguous")
-        require(approver, to_send(()))
+        self._require_right(approver, ())
         to = L.SUCCEEDED if delivered else L.FAILED
         self.ledger.transition(self._key(draft), to, {L.AMBIGUOUS})
         outcome = Outcome(S.SENT if delivered else S.NOT_SENT, "settled_by_person")

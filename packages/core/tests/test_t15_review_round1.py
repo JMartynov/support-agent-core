@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from article_testkit import approve_directly
 from saf_core.knowledge.review_queue import Approval, Feedback, Proposal, ReviewQueue
 from saf_core.memory import (
     BlobDirectoryRequiredError,
@@ -157,7 +158,7 @@ def test_tc_15_07_erase_removes_linked_feedback_and_staging_lines(
     other = q.record_feedback(T, Feedback("corrected_draft", {"reply": "generic fix"}))
     for fid in (mine, other):
         proposal = Proposal(title=f"Tip {fid}", body=f"Body {fid}.", acl_scope="support")
-        q.approve(T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
+        approve_directly(q, T, q.propose(T, fid, proposal).chunk_id, Approval("lead_support", NOW))
     assert count(db, "knowledge_chunks", "subj_A") == 1  # the candidate inherits the subject
     assert len(staging.read_text(encoding="utf-8").splitlines()) == 2
     feedback_before = count(db, "feedback_events")  # 2 corrections + 2 approvals

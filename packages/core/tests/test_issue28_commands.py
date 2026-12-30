@@ -109,7 +109,11 @@ def test_changes_of_rights_are_recorded_with_who_and_when(install: Install) -> N
             "staff_alice",
             ["approver:staff_bob", "may:change:every", "before:approve_replies"],
         ),
-        ("approver_removal", "staff_alice", ["approver:staff_bob", "before:change:every"]),
+        (
+            "approver_removal",
+            "staff_alice",
+            ["approver:staff_bob", "may:nothing", "before:change:every"],
+        ),
     ]
     assert all(r["when"] for r in found)
 
@@ -125,24 +129,27 @@ def test_a_program_without_a_window_changes_nothing(
 
 def test_an_unknown_right_is_named(install: Install, capsys: pytest.CaptureFixture[str]) -> None:
     assert install.reply(Terminal(), "register", *BOB, *BY, "--may", "every") == 2
-    assert "unknown right 'every'; known: all, approve_replies" in capsys.readouterr().err
+    assert (
+        "unknown right 'every'; known: all, approve_articles, approve_replies"
+        in capsys.readouterr().err
+    )
 
 
 def test_an_old_entry_is_confirmed_by_a_command(
     install: Install, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = load_replies_config(load_config(install.path)).approver_file
-    version_1(path, "staff_alice", "staff_bob")
-    who = ("--reply-id", install.prepare(), "--approver", "staff_alice")
+    version_1(path, "staff_dora", "staff_emil")  # nothing about them is recorded
+    who = ("--reply-id", install.prepare(), "--approver", "staff_dora")
     terminal = Terminal()
     assert install.reply(terminal, "approve", *who) == 1
     assert refusal(capsys) == ["approver_rights_not_confirmed"]
-    assert "confirm-rights --approver staff_alice" in terminal.text
-    alice = ("--approver", "staff_alice", "--may", "all")
+    assert "confirm-rights --approver staff_dora" in terminal.text
+    alice = ("--approver", "staff_dora", "--may", "all")
     assert install.reply(Terminal(PASSPHRASE), "confirm-rights", *alice) == 0
     assert install.reply(Terminal(PASSPHRASE), "approve", *who) == 0
     [record] = [r for r in records(install) if r["action"] == "approver_rights_confirmed"]
-    assert record["approved_by"] == "staff_alice" and "may:confirm:every" in record["reasons"]
+    assert record["approved_by"] == "staff_dora" and "may:confirm:every" in record["reasons"]
 
 
 def test_a_ticket_change_needs_the_field(

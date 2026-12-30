@@ -34,8 +34,15 @@ picture_release:
 2. Run it **in your own terminal**, outside the chat:
 
    ```
-   saf-cli picture register --config saf.yaml --approver staff_12     # once; not needed if you approve replies already
+   saf-cli picture register --config saf.yaml --approver staff_12     # once, the first approver; see below
    saf-cli picture release  --config saf.yaml --ticket TICKET_ID --file FILE_ID --approver staff_12
+   ```
+
+   If you are registered for replies already, do not register again. But that alone is **not enough**: you need the right
+   `release_pictures`. Another approver gives it. `rights` replaces the whole list, so name also what you keep:
+
+   ```
+   saf-cli picture rights --config saf.yaml --approver staff_12 --by staff_11 --may release_pictures --may approve_replies
    ```
 
 3. You see the name, type, size and SHA-256. Type `o` to open the picture. **Look at all of it.** Passwords, names,

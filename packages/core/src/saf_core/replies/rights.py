@@ -1,22 +1,25 @@
 """What one approver may do (ADR-013, section 10). A right is a short name:
 
-- ``approve_replies``, ``release_pictures``, ``register_others``
+- ``approve_replies``, ``approve_articles``, ``release_pictures``, ``register_others``
 - ``confirm:<label>``: confirm this kind of doubtful wording (``doubts.DOUBTFUL``)
 - ``change:<field>``: approve a change of this field of a ticket
 
 ``confirm:every`` and ``change:every`` also cover what a later version adds. A name that is not
 known here gives nothing.
+
+A new right needs a new version of the approver file: until somebody has it, nobody has every right,
+and ``ApproverFile`` then refuses every change.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
-from typing import Protocol
 
 from .doubts import DOUBTFUL
 from .models import ReplyRefused
 
 APPROVE_REPLIES = "approve_replies"
+APPROVE_ARTICLES = "approve_articles"
 RELEASE_PICTURES = "release_pictures"
 REGISTER_OTHERS = "register_others"
 _CONFIRM, _CHANGE, _EVERY = "confirm", "change", "every"
@@ -40,7 +43,9 @@ def to_send(labels: Iterable[str]) -> Rights:
     return to_confirm(labels) | {APPROVE_REPLIES}
 
 
-ALL_RIGHTS: Rights = to_send([_EVERY]) | to_change([_EVERY]) | {RELEASE_PICTURES, REGISTER_OTHERS}
+ALL_RIGHTS: Rights = (
+    to_send([_EVERY]) | to_change([_EVERY]) | {APPROVE_ARTICLES, RELEASE_PICTURES, REGISTER_OTHERS}
+)
 KNOWN_RIGHTS: Rights = ALL_RIGHTS | to_confirm(DOUBTFUL) | to_change(CHANGE_FIELDS)
 
 
@@ -54,14 +59,5 @@ def missing(have: Collection[str], needed: Iterable[str]) -> tuple[str, ...]:
     return tuple(sorted(right for right in set(needed) if not covered(right)))
 
 
-class HasRights(Protocol):
-    def missing(self, needed: Iterable[str]) -> tuple[str, ...]: ...
-
-
 def refusal(lacking: Iterable[str]) -> ReplyRefused:
     return ReplyRefused(*(f"approver_may_not:{right}" for right in lacking))
-
-
-def require(approver: HasRights, needed: Iterable[str]) -> None:
-    if lacking := approver.missing(needed):
-        raise refusal(lacking)

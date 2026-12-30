@@ -5,7 +5,7 @@ Used by ``saf-cli picture`` only. Nothing here can be reached through the MCP se
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -16,9 +16,9 @@ from ..attachments.kinds import AttachmentRefused
 from ..attachments.picture_file import Fetched, fetch
 from ..models import AuthContext
 from ..reliability.audit_trail import AuditTrailWriter
-from ..replies.approvers import SCRIPTED_ID
+from ..replies.approvers import SCRIPTED_ID, ApproverFile
 from ..replies.models import ReplyRefused
-from ..replies.rights import RELEASE_PICTURES, require
+from ..replies.rights import RELEASE_PICTURES
 from .config import PictureReleaseConfig
 from .store import Release, ReleaseStore, new_release
 from .target import target_basis
@@ -35,18 +35,18 @@ class Releaser(Protocol):
     @property
     def scripted(self) -> bool: ...
 
-    def missing(self, needed: Iterable[str]) -> tuple[str, ...]: ...
+    def sign(self, data: bytes) -> str: ...
 
 
 class ScriptedReleaser:
     """Unattended test runs only: needs ``scripted_release`` and a test target, both checked in
-    ``release``. It has no entry in the file of approvers."""
+    ``release``. It has no key and no entry in the file of approvers."""
 
     approver_id = SCRIPTED_ID
     scripted = True
 
-    def missing(self, needed: Iterable[str]) -> tuple[str, ...]:
-        return ()
+    def sign(self, data: bytes) -> str:
+        return ""
 
 
 @dataclass(frozen=True)
@@ -117,7 +117,8 @@ class ReleaseDesk:
             raise ReplyRefused("scripted_release_off")
         if approver.scripted and look.basis is None:
             raise ReplyRefused("not_a_test_target")
-        require(approver, [RELEASE_PICTURES])
+        if not isinstance(approver, ScriptedReleaser):  # a person: whatever the object says
+            ApproverFile(self.config.approver_file).require(approver, [RELEASE_PICTURES])
 
     def _require_recent(self, look: Look, now: datetime) -> None:
         if not 0 <= (now - look.shown_at).total_seconds() <= self.config.review_ttl_sec:

@@ -1,6 +1,6 @@
-"""Who may approve, for every approver's command: ``saf-cli reply``, ``change`` and ``picture``
-share one file of approvers and these subcommands. Every change of the file through them is
-recorded in the audit trail before it is made.
+"""Who may approve, for every approver's command: ``saf-cli reply``, ``change``, ``picture``
+and ``kb`` share one file of approvers and these subcommands. Every change of the file through
+them is recorded in the audit trail before it is made.
 """
 
 from __future__ import annotations
@@ -16,16 +16,33 @@ from saf_storage_sqlite import init_db
 
 from ..config import SafConfig
 from ..reliability.audit_trail import AuditTrailWriter
-from .approvers import MIN_PASSPHRASE, ApproverFile, PersonApprover, RightsChange
+from .approvers import (
+    HAD_RIGHTS,
+    MIN_PASSPHRASE,
+    NOBODY_WITH_EVERY_RIGHT,
+    NOT_CONFIRMED,
+    ApproverFile,
+    PersonApprover,
+    RightsChange,
+)
 from .console import Console, UsageError, identity
 from .models import ReplyRefused
 from .rights import ALL_RIGHTS, KNOWN_RIGHTS, Rights, missing, refusal
 from .screen import approver_line, printable
 
 _EVERYTHING = "all"
-_NOT_CONFIRMED = "approver_rights_not_confirmed"
+#: So that a record of an approver without rights differs from one of a version without rights.
+_NOTHING = "may:nothing"
+_RIGHTS_RECORDED = """
+SELECT 1 FROM audit_trail_decisions
+WHERE json_extract(decision_json, '$.reasons[0]') = :who
+  AND json_extract(decision_json, '$.action') IN
+    ('approver_registration', 'approver_rights_change', 'approver_rights_confirmed')
+  AND json_extract(decision_json, '$.reasons[1]') LIKE 'may:%'
+LIMIT 1
+"""
 _HELP = {
-    "register": "add an approver, for replies, ticket changes and pictures (interactive)",
+    "register": "add an approver, for replies, ticket changes, pictures and articles (interactive)",
     "rights": "replace what an approver may do; both persons are needed (interactive)",
     "confirm-rights": "keep an entry from before the rights existed (interactive)",
     "unregister": "remove an approver (interactive)",
@@ -45,16 +62,25 @@ class ApproverDesk:
     approvers: ApproverFile = field(init=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "approvers", ApproverFile(self.path, self._note))
+        object.__setattr__(self, "approvers", ApproverFile(self.path, self._note, self._had_rights))
 
     def _note(self, change: RightsChange) -> None:
         """Before the file: a change nobody can trace must not exist."""
         reasons = [
             f"approver:{change.approver_id}",
-            *(f"may:{right}" for right in sorted(change.may)),
+            *([f"may:{right}" for right in sorted(change.may)] or [_NOTHING]),
             *(f"before:{right}" for right in sorted(change.before)),
         ]
         self.record({"action": change.action, "reasons": reasons, "approved_by": change.by})
+
+    def _had_rights(self, approver_id: str) -> bool:
+        """From the records of ``_note``. Of every tenant: they can share the approver file."""
+        conn = init_db(identity(self.config)[1]).connect()
+        try:
+            row = conn.execute(_RIGHTS_RECORDED, {"who": f"approver:{approver_id}"}).fetchone()
+        finally:
+            conn.close()
+        return row is not None
 
     def record(self, fields: dict[str, Any]) -> None:
         auth, database = identity(self.config)
@@ -70,7 +96,7 @@ class ApproverDesk:
         rights = stated[who]
         if rights is None:
             self.console.write(_how_to_confirm(who))
-            raise ReplyRefused(_NOT_CONFIRMED)
+            raise ReplyRefused(NOT_CONFIRMED)
         if lacking := missing(rights, needed):
             able = [name for name, has in stated.items() if has and not missing(has, needed)]
             self.console.write("\n".join(_who_may(who, lacking, able)))
@@ -89,9 +115,20 @@ def _who_may(who: str, lacking: Collection[str], able: Collection[str]) -> list[
 
 def _how_to_confirm(who: str) -> str:
     return (
-        f"The entry of {who} is from before the rights existed, so it allows nothing. Confirm it "
-        f"once: confirm-rights --approver {who} --may ... ({_EVERYTHING}: as before)."
+        f"The entry of {who} states no rights, so it allows nothing. If it is from before the "
+        "rights existed, confirm it once and name what this person needs: "
+        f"confirm-rights --approver {who} --may RIGHT. If it had rights before, ask another "
+        "approver to give them again."
     )
+
+
+def _explained(who: str) -> dict[str, str]:
+    return {
+        HAD_RIGHTS: f"The audit trail says that {who} had rights before, so this is no old entry. "
+        f"Ask another approver: rights --approver {who} --by ANOTHER_APPROVER --may RIGHT",
+        NOBODY_WITH_EVERY_RIGHT: "At least one approver must have every right (--may all), so "
+        "that no right is lost for this installation. Nobody would have. Nothing was changed.",
+    }
 
 
 def unlock(desk: ApproverDesk, who: str, prompt: str) -> PersonApprover:
@@ -105,7 +142,7 @@ def unlock(desk: ApproverDesk, who: str, prompt: str) -> PersonApprover:
     try:
         approver = desk.approvers.unlock(who, passphrase, note_renewal)
     except ReplyRefused as exc:
-        if _NOT_CONFIRMED in exc.reasons:
+        if NOT_CONFIRMED in exc.reasons:
             desk.console.write(_how_to_confirm(who))
         raise
     desk.console.write(approver_line(approver))
@@ -148,9 +185,8 @@ def _change(desk: ApproverDesk, args: argparse.Namespace) -> int:
     """The person is needed too: only their own key can sign their rights."""
     may, who = _named(args), args.approver
     by = _voucher(desk, args.by)
-    same = who == by.approver_id
-    person = by if same else unlock(desk, who, f"Passphrase of {who}: ")
-    desk.approvers.change_rights(person, may, by)
+    passphrase = _passphrase(desk, f"Passphrase of {who}, whose rights change: ")
+    desk.approvers.change_rights(who, passphrase, may, by)
     return _told(desk, who)
 
 
@@ -196,7 +232,13 @@ _ACTIONS: dict[str, Callable[[ApproverDesk, argparse.Namespace], int]] = {
 def run(desk: ApproverDesk, args: argparse.Namespace) -> int:
     if args.command != "approvers":
         desk.console.require_person()
-    return _ACTIONS[args.command](desk, args)
+    try:
+        return _ACTIONS[args.command](desk, args)
+    except ReplyRefused as exc:
+        for reason, text in _explained(getattr(args, "approver", "")).items():
+            if reason in exc.reasons:
+                desk.console.write(text)
+        raise
 
 
 def add_commands(commands: argparse._SubParsersAction[Any]) -> None:

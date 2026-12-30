@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from article_testkit import approve_directly
 from saf_core.knowledge.review_queue import (
     Approval,
     Feedback,
@@ -205,7 +206,7 @@ def test_tc_15_09_staging_path_must_be_a_jsonl_file(db: Database, tmp_path: Path
     fid = q.record_feedback(T, Feedback("corrected_draft", {}, subject_ref="subj_A"))
     row_id = q.propose(T, fid, Proposal(title="A", body="B.", acl_scope="support")).chunk_id
     with pytest.raises(ReviewValidationError, match="staging file"):
-        q.approve(T, row_id, Approval("lead_support", NOW))
+        approve_directly(q, T, row_id, Approval("lead_support", NOW))
     assert not (tmp_path / "notes.txt").exists()
     assert q.get(T, row_id).status == "draft"
     assert rows(db, "SELECT COUNT(*) FROM audit_trail_decisions") == [(0,)]

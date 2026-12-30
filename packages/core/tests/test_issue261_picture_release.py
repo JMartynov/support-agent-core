@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 import yaml
-from h07_testkit import START, reply_ticket, run
+from h07_testkit import ALICE, START, reply_ticket, run
 from saf_adapter_sdk import AdapterConfigError
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core import AuthContext, SafConfig
@@ -28,10 +28,8 @@ from saf_core.picture_release import (
 from saf_core.picture_release import config as release_config
 from saf_core.picture_release.desk import DECISION_TYPE, ReleaseDesk
 from saf_core.reliability.audit_trail import AuditTrailWriter
-from saf_core.replies.approvers import PersonApprover
 from saf_core.replies.cli import Console
 from saf_core.replies.models import ReplyRefused
-from saf_core.replies.rights import ALL_RIGHTS
 from saf_core.replies.screen import MIN_COLUMNS
 from saf_storage_sqlite import init_db
 from saf_testkit import made_up_pictures as made_up
@@ -260,7 +258,7 @@ def test_the_person_must_decide_in_time(b: Bench) -> None:
     look = run(desk.look("t1", "f1"))
     b.now += timedelta(minutes=16)
     with pytest.raises(ReplyRefused, match="review_expired"):
-        desk.release(look, PersonApprover("staff_1", b"a" * 32, rights=ALL_RIGHTS))
+        desk.release(look, ALICE)
 
 
 def test_the_script_of_a_test_run_needs_its_own_setting(

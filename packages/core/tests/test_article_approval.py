@@ -19,11 +19,14 @@ from saf_core.knowledge.article_drafts import (
     load_article_drafts_config,
 )
 from saf_core.knowledge.engine import KnowledgeEngine
-from saf_core.knowledge.review_queue import Proposal, ReviewQueue, ReviewValidationError
+from saf_core.knowledge.review_queue import Approval, Proposal, ReviewQueue, ReviewValidationError
 from saf_core.memory import MemoryManager
 from saf_core.models import AuthContext
 from saf_core.reliability.cli import main as saf_cli
-from saf_core.replies.cli import unlock
+from saf_core.replies.approver_desk import unlock
+from saf_core.replies.approvers import ApproverFile, PersonApprover
+from saf_core.replies.models import ReplyRefused
+from saf_core.replies.rights import ALL_RIGHTS
 from saf_core.replies.screen import MIN_COLUMNS
 from saf_storage_sqlite import Database, init_db
 
@@ -147,7 +150,33 @@ def test_a_second_approver_needs_the_first_one(
     assert "existing_approver_needed" in capsys.readouterr().err
     typed = Person(PASSPHRASE, "FAKE second passphrase", "FAKE second passphrase")
     assert bench.run(typed, "register", "--approver", "staff_bob", "--by", APPROVER) == 0
+    nobody = Person()  # no passphrase is asked
+    assert bench.approve(nobody, by="staff_bob") == 1
+    assert "approver_may_not:approve_articles" in capsys.readouterr().err
+    assert f"These approvers may: {APPROVER}." in nobody.text and bench.found() == []
+    typed = Person(PASSPHRASE, "FAKE second passphrase")
+    given = ("--approver", "staff_bob", "--by", APPROVER, "--may", "approve_articles")
+    assert bench.run(typed, "rights", *given) == 0
     assert bench.approve(Person("FAKE second passphrase"), by="staff_bob") == 0
+
+
+def test_the_queue_itself_asks_the_approver_file(bench: Bench) -> None:
+    file = ApproverFile(bench.db.path.parent / "saf_approvers.json")
+    alice = file.unlock(APPROVER, PASSPHRASE)
+    file.register("staff_bob", "FAKE second passphrase", alice, ALL_RIGHTS - {"approve_articles"})
+    bob = file.unlock("staff_bob", "FAKE second passphrase")
+    approval, queue = Approval("lead_support", NOW), ReviewQueue(bench.db)
+    queue.approvers = file
+    for who, why in (
+        (bob, "approver_may_not:approve_articles"),
+        (PersonApprover(APPROVER, b"x" * 32), "approver_rights_not_valid"),
+    ):
+        with pytest.raises(ReplyRefused, match=why):
+            queue.approve(T, bench.id, approval, who)
+    with pytest.raises(ReviewValidationError, match="approver file"):
+        ReviewQueue(bench.db).approve(T, bench.id, approval, alice)
+    assert bench.found() == []
+    assert queue.approve(T, bench.id, approval, alice).status == "active"
 
 
 def test_only_the_approver_makes_it_public(bench: Bench) -> None:

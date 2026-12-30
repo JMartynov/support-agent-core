@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from h07_testkit import SCRIPTED, TENANT, ReplyBench, reply_ticket, run
+from h07_testkit import ALICE, SCRIPTED, TENANT, ReplyBench, reply_ticket, run
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core.replies import ReplyRefused, ReplyState
-from saf_core.replies.approvers import PersonApprover, ScriptedApprover
+from saf_core.replies.approvers import ScriptedApprover
 from saf_core.replies.store import OwnNote
 
 
@@ -26,7 +27,7 @@ def refused(call: Any, *args: Any) -> tuple[str, ...]:
 
 def test_h07_tc_30_approver_id_must_match_even_with_the_same_key(bench: ReplyBench) -> None:
     approval = bench.approve(bench.prepare())
-    same_key = PersonApprover("staff_other", b"a" * 32)
+    same_key = replace(ALICE, approver_id="staff_other")
     assert refused(bench.send, approval, same_key) == ("approval_not_valid",)
 
 

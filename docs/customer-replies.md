@@ -83,6 +83,7 @@ what the person behind `--by` has. Without `--may` they are registered but can a
 | `confirm:<label>` | Also confirm this kind of marked passage; the labels are in [section 2](#2-approve-a-reply). `confirm:every`: all kinds, also those of later versions |
 | `change:<field>` | Approve a change of `status_ref`, `priority_ref`, `group_ref` or `assigned_staff_ref`. `change:every`: all fields |
 | `release_pictures` | Release a picture for Claude |
+| `approve_articles` | Approve a [draft article](article-drafts.md) |
 | `register_others` | Register and remove approvers, and give the rights that this person has |
 | `all` | All of these |
 
@@ -95,13 +96,17 @@ saf-cli reply unregister --approver staff_15 --by staff_12 --config saf.yaml    
 ```
 
 `rights` **replaces** the whole list. It asks for both passphrases, because only the key of `staff_15` can sign their rights. To
-take rights away from somebody who is absent, use `unregister`. The same commands exist under `saf-cli change` and
-`saf-cli picture`, for the same file. All changes are in the audit trail.
+take rights away from somebody who is absent, use `unregister`. The same commands exist under `saf-cli change`,
+`saf-cli picture` and `saf-cli kb`, for the same file. All changes are in the audit trail.
+
+**At least one approver must always have every right** (`nobody_left_with_every_right`). Before that person leaves, give
+all rights to somebody else. Two people with every right are safer than one: nobody can restore a lost passphrase. If the
+only one loses it, the technical owner moves the approver file away and everybody registers again.
 
 If you may not approve a text, the window says what is missing and who may, before it asks for a passphrase.
 
 **After an update from a version without rights,** an old entry allows nothing (`approver_rights_not_confirmed`). Each
-person confirms their entry once and names what they keep. The first one should keep `register_others`:
+person confirms their entry once and names what they need. **The first one must keep every right:**
 
 ```bash
 saf-cli reply confirm-rights --approver staff_12 --may all --config saf.yaml
@@ -110,6 +115,9 @@ saf-cli reply confirm-rights --approver staff_12 --may all --config saf.yaml
 **Make the approver file writable for the technical owner only.** The program notices if somebody changes another
 person's rights by hand. It does **not** stop an approver who can write the file from giving themselves more
 ([details](adr/ADR-013-customer-replies.md#10-limits-for-each-approver-proposed)).
+
+`approver_had_rights_before`: this entry had rights already, and somebody removed them from the file. It is not from an
+older version. Find out who changed the file, then let another approver give the rights again with `rights --by`.
 
 ### Keep the sending credential away from the model
 

@@ -164,7 +164,9 @@ def test_a_picture_stores_the_seconds_and_who_decided(tmp_path: Path, scripted: 
     )
     adapter.attachment_files = {"f1": made_up.png()}
     bench = ReplyBench(tmp_path, adapter=adapter)
-    config = PictureReleaseConfig(enabled=True, scripted_release=scripted)
+    config = PictureReleaseConfig(
+        enabled=True, scripted_release=scripted, approver_file=bench.replies.approver_file
+    )
     auth = AuthContext(tenant_id="tenant_test", acl_scopes=("l1",))
     store = ReleaseStore(tmp_path / "pictures.db")
     desk = ReleaseDesk(adapter, auth, config, store, bench.records.audit, bench.clock)
