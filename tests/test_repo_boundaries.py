@@ -86,6 +86,8 @@ def private_names(core_copy: Path) -> Iterator[Path]:
     """The private sibling repository next to the copy of the core."""
     folder = core_copy.parent / "acme-config"
     folder.mkdir()
+    # This file holds the made-up name itself; ``core_copy`` puts it back.
+    (core_copy / "tests" / Path(__file__).name).unlink()
     (folder / "private-names.json").write_text(json.dumps(PRIVATE_NAMES), encoding="utf-8")
     (folder / "LICENSE").write_text("Proprietary Licence\n", encoding="utf-8")
     (folder / "README.md").write_text("# Private\n", encoding="utf-8")
@@ -276,26 +278,48 @@ def test_private_file_name_variants_are_blocked(
     assert "PRIVATE_FIXTURE_IN_PUBLIC_REPO" in _codes(B.check(core_copy))
 
 
+def _write(root: Path, rel: str, content: str) -> None:
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+
+
+def test_private_settings_file_is_named_only_in_docs(core_copy: Path, private_names: Path) -> None:
+    line = "CONFIG = '../internal/config/hubspot_" + "sandbox.yaml'\n"
+    _write(core_copy, "docs/note.md", line)
+    assert B.check(core_copy).ok
+    _write(core_copy, "scripts/run.py", line)
+    assert _codes(B.check(core_copy)) == {"PRIVATE_FIXTURE_IN_PUBLIC_REPO"}
+
+
 @pytest.mark.parametrize(
     ("rel", "content"),
     [
         ("fixtures/kb.csv", "id,title\n1,Acme Desk connection\n"),
-        ("scripts/run.py", "CONFIG = '../internal/config/hubspot_" + "sandbox.yaml'\n"),
         ("tests/data/case.json", '{"suite": "acmedesk_suite_v1"}\n'),
+        ("docs/note.md", "Runs of Acme Desk\n"),
+        ("README.md", "Runs of Acme Desk\n"),
+        ("scripts/a.py", 'def a() -> None:\n    """For example "Acme\n    Desk. Version 2"."""\n'),
+        ("scripts/b.py", "# Made for Acme\n#   Desk\n"),
+        ("docs/quote.md", "> Made for Acme\r\n> Desk\n"),
     ],
 )
-def test_private_content_outside_docs_is_blocked(
+def test_private_names_are_blocked_everywhere(
     core_copy: Path, private_names: Path, rel: str, content: str
 ) -> None:
-    target = core_copy / rel
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8")
-    assert "PRIVATE_FIXTURE_IN_PUBLIC_REPO" in _codes(B.check(core_copy))
+    _write(core_copy, rel, content)
+    assert _codes(B.check(core_copy)) == {"PRIVATE_NAME_IN_PUBLIC_REPO"}
 
 
-def test_private_content_in_docs_is_allowed(core_copy: Path, private_names: Path) -> None:
-    (core_copy / "docs" / "note.md").write_text("Internal Acme Desk runs\n", "utf-8")
-    assert "PRIVATE_FIXTURE_IN_PUBLIC_REPO" not in _codes(B.check(core_copy))
+def test_private_names_in_another_public_repository_are_blocked(
+    core_copy: Path, private_names: Path
+) -> None:
+    sibling = core_copy.parent / "adapter-osticket"
+    try:
+        _write(sibling, "docs/note.md", "Acme Desk\n")
+        assert "PRIVATE_NAME_IN_PUBLIC_REPO" in _codes(B.check(core_copy))
+    finally:
+        shutil.rmtree(sibling)
 
 
 @pytest.mark.parametrize(
@@ -372,7 +396,7 @@ def test_helpdesk_or_product_names_in_the_testkit_are_blocked(
 
 def test_private_names_in_the_testkit_are_blocked(core_copy: Path, private_names: Path) -> None:
     (core_copy / "packages" / "testkit" / "notes.md").write_text("Acme Desk\n", encoding="utf-8")
-    assert _codes(B.check(core_copy)) == {"NAME_IN_TESTKIT", "PRIVATE_FIXTURE_IN_PUBLIC_REPO"}
+    assert _codes(B.check(core_copy)) == {"NAME_IN_TESTKIT", "PRIVATE_NAME_IN_PUBLIC_REPO"}
 
 
 @pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "utf-16-be"])

@@ -2,15 +2,13 @@
 
 - **Status:** Accepted for the test portal only.
 - **Date:** 2026-12-23 (proposed 2026-12-22)
-- **What the owner decided** (2026-12-23, passed on by the coordinating session): approved customer replies may be used
+- **What the owner decided** (2026-12-23): approved customer replies may be used
   on the HubSpot **test portal only**. They stay off by default and `test_targets_only` stays `true`. **Replies to real
   customers are not approved**; they need a separate decision, after the review findings M2 to M5 are fixed.
 - **Amended 2026-12-23** (owner decision of that day): doubtful wording is shown to the person,
   who confirms each passage, instead of being refused. Sections 2, 7 and 9. Nothing else in the decision above changes.
-- **Not decided by the owner:** everything marked as proposed below, with a number from
-  the list of open proposals. It is used on the test portal as proposed.
-- **Changes:** the "V1 writes only internal notes" part of
-  rule 01. Everything else in that rule stays.
+- **Not decided by the owner:** everything marked as proposed below. It is used on the test portal as proposed.
+- **Changes:** the earlier rule that the first version writes only internal notes.
 
 Choices below that the ticket did not prescribe and that change what is sent, kept or refused are marked as proposed.
 

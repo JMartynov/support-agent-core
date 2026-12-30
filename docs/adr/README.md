@@ -13,9 +13,8 @@ what the tickets and the code show. When the baseline is at hand, compare them w
 | 014 | Daily limit for paid model calls | [ADR-014](ADR-014-daily-money-limit.md) |
 | 015 | One picture for Claude after a person's release | [ADR-015](ADR-015-released-pictures.md) |
 
-Values that the owner has not confirmed are in open-proposals.md.
-
-"The rules" below are the project's own development rules.
+Values marked [proposed] in a record or in the code are not confirmed by the project's owner yet. "The rules" below are the
+project's early development rules; they are not published, and this page says what they decided.
 
 ## ADR-001: one agent with an explicit state machine
 
@@ -27,7 +26,7 @@ Values that the owner has not confirmed are in open-proposals.md.
 ## ADR-002: allowlists, and basic security in the free core
 
 - **Decision:** only named fields of a helpdesk object pass into the core; unknown fields are dropped, never filtered by
-  a list of bad names. Basic security is part of the free core, not of the paid part.
+  a list of bad names. Basic security is part of the core, not an extra.
 - **Source:** the rules. ADR-002 is also cited for "HTTP/JSON only" between core and bridge.
 - **In the code:** `packages/adapter-sdk/src/saf_adapter_sdk/models.py` (`extra="ignore"`, `frozen=True`),
   `packages/core/src/saf_core/policy/engine.py`.
