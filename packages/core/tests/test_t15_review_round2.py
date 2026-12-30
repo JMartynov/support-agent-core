@@ -160,9 +160,9 @@ def test_tc_15_07_scrub_failure_after_commit_still_cleans_and_audits(
         capsys.readouterr()  # the CLI reports it (exit 1), not "database is not initialised"
         assert saf_cli(_gdpr(db, "--confirm", "--blob-dir", str(blobs))) == 1
         assert json.loads(capsys.readouterr().out)["errors"] == ["fts_scrub_failed"]
-    assert _raw_bytes(db, b"zebrafragment")  # tombstoned, not yet scrubbed
+    assert _raw_bytes(db, b"zebrafrag")  # tombstoned, not yet scrubbed
     assert saf_cli(_gdpr(db, "--confirm", "--blob-dir", str(blobs))) == 0
-    assert _raw_bytes(db, b"zebrafragment") == []
+    assert _raw_bytes(db, b"zebrafrag") == []
 
 
 def test_tc_15_07_proposal_subject_links_the_feedback(db: Database) -> None:

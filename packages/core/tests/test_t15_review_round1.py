@@ -56,9 +56,9 @@ def test_tc_15_07_erase_removes_tokens_from_the_raw_fts_pages(db: Database, tmp_
     blobs = tmp_path / "blobs"
     blobs.mkdir()
     _seed_subjects(db, blobs)
-    assert _raw_bytes(db, b"zebrafragment")  # the token is there before
+    assert _raw_bytes(db, b"zebrafrag")  # the token is there before
     manager(db).delete_subject(T, "subj_A", confirm=True, targets=ErasureTargets(BlobStore(blobs)))
-    assert _raw_bytes(db, b"zebrafragment") == []
+    assert _raw_bytes(db, b"zebrafrag") == []
 
 
 def test_tc_15_07_unlink_failure_is_reported_and_audited(
