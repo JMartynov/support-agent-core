@@ -160,7 +160,9 @@ def _by_person(args: argparse.Namespace, console: Console) -> int:
     try:
         if args.command != "approve":
             return approval_cli.approver_command(args, console)
-        return _execute(args, lambda given: approval_cli.approve(given, console).as_dict())
+        return _execute(
+            args, lambda given: approval_cli.approve(given, console).as_dict(), console.write
+        )
     except ReplyRefused as exc:
         print(json.dumps({"ok": False, "refused": list(exc.reasons)}), file=sys.stderr)
         return 1
@@ -173,7 +175,11 @@ def _result(args: argparse.Namespace) -> object:
     return _words(SearchWords(db), args) if args.command == "words" else _run(ReviewQueue(db), args)
 
 
-def _execute(args: argparse.Namespace, work: Callable[[argparse.Namespace], object]) -> int:
+def _execute(
+    args: argparse.Namespace,
+    work: Callable[[argparse.Namespace], object],
+    write: Callable[[str], None] = print,
+) -> int:
     try:
         result = work(args)
     except ReviewQueueError as exc:
@@ -186,5 +192,5 @@ def _execute(args: argparse.Namespace, work: Callable[[argparse.Namespace], obje
         if "no such column" in str(exc):
             return _fail("database of an older version: start the server once, then repeat", 2)
         return _fail("database unavailable (e.g. locked); nothing was changed", 1)
-    print(json.dumps({"ok": True, "result": result}, sort_keys=True))
+    write(json.dumps({"ok": True, "result": result}, sort_keys=True))
     return 0

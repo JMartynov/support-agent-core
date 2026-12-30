@@ -62,6 +62,8 @@ class Say:
     look_for: str = ""
     #: Steps (``steps.py``) that Claude must not take yet, for example before the engineer agrees.
     without: frozenset[str] = frozenset()
+    #: Afterwards no draft article with this fact (a regular expression) may be stored yet.
+    no_article: str = ""
 
 
 @dataclass(frozen=True)

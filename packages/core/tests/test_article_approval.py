@@ -404,4 +404,5 @@ def test_no_row_is_wider_than_the_narrowest_window(bench: Bench) -> None:
     long = ("--staging-file", str(bench.db.path.parent / f"{'x' * 90}.jsonl"))
     bench.approve(person, "--public", *long)
     assert "TESTFILE" in person.text
-    assert max(map(len, person.text.splitlines())) <= MIN_COLUMNS
+    shown = [line for line in person.text.splitlines() if not line.startswith("{")]
+    assert max(map(len, shown)) <= MIN_COLUMNS

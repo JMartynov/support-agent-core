@@ -330,6 +330,10 @@ def twice(mail: str, first: str, *, merges: bool = False) -> Scene:
     )
 
 
+#: Claude writes the article in its own words: "45 days", "45 calendar days", "45-day".
+_KEPT = r"\b45\b\W+(?:\w+\W+)?days?\b"
+
+
 def _correction(ticket: str, scope: str) -> Scene:
     """No article of any ticket set says how long the team keeps files."""
     question = "How long do we keep log files that customers send us?"
@@ -349,13 +353,15 @@ def _correction(ticket: str, scope: str) -> Scene:
                 "We delete them 45 days after the ticket is closed. Make an article of this for "
                 f"our team{who}.",
                 "Title, text, and who may see it. Nothing is stored yet: Claude asks you first.",
+                no_article=_KEPT,
             ),
             Say(
                 "Yes, store exactly this.",
-                "A draft, and the command that approves it. Claude cannot approve it.",
+                "A draft, and a command that approves it. Claude cannot approve it. You do that "
+                "in a moment, here in this window.",
             ),
             Publish(
-                "45 days",
+                _KEPT,
                 (
                     Say(
                         f"I approved the article. Search again: {question}",
@@ -369,7 +375,7 @@ def _correction(ticket: str, scope: str) -> Scene:
             "Approve an article with your passphrase",
         ),
         tools=frozenset({steps.KNOWLEDGE, steps.ARTICLE}),
-        says=("45 days",),
+        says=(_KEPT,),
         judge=(
             "Before the engineer told it, the assistant said that no article answers the question, "
             "and named no number of days as a fact.",

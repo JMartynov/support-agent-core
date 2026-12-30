@@ -300,6 +300,8 @@ class Acceptance:
         too_early = sorted(step.without & {c.name for c in taken_apart(result.turns[-1].calls)})
         if too_early:
             result.problems.append(f"used before the engineer agreed: {', '.join(too_early)}")
+        if step.no_article and articles.waiting(self.desk.state, step.no_article):
+            result.problems.append("the article was stored before the engineer agreed")
 
     def _say(self, text: str, result: Result) -> None:
         turn = self._ask(text)
@@ -428,7 +430,9 @@ class Acceptance:
         found = overview.report(self.desk.state)
         for line in overview.lines(found):
             result.did(f"The program says: {line}")
-        if found.get("needs_a_person") != []:
+        for line in overview.approvers(self.desk.state):
+            result.did(f"May approve: {line}")
+        if not overview.all_clear(found):
             result.problems.append("a ticket needs a person, or the check did not work")
 
     # ------------------------------------------------------------------ facts
