@@ -31,7 +31,7 @@ jobs:
         run: |
           docker pull ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           docker tag ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f ghcr.io/gitleaks/gitleaks:v8.30.1
-      - run: uv run pytest -q -rs
+      - run: uv run pytest -q -rs -p saf_testkit.allowed_skips --allowed-skips tests/allowed-skips.toml
       - run: uv run python scripts/check_repo_boundaries.py
 
   gitleaks:
@@ -46,3 +46,17 @@ jobs:
         run: >
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --config /repo/.gitleaks.toml --redact --verbose
+
+  # One result for all jobs above. A job that failed, was cancelled or did not run makes it red.
+  all-checks:
+    needs: [python, gitleaks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Was every job successful?
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")'

@@ -1,0 +1,34 @@
+# Tests that may be skipped in the automatic checks. Any other skipped test makes the run red.
+# How it works: packages/testkit/src/saf_testkit/allowed_skips.py
+
+[[skip]]
+reason = "opt-in live judge"
+why = "It would ask a paid model; no automatic check does that"
+
+[[skip]]
+reason = "opt-in: set SAF_MCP_E2E_SIM_BACKEND"
+why = "It needs an installed connector; the connectors' own checks cover it"
+
+[[skip]]
+reason = "not part of the public copy"
+why = "The release checklist of the owner is not in this repository"
+
+[[skip]]
+reason = "Windows starts scripts by their ending"
+why = "The rule exists only on Windows; the job other-systems runs it there"
+on = ["linux"]
+
+[[skip]]
+reason = "is Linux-only"
+why = "Windows stops a process tree in another way"
+on = ["win32"]
+
+[[skip]]
+reason = "gitleaks (binary or docker image) not available"
+why = "The image is for Linux; the job ci scans with it"
+on = ["win32"]
+
+[[skip]]
+reason = "this account may not make links"
+why = "Windows allows links only to some accounts"
+on = ["win32"]

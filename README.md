@@ -112,6 +112,7 @@ by these companies, nor affiliated with them.
 | [docs/release-a-picture.md](docs/release-a-picture.md) | **Pictures (off by default, test tickets only):** an engineer releases one screenshot for Claude |
 | [docs/ticket-changes.md](docs/ticket-changes.md) | **Ticket changes (off by default):** status, priority, group or person, only after a person approved the change |
 | [docs/threats.md](docs/threats.md) | What can happen, what protects against it, which test proves it |
+| [docs/not-proven-yet.md](docs/not-proven-yet.md) | What nobody has tried so far, who settles it and before which event |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | How to contribute, how to report a vulnerability |
 | Package notes | [adapter-sdk](packages/adapter-sdk/README.md) · [storage-sqlite](packages/storage-sqlite/README.md) · [core](packages/core/README.md) · [mcp-server](packages/mcp-server/README.md) · [evals](packages/evals/README.md) · [ticket-sim](packages/ticket-sim/README.md) · [testkit](packages/testkit/README.md) |
 
