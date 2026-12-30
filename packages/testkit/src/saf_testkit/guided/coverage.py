@@ -10,7 +10,18 @@ from typing import Any
 from saf_mcp_server import chat, server
 
 from .. import steps
-from .desk import Approve, Happens, Mail, Refused, Reject, Release, Say, Scene
+from .desk import (
+    Approve,
+    Happens,
+    Mail,
+    Overview,
+    Publish,
+    Refused,
+    Reject,
+    Release,
+    Say,
+    Scene,
+)
 from .workspace import product_skills
 
 
@@ -20,8 +31,8 @@ def product_steps() -> frozenset[str]:
     kinds = {f"{steps.NOTE}:{kind}" for kind in server.KIND_TEXTS}
     rest = {steps.KNOWLEDGE, steps.REPLY, *INSIDE[steps.FIND], *INSIDE[steps.FILE]}
     # The rules for the chat are not a feature: the scene with the command shows them. Ticket
-    # changes and draft articles are off by default, also in the demo.
-    return frozenset((parts | kinds | rest) - {steps.GUIDE, steps.CHANGES, steps.ARTICLE})
+    # changes are off by default, also in the demo.
+    return frozenset((parts | kinds | rest) - {steps.GUIDE, steps.CHANGES})
 
 
 #: Tools that always offer all their steps.
@@ -52,7 +63,8 @@ def without_a_scene(scenes: Sequence[Scene]) -> list[str]:
     wanted = {*product_steps(), *(path.name for path in product_skills()), chat.PROMPT_NAME}
     played = {type(step) for scene in scenes for step in scene.steps}
     # ``Decide`` belongs to the other sets of tickets: there the outcome is open.
-    kinds = {Mail, Say, Approve, Reject, Refused, Release, Happens} - played
+    kinds = {Mail, Say, Approve, Reject, Refused, Release, Publish, Overview, Happens}
+    kinds -= played
     return sorted(wanted - shown) + sorted(kind.__name__ for kind in kinds)
 
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import computer, pictures, store, tickets
+from . import articles, computer, overview, pictures, store, tickets
 from .desk import (
     AI_ON,
     Approve,
@@ -21,6 +21,8 @@ from .desk import (
     Happens,
     IfPrepared,
     Mail,
+    Overview,
+    Publish,
     Refused,
     Reject,
     Release,
@@ -291,6 +293,8 @@ class Menu:
             Reject: self._reject,
             Refused: self._refused,
             Release: self._release,
+            Publish: self._publish,
+            Overview: self._overview,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -425,6 +429,30 @@ class Menu:
             self.show(f"Not released: {refused.replace('_', ' ')}.")
             if not self._goes_on(f"Try again {KEYS}: "):
                 return False
+
+    def _publish(self, step: Publish) -> bool:
+        while True:
+            draft = articles.waiting(self.desk.state, step.holds)
+            if draft is None:
+                self.show("\nThere is no draft article yet. Tell Claude: Yes, store exactly this.")
+            else:
+                self.show("\nWHAT TO DO: read the article, then type your passphrase.")
+                refused = articles.approve_as_person(self.desk, draft)
+                if not refused:
+                    self.show("Approved. Claude can find it now.")
+                    return all(self._step(one) for one in step.then)
+                self.show(f"Not approved: {refused.replace('_', ' ')}.")
+            if not self._goes_on(f"Try again {KEYS}: "):
+                return False
+
+    def _overview(self, _: Overview) -> bool:
+        self.show("\nWHAT THE PROGRAM SAYS (saf-cli health):")
+        for line in overview.lines(overview.report(self.desk.state)):
+            self.show(wrapped(line))
+        self.show("\nWHO MAY APPROVE WHAT (saf-cli reply approvers):")
+        for line in overview.approvers(self.desk.state) or ["Nobody is registered yet."]:
+            self.show(wrapped(line))
+        return self._goes_on(f"\nNext {KEYS}: ")
 
     def _refused(self, step: Refused) -> bool:
         while (draft := self._waiting(step.name)) is not None:

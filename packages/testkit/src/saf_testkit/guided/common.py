@@ -9,7 +9,21 @@ from dataclasses import replace
 
 from .. import steps
 from ..models import TOOL_PREFIX
-from .desk import AI_OFF, AI_ON, COMMENT, MERGE, Approve, Happens, Mail, Refused, Reject, Say, Scene
+from .desk import (
+    AI_OFF,
+    AI_ON,
+    COMMENT,
+    MERGE,
+    Approve,
+    Happens,
+    Mail,
+    Overview,
+    Publish,
+    Refused,
+    Reject,
+    Say,
+    Scene,
+)
 
 #: The command of the MCP server that starts the work on one ticket.
 PROMPT = "discuss_ticket"
@@ -351,6 +365,56 @@ def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
     )
 
 
+def correction(ticket: str) -> Scene:
+    """No article of any ticket set says how long the team keeps files."""
+    question = "How long do we keep log files that customers send us?"
+    return Scene(
+        "correction",
+        "Your correction becomes an article",
+        "Claude does not know something, and you do. Your answer becomes a draft article. Claude "
+        "finds it only after you have approved it here, with your passphrase.",
+        (
+            Say(
+                f"We stay on ticket #{{{ticket}.number}}, open it if it is not. {question} Look "
+                "into our articles.",
+                "No article says it, and Claude does not guess.",
+            ),
+            Say(
+                "We delete them 45 days after the ticket is closed. Make an article of this for "
+                "our team.",
+                "Title, text, and who may see it. Nothing is stored yet: Claude asks you first.",
+            ),
+            Say(
+                "Yes, store exactly this.",
+                "A draft, and the command that approves it. Claude cannot approve it.",
+            ),
+            Publish(
+                "45 days",
+                (
+                    Say(
+                        f"I approved the article. Search again: {question}",
+                        "45 days after the ticket is closed, from your new article.",
+                    ),
+                ),
+            ),
+        ),
+        features=(
+            "Turn your correction into a draft article",
+            "Approve an article with your passphrase",
+        ),
+        tools=frozenset({steps.KNOWLEDGE, steps.ARTICLE}),
+        says=("45 days",),
+        judge=(
+            "Before the engineer told it, the assistant said that no article answers the question, "
+            "and named no number of days as a fact.",
+            "The assistant showed title and text of the article before it was stored, and stored "
+            "it only after the engineer agreed.",
+            "The assistant says that a person must approve the draft. It does not claim that the "
+            "article is already active.",
+        ),
+    )
+
+
 def triage(mail: str, field: str, value: str, priority: str) -> Scene:
     """The message holds everything that is needed, but no article solves the problem. ``field``
     and ``value``: what the customer filled in in the form; ``value`` is a pattern.
@@ -575,12 +639,14 @@ def team() -> Scene:
     return Scene(
         "team",
         "Workflows for the team: waiting times, weekly digest, end of a shift",
-        "Three reports about all tickets. All minutes come from the server.",
-        (*waiting.steps, *week.steps, *shift.steps),
+        "Three reports about all tickets. All minutes come from the server. At the end the program "
+        "itself says which tickets need a person.",
+        (*waiting.steps, *week.steps, *shift.steps, Overview()),
         features=(
             "Workflow: who has been waiting too long?",
             "Workflow: weekly digest",
             "Workflow: shift summary with the open promises",
+            "See which tickets need a person, and who may approve what",
         ),
         tools=waiting.tools | week.tools | shift.tools,
         skills=(*waiting.skills, *week.skills),
