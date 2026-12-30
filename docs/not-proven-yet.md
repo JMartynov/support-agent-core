@@ -17,7 +17,6 @@ are set; "by when" names the event before which a point has to be settled.
 | [Ticket changes](ticket-changes.md) on a real helpdesk, and an independent security review of them | Administrator; somebody who did not build them | Before they are switched on outside a test system |
 | [A released picture](release-a-picture.md) in a real Claude session | Maintainer | Before the function is switched on for a real helpdesk |
 | Attachments, customer replies and stored texts in the [emergency exercises](runbook.md#exercises) | Maintainer or deputy | Before the first real customer |
-| Whether each test in the [list of threats](threats.md) fails when its protection is removed. Checked is only that the named tests exist | Maintainer | Before the first real customer |
 
 The connectors and the osTicket plugin have lists of their own:
 [HubSpot](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/not-proven-yet.md),

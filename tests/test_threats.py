@@ -1,4 +1,4 @@
-"""Every line of docs/threats.md names a test that exists, or says "No test"."""
+"""Every line of docs/threats.md names tests that exist, or says "No test"."""
 
 from __future__ import annotations
 
@@ -18,7 +18,11 @@ def is_proved(line: str) -> bool:
     last = line.rstrip(" |").rsplit(" | ", 1)[-1]
     if last.startswith("No test"):
         return True
-    proof = PROOF.fullmatch(last)
+    return all(map(exists, last.split(", ")))
+
+
+def exists(name: str) -> bool:
+    proof = PROOF.fullmatch(name)
     if proof is None or not (ROOT / proof["file"]).is_file():
         return False
     code = (ROOT / proof["file"]).read_text(encoding="utf-8")
@@ -37,6 +41,7 @@ def test_a_wrong_line_is_found() -> None:
         f"| a | b | c | `{here}::test_a_wrong_line_is_found` |",
         f"| a | b | c | `{here}::test_a_wrong_line` |",
         "| a | b | c | `tests/no_such_file.py::test_a_wrong_line_is_found` |",
+        f"| a | b | c | `{here}::test_a_wrong_line_is_found`, `{here}::test_a_wrong_line` |",
         "| a | b | c | tested |",
         "| a | b | c |  |",
     )

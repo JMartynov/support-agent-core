@@ -118,14 +118,14 @@ def test_every_reason_has_a_sentence() -> None:
 def test_a_huge_file_is_stopped_while_it_arrives(tmp_path: Path) -> None:
     taken = 0
 
-    async def endless() -> AsyncIterator[bytes]:
+    async def long() -> AsyncIterator[bytes]:  # it ends, so that a missing limit fails the test
         nonlocal taken
-        while True:
+        for _ in range(200):
             taken += 1000
             yield b"x" * 1000
 
     async def run() -> None:
-        await store(tmp_path, limits=small(download_bytes=50_000)).save(REF, endless())
+        await store(tmp_path, limits=small(download_bytes=50_000)).save(REF, long())
 
     with pytest.raises(AttachmentRefused) as caught:
         asyncio.run(run())

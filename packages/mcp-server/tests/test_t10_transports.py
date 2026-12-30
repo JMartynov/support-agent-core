@@ -98,6 +98,12 @@ def test_tc_10_11_valid_token_and_local_origin_reach_the_server(http_server: str
     assert "support-agent-framework" in response.text
 
 
+def test_another_address_needs_the_switch() -> None:
+    """One address, not 0.0.0.0: that one is also refused for another reason."""
+    with pytest.raises(McpConfigError, match="refusing to listen on 192.0.2.10"):
+        check_bind("192.0.2.10", allow_non_loopback=False)
+
+
 def test_tc_10_11_default_bind_is_loopback() -> None:
     args = parse_args(["--transport", "http"])
     assert args.host == "127.0.0.1" and args.port == 8765 and args.allow_non_loopback is False
