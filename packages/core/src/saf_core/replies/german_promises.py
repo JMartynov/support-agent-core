@@ -109,6 +109,15 @@ _PROMISES = (
     german(rf"geld\b{GAP} (?:zurück|wieder)|geld-zurück-\w{{1,20}}|(?:ihr|dein|das) geld"),
     german(_FREE),
     german(
+        rf"(?:geht|gehen) auf uns(?! zurück)|(?:muss|müssen|musst|brauchen|brauchst)\b{GAP} "
+        r"(?<!noch )(?:nichts?|keine\w?)(?! (?:sofort|zweimal|im|mit|per)\b)"
+        r"(?: [\w-]{1,20}+){0,2}? (?:zu )?(?-i:(?:be)?zahlen)|"
+        r"(?:preis|kostet|kosten|beträgt)(?: [\w-]{1,20}+){0,2} (?:0|null) (?:euro|eur|\u20ac)|"
+        rf"(?:fällt|fallen|entsteht|entstehen)\b{GAP} keine (?:[\w-]{{1,20}}+ )?(?:gebühr(?:en)?|"
+        r"kosten)|(?:keine zahlung|zahlung ist nicht) (?:nötig|erforderlich|notwendig)|"
+        r"ihnen (?:[\w-]{1,20}+ ){0,2}?nicht (?:in rechnung|berechnet)"
+    ),
+    german(
         r"[\w-]{0,15}rabatte?[ns]?|[\w-]{0,10}nachl(?:ass|ässe|asses)|ermäßig\w{1,5}|"
         r"vergünstig\w{1,5}|"
         rf"(?:erlassen?|übernehmen?|tragen?) {GAP}(?:kosten|gebühr(?:en)?|schaden|schäden)|"

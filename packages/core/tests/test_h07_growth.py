@@ -14,6 +14,7 @@ from saf_core.replies import (
     checks,
     claimed_actions,
     content_rules,
+    free_offers,
     german_access_opened,
     german_named_risk,
     german_unfit,
@@ -31,6 +32,10 @@ from saf_core.replies import (
 )
 
 SEEDS = [
+    "is free ",
+    "get a a a a a a ",
+    "port in the a ",
+    "no extra ",
     "a",
     "a.",
     "a-",
@@ -78,6 +83,7 @@ MEASUREMENTS = 3
 #: The modules with the wording rules: every pattern in them, also those in a tuple.
 RISKY_WORDINGS = (
     access_opened,
+    free_offers,
     german_access_opened,
     german_named_risk,
     german_unfit,

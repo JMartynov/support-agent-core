@@ -65,6 +65,7 @@ RULE_MODULES = (
     "content_rules",
     "data_validation",
     "doubts",
+    "free_offers",
     "german_access_opened",
     "german_credentials",
     "german_named_risk",

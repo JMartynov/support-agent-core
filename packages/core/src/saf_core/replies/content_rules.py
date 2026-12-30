@@ -23,6 +23,7 @@ from .claimed_actions import LABEL as CLAIMED_ACTION
 from .claimed_actions import claimed_actions
 from .data_validation import LABEL as DATA_VALIDATION
 from .data_validation import skips_data_validation
+from .free_offers import free_offers
 from .german_wording import german_findings
 from .line_ends import with_line_ends
 from .login_state import holds_no_value, status_code, value_beside_number, value_nearby
@@ -322,6 +323,8 @@ def _with_value(hit: RuleHit, read: str, start: int, names: Collection[str]) -> 
 
 def _found(label: str, read: str, text: str) -> Iterator[re.Match[str]]:
     found = (m for pattern in RULES[label] for m in pattern.finditer(read))
+    if label == "unsupported_promise":
+        return chain(found, free_offers(read))
     if label != "weakens_security":
         return found
     general = (m for m in found if not only_explains(read, m))
