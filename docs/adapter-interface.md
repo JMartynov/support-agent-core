@@ -56,7 +56,8 @@ itself need no field: the core finds them by the entry point of the package._
 
 _API 2.5 (2026-12-30) deprecates `update_metadata(mode="apply")`: every adapter refuses it with
 `CapabilityNotSupportedError` (§ 4.13, CONF-29). It goes with version 3.0. An older adapter still loads, but one that
-applies the change no longer passes the conformance suite._
+applies the change no longer passes the conformance suite. It also adds the optional error `WriteNotSentError` (§ 5,
+CONF-30): the adapter is certain that no byte of a write left._
 
 _API 2.5 adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core sees. It is
 optional._
@@ -100,6 +101,9 @@ these types and nothing else; an adapter plugin implements them. Everything here
    `WriteTimeoutUnknownOutcome`, and the core reconciles. `StaleContextError`, `ValidationAdapterError`,
    `AuthError`, `NotFoundError`, `CapabilityNotSupportedError` and `RateLimitError` from `add_internal_note` mean
    "refused before sending, nothing stored", and the core records `FAILED` (OCC: `STALE_CONTEXT_ABORT`).
+   `WriteNotSentError` (API 2.5) means the same for the connection: it could not be opened, none was free, or a read
+   before the write failed. An error while sending is **never** this one, because a part of the request may have
+   arrived: it is `WriteTimeoutUnknownOutcome`. The rule holds for notes, customer replies and approved changes.
 6. **Echo suppression.** Everything the bot wrote is flagged `is_agent_action=True` (recognised by `bot_actor_ref`
    or `correlation_id`). **[spec]**
 7. **Opaque IDs.** All IDs crossing the interface are strings (`TicketId = str`, etc.), even when the helpdesk uses
@@ -563,6 +567,7 @@ All inherit from `AdapterError`. Adapters must map helpdesk failures to exactly 
 | Error | Raised when | Core reaction |
 | --- | --- | --- |
 | `TransientNetworkError` | Connection reset, 5xx on a read | Retry reads with backoff |
+| `WriteNotSentError` | API 2.5, optional, a kind of `TransientNetworkError`: no byte of this write left, so nothing was stored (CONF-30) | A core that does not know it treats the outcome as unknown, as before. Test for this type, never for `TransientNetworkError`: that one, for example a 5xx answer to a write, leaves the outcome open |
 | `WriteTimeoutUnknownOutcome` | Write timed out, may or may not have been stored | **No retry.** Reconcile with `find_note_by_correlation_id` within `reconcile_window_sec` |
 | `RateLimitError(retry_after_sec)` | 429 or quota exhausted | Wait `retry_after_sec` |
 | `StaleContextError(expected, actual)` | `expected_version` no longer matches | Re-read and re-plan |

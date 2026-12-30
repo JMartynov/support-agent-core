@@ -6,7 +6,8 @@ The first public version.
 
 - **For authors of connectors (adapter API 2.5):** `update_metadata(mode="apply")` is deprecated and must be refused with
   `CapabilityNotSupportedError`, because it knows no approval. The conformance check CONF-29 demands it. Approved changes
-  go through `apply_metadata_change`; the mode goes with version 3.0.
+  go through `apply_metadata_change`; the mode goes with version 3.0. New and optional is `WriteNotSentError`: no byte of a
+  write left, for example because no connection could be opened (CONF-30).
 - **Works with** osTicket 1.16.6, 1.17.9, 1.18.1 and 1.18.5, and with HubSpot Service Hub, each through its own adapter.
 - **For engineers:** read a ticket with Claude, find and list tickets, search the knowledge base, save internal notes and
   hand-overs, discuss a ticket in the support chat, read attached log files (off by default).

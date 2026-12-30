@@ -12,7 +12,17 @@ class AdapterError(Exception):
 
 
 class TransientNetworkError(AdapterError):
-    """Connection reset or 5xx on a read; reads may be retried with backoff."""
+    """Connection reset or 5xx on a read; reads may be retried with backoff.
+
+    From a write it says nothing about the outcome, unless it is a ``WriteNotSentError``."""
+
+
+class WriteNotSentError(TransientNetworkError):
+    """API 2.5: this call sent no byte of its write, so it stored nothing.
+
+    Only for an error before the first byte: no connection could be opened, no connection was free,
+    or a read before the write failed. Every other error of the connection is
+    ``WriteTimeoutUnknownOutcome``. When in doubt, the outcome is unknown."""
 
 
 class WriteTimeoutUnknownOutcome(AdapterError):  # noqa: N818 - name fixed by the spec

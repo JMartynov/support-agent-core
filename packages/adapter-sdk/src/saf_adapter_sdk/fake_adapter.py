@@ -22,6 +22,7 @@ from .errors import (
     StaleContextError,
     TransientNetworkError,
     ValidationAdapterError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from .models import (
@@ -269,6 +270,8 @@ class FakeAdapter:
                 new_version=str(t.version),
             )
         self._check_version(t, expected_version)
+        if self._take_fault("write_not_sent"):
+            raise WriteNotSentError("no connection")
         self.post_calls += 1
         if self._take_fault("write_timeout_before_commit"):
             raise WriteTimeoutUnknownOutcome(correlation_id)

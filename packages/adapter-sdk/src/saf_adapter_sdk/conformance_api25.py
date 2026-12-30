@@ -1,15 +1,20 @@
-"""Conformance checks of adapter API 2.5: CONF-29, no field change without an approval."""
+"""Conformance checks of adapter API 2.5.
+
+CONF-29: no field change without an approval. CONF-30: a write that was certainly not sent."""
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from .conformance_api12 import VISIBLE_FIELDS, other_value
 from .conformance_base import Status, require, with_adapter
-from .errors import CapabilityNotSupportedError
+from .conformance_replies import reply_request
+from .errors import AdapterError, CapabilityNotSupportedError, WriteNotSentError
 from .models import MetadataPatch
 from .protocol import TicketSystemAdapter
+from .replies import CustomerReplyAdapter
 
 if TYPE_CHECKING:
     from .conformance import ConformanceTarget
@@ -55,4 +60,56 @@ async def conf_29(target: ConformanceTarget) -> Status:
         require(now == version, "a dry run of update_metadata changed the ticket")
 
     await with_adapter(target, run)
+    return "passed"
+
+
+# ------------------------------------------------------------------ CONF-30
+
+
+async def _says_not_sent(write: Callable[[], Awaitable[object]], what: str) -> None:
+    try:
+        await write()
+    except WriteNotSentError:
+        return
+    except AdapterError as exc:
+        require(False, f"a {what} without a connection raised {type(exc).__name__}")
+    require(False, f"a {what} without a connection was sent, perhaps by a second attempt")
+
+
+async def _note_is_not_sent(a: TicketSystemAdapter, ticket_id: str) -> None:
+    cid = _cid()
+    await _says_not_sent(lambda: a.add_internal_note(ticket_id, "not sent", cid), "note")
+    found = await a.find_note_by_correlation_id(ticket_id, cid)
+    require(found is None, "a note was reported as not sent and is stored")
+    again = await a.add_internal_note(ticket_id, "not sent", cid)
+    require(not again.already_existed, "the next attempt found a note that was not sent")
+
+
+async def _reply_is_not_sent(a: TicketSystemAdapter, ticket_id: str) -> None:
+    require(isinstance(a, CustomerReplyAdapter), "reply capability without its methods")
+    assert isinstance(a, CustomerReplyAdapter)
+    port: CustomerReplyAdapter = a
+    context = await port.get_reply_context(ticket_id)
+    request = reply_request(context, f"Conformance unsent reply {uuid.uuid4().hex}")
+    await _says_not_sent(lambda: port.send_customer_reply(request), "reply")
+    found = await port.find_customer_reply(request.lookup())
+    require(found is None, "a reply was reported as not sent and is stored")
+
+
+async def conf_30(target: ConformanceTarget) -> Status:
+    """Without a connection for the write, the adapter says so with ``WriteNotSentError``. That an
+    unclear outcome is never called "not sent" is in CONF-10 and CONF-18."""
+    config, ticket_id = target.not_sent_config, target.reply_ticket_id
+    if config is None:
+        return "passed"  # an adapter may treat every lost write as unclear; see the hint
+
+    async def note(a: TicketSystemAdapter) -> None:
+        await _note_is_not_sent(a, target.ticket_id)
+
+    async def reply(a: TicketSystemAdapter) -> None:
+        if ticket_id is not None and (await a.get_capabilities()).supports_customer_replies:
+            await _reply_is_not_sent(a, ticket_id)
+
+    for part in (note, reply):
+        await with_adapter(target, part, config)
     return "passed"

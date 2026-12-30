@@ -20,6 +20,7 @@ from .errors import (
     StaleContextError,
     TransientNetworkError,
     ValidationAdapterError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from .finder import (
@@ -161,6 +162,7 @@ __all__ = [
     "ValidationAdapterError",
     "VerifyReport",
     "WriteResult",
+    "WriteNotSentError",
     "WriteTimeoutUnknownOutcome",
     "estimate_tokens",
     "list_adapters",

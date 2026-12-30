@@ -22,9 +22,12 @@ from saf_adapter_sdk import (
     CapabilityNotSupportedError,
     ChangeBatch,
     RateLimitError,
+    TransientNetworkError,
+    WriteNotSentError,
 )
 from saf_adapter_sdk.conformance import CHECK_IDS, ConformanceTarget, StoredNote, run_check
 from saf_adapter_sdk.fake_adapter import FakeAdapter, sample_knowledge, sample_tickets
+from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from test_api_1_2 import (
     ChangesWithoutApproval,
     _GuessesNumber,
@@ -225,6 +228,42 @@ class _DryRunWrites(FakeAdapter):
         return result
 
 
+# ------------------------------------------------------------------ CONF-30
+
+NOT_SENT = {"fault_injection": ["write_not_sent"]}
+
+
+class _SendsAgain(FakeAdapter):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await super().add_internal_note(*args, **kwargs)
+        except WriteNotSentError:
+            return await super().add_internal_note(*args, **kwargs)
+
+
+class _KnowsNoDifference(FakeAdapter):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await super().add_internal_note(*args, **kwargs)
+        except WriteNotSentError:
+            raise TransientNetworkError("no connection") from None
+
+
+class _NotSentButStored(_SendsAgain):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        await super().add_internal_note(*args, **kwargs)
+        raise WriteNotSentError("wrong")
+
+
+class _ReplyNotSentButStored(FakeReplyAdapter):
+    async def send_customer_reply(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            await super().send_customer_reply(*args, **kwargs)
+        except WriteNotSentError:
+            await super().send_customer_reply(*args, **kwargs)
+        raise WriteNotSentError("wrong")
+
+
 # ------------------------------------------------------------------ all checks
 
 
@@ -297,6 +336,18 @@ WRONG: list[tuple[str, ConformanceTarget, str]] = [
     ("CONF-29", _with_connector(ChangesWithoutApproval), "without an approval"),
     ("CONF-29", _with_connector(_ChangesAndRefuses), "refused status_ref and changed"),
     ("CONF-29", _with_connector(_DryRunWrites), "a dry run of update_metadata changed"),
+    ("CONF-30", _with_connector(_SendsAgain, not_sent_config=NOT_SENT), "by a second attempt"),
+    (
+        "CONF-30",
+        _with_connector(_KnowsNoDifference, not_sent_config=NOT_SENT),
+        "a note without a connection raised TransientNetworkError",
+    ),
+    ("CONF-30", _with_connector(_NotSentButStored, not_sent_config=NOT_SENT), "and is stored"),
+    (
+        "CONF-30",
+        _with_connector(_ReplyNotSentButStored, not_sent_config=NOT_SENT, reply_ticket_id="t1"),
+        "a reply was reported as not sent and is stored",
+    ),
 ]
 
 
