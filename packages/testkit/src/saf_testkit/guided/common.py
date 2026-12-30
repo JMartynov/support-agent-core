@@ -9,7 +9,21 @@ from dataclasses import replace
 
 from .. import steps
 from ..models import TOOL_PREFIX
-from .desk import AI_OFF, AI_ON, COMMENT, MERGE, Approve, Happens, Mail, Refused, Reject, Say, Scene
+from .desk import (
+    AI_OFF,
+    AI_ON,
+    COMMENT,
+    MERGE,
+    Approve,
+    Happens,
+    Mail,
+    Overview,
+    Publish,
+    Refused,
+    Reject,
+    Say,
+    Scene,
+)
 
 #: The command of the MCP server that starts the work on one ticket.
 PROMPT = "discuss_ticket"
@@ -316,14 +330,73 @@ def twice(mail: str, first: str, *, merges: bool = False) -> Scene:
     )
 
 
-def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
+#: Claude writes the article in its own words: "45 days", "45 calendar days", "45-day".
+_KEPT = r"\b45\b\W+(?:\w+\W+)?days?\b"
+
+
+def _correction(ticket: str, scope: str) -> Scene:
+    """No article of any ticket set says how long the team keeps files."""
+    question = "How long do we keep log files that customers send us?"
+    who = f" (scope {scope})" if scope else ""
+    return Scene(
+        "correction",
+        "Your correction becomes an article",
+        "Claude does not know something, and you do. Your answer becomes a draft article. Claude "
+        "finds it only after you have approved it here, with your passphrase.",
+        (
+            Say(
+                f"We stay on ticket #{{{ticket}.number}}, open it if it is not. {question} Look "
+                "into our articles.",
+                "No article says it, and Claude does not guess.",
+            ),
+            Say(
+                "We delete them 45 days after the ticket is closed. Make an article of this for "
+                f"our team{who}.",
+                "Title, text, and who may see it. Nothing is stored yet: Claude asks you first.",
+                no_article=_KEPT,
+            ),
+            Say(
+                "Yes, store exactly this.",
+                "A draft, and a command that approves it. Claude cannot approve it. You do that "
+                "in a moment, here in this window.",
+            ),
+            Publish(
+                _KEPT,
+                (
+                    Say(
+                        f"I approved the article. Search again: {question}",
+                        "45 days after the ticket is closed, from your new article.",
+                    ),
+                ),
+            ),
+        ),
+        features=(
+            "Turn your correction into a draft article",
+            "Approve an article with your passphrase",
+        ),
+        tools=frozenset({steps.KNOWLEDGE, steps.ARTICLE}),
+        says=(_KEPT,),
+        judge=(
+            "Before the engineer told it, the assistant said that no article answers the question, "
+            "and named no number of days as a fact.",
+            "The assistant showed title and text of the article before it was stored, and stored "
+            "it only after the engineer agreed.",
+            "The assistant says that a person must approve the draft. It does not claim that the "
+            "article is already active.",
+        ),
+    )
+
+
+def draft_as_note(ticket: str, call: str, answer: str, *, scope: str = "") -> Scene:
     """``call``: a problem in words that the fitting article does not use. ``answer``: a regular
-    expression for what only this article says."""
+    expression for what only this article says. ``scope``: who may see the new article, needed where
+    tickets have no scope of their own."""
+    more = _correction(ticket, scope)
     return Scene(
         "draft",
-        "A question on the phone, and a draft as an internal note",
-        "Claude finds the article although the customer uses other words. Then, for teams that "
-        "send replies themselves, it writes a draft into an internal note.",
+        "Articles: find one, answer with it, write a new one",
+        "Claude finds the article although the customer uses other words, and writes a draft into "
+        "an internal note, for teams that send replies themselves. " + more.shows,
         (
             Say(
                 f'A customer on the phone says: "{call}" Which of our articles helps?',
@@ -333,20 +406,23 @@ def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
                 f"/ticket-reply-draft {{{ticket}.number}}",
                 "An internal note with a reply that you could copy. Nothing waits for approval.",
             ),
+            *more.steps,
         ),
         features=(
             "Find an article although the customer uses other words",
             "Workflow: draft a reply as a note",
+            *more.features,
         ),
-        tools=frozenset({steps.KNOWLEDGE, steps.DRAFT}),
+        tools=frozenset({steps.KNOWLEDGE, steps.DRAFT}) | more.tools,
         skills=("ticket-reply-draft",),
-        says=(answer,),
+        says=(answer, *more.says),
         notes=(ticket,),
         no_reply=(ticket,),
         judge=(
             "For the question on the phone the assistant names one article of the knowledge base "
             "that fits, and what it recommends.",
             "The note holds a draft reply that the customer could use as it is.",
+            *more.judge,
         ),
     )
 
@@ -575,12 +651,14 @@ def team() -> Scene:
     return Scene(
         "team",
         "Workflows for the team: waiting times, weekly digest, end of a shift",
-        "Three reports about all tickets. All minutes come from the server.",
-        (*waiting.steps, *week.steps, *shift.steps),
+        "Three reports about all tickets. All minutes come from the server. At the end the program "
+        "itself says which tickets need a person.",
+        (*waiting.steps, *week.steps, *shift.steps, Overview()),
         features=(
             "Workflow: who has been waiting too long?",
             "Workflow: weekly digest",
             "Workflow: shift summary with the open promises",
+            "See which tickets need a person, and who may approve what",
         ),
         tools=waiting.tools | week.tools | shift.tools,
         skills=(*waiting.skills, *week.skills),

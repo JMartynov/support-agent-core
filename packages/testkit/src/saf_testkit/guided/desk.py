@@ -62,6 +62,8 @@ class Say:
     look_for: str = ""
     #: Steps (``steps.py``) that Claude must not take yet, for example before the engineer agrees.
     without: frozenset[str] = frozenset()
+    #: Afterwards no draft article with this fact (a regular expression) may be stored yet.
+    no_article: str = ""
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,21 @@ class Release:
 
 
 @dataclass(frozen=True)
+class Publish:
+    """The person reads the draft article made from their correction, and approves it.
+    ``holds``: a regular expression for the fact in it. ``then``: the next steps, only when it was
+    approved. No script may approve an article, so the acceptance test ends the scene here."""
+
+    holds: str
+    then: tuple[Step, ...] = ()
+
+
+@dataclass(frozen=True)
+class Overview:
+    """What waits for a person, who may approve what, and how approvals went. Without Claude."""
+
+
+@dataclass(frozen=True)
 class IfPrepared:
     """``then`` needs a waiting reply. Without one Claude has left the ticket to a person, which is
     allowed, and the scene ends there."""
@@ -131,7 +148,19 @@ COMMENT = "comment"
 #: Before the name of the message whose ticket this one is merged into; not every desk can.
 MERGE = "merge_into:"
 
-Step = Mail | Say | Approve | Reject | Refused | Release | Decide | IfPrepared | Happens
+Step = (
+    Mail
+    | Say
+    | Approve
+    | Reject
+    | Refused
+    | Release
+    | Publish
+    | Overview
+    | Decide
+    | IfPrepared
+    | Happens
+)
 
 
 @dataclass(frozen=True)

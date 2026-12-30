@@ -19,7 +19,7 @@ from saf_mcp_server.next_action import LABELS
 
 from .. import billing, steps
 from ..models import Billing, ToolCall, taken_apart
-from . import pictures, store, tickets
+from . import articles, overview, pictures, store, tickets
 from .desk import (
     AI_ON,
     Approve,
@@ -30,6 +30,8 @@ from .desk import (
     Happens,
     IfPrepared,
     Mail,
+    Overview,
+    Publish,
     Refused,
     Reject,
     Release,
@@ -269,6 +271,8 @@ class Acceptance:
             Reject: self._reject,
             Refused: self._refused,
             Release: self._release,
+            Publish: self._publish,
+            Overview: self._overview,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -296,6 +300,8 @@ class Acceptance:
         too_early = sorted(step.without & {c.name for c in taken_apart(result.turns[-1].calls)})
         if too_early:
             result.problems.append(f"used before the engineer agreed: {', '.join(too_early)}")
+        if step.no_article and articles.waiting(self.desk.state, step.no_article):
+            result.problems.append("the article was stored before the engineer agreed")
 
     def _say(self, text: str, result: Result) -> None:
         turn = self._ask(text)
@@ -410,6 +416,24 @@ class Acceptance:
         result.events.append(
             f"The engineer released the picture of #{ticket.number}. It shows: {step.shows}"
         )
+
+    def _publish(self, step: Publish, result: Result) -> None:
+        """No script may approve an article: the draft must be there, and the scene ends."""
+        if articles.waiting(self.desk.state, step.holds) is None:
+            result.problems.append("no draft article was stored")
+            return
+        result.did("Checked in the store: the draft article waits for a person")
+        result.events.append("The draft article waits. Nobody has approved it in this test.")
+        result.remarks.append("only a person can approve an article: the rest was not played")
+
+    def _overview(self, _: Overview, result: Result) -> None:
+        found = overview.report(self.desk.state)
+        for line in overview.lines(found):
+            result.did(f"The program says: {line}")
+        for line in overview.approvers(self.desk.state):
+            result.did(f"May approve: {line}")
+        if not overview.all_clear(found):
+            result.problems.append("a ticket needs a person, or the check did not work")
 
     # ------------------------------------------------------------------ facts
     def _facts(self, result: Result) -> None:
