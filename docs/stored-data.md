@@ -40,6 +40,13 @@ the times marked [proposed].
 | `saf_attachments` | Downloaded files of customers | `keep_days` | Yes, with `--attachments-dir` |
 | `saf_erasures.jsonl` | List of deletions, so that a restore can repeat them | Never: without it, a restored backup brings the person back | It names the person on purpose |
 
+Next to them lie small files without data of customers: `.last-write` (time of the last write), the `.key` file of the
+replies and the file of the approvers with its `.lock`. The approvers' ids belong to your staff.
+
+A released picture is copied to `saf_pictures_view/` while a person looks at it. The copy goes when they close the question, or, if
+a viewer still holds it, with the next command for pictures or the next deletion of a person. If your store of pictures has
+another name or folder, delete `<name>_view/` by hand after a deletion.
+
 ## What you have to do
 
 - Run `saf-cli memory purge-expired --tenant TENANT --db saf_mcp.sqlite` once a day. Nothing else removes old messages and the

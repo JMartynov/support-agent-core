@@ -114,3 +114,18 @@ def test_an_empty_person_is_refused(run_of_two: Harness) -> None:
     erase = ["gdpr", "delete-subject", "--tenant", run_of_two.auth.tenant_id]
     erase += ["--db", str(run_of_two.db.path), "--subject"]
     assert cli.main([*erase, " "]) == 2
+
+
+def test_copies_of_pictures_go_too(
+    run_of_two: Harness, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    left = run_of_two.db.path.with_name("saf_pictures_view") / "picture_0123.png"
+    left.parent.mkdir()
+    left.write_bytes(b"TEST")
+    erase = ["gdpr", "delete-subject", "--tenant", run_of_two.auth.tenant_id]
+    erase += ["--db", str(run_of_two.db.path), "--subject", "subj_gone"]
+    assert cli.main(erase) == 0 and left.exists()  # a dry run
+    (tmp_path / "other").mkdir()
+    erase += ["--confirm", "--erasure-copy", str(tmp_path / "other" / "list.jsonl")]
+    assert cli.main(erase) == 0, capsys.readouterr().out
+    assert not left.exists()

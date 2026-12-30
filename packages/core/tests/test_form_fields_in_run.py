@@ -41,10 +41,20 @@ def test_a_filled_field_is_not_missing() -> None:
     assert missing_fields("It hangs.", "export", RULES, form) == ["order_number"]
 
 
-@pytest.mark.parametrize("value", ["", " - ", "N/A", "Please select"])
+@pytest.mark.parametrize(
+    "value", ["", " - ", "N/A", "Please select...", "-- Bitte ausw\u00e4hlen --"]
+)
 def test_an_empty_choice_is_no_answer(value: str) -> None:
     form = (("Order number", value),)
     assert "order_number" in missing_fields("It hangs.", "export", RULES, form)
+
+
+def test_an_empty_line_does_not_match_a_pattern() -> None:
+    rules = SlaRules(
+        mandatory_fields={"export": ("error_text",)}, field_patterns={"error_text": "error message"}
+    )
+    assert missing_fields("It hangs.", "export", rules, (("Error message", "-"),)) == ["error_text"]
+    assert missing_fields("It hangs.", "export", rules, (("Error message", "E 12"),)) == []
 
 
 def test_the_label_answers_a_field_without_a_pattern() -> None:

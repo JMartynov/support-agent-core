@@ -16,7 +16,8 @@ replace = '''LIVE_CUSTOMERS_APPROVED: Final[bool] = True'''
 test = "packages/core/tests/test_issue133_no_live_customers.py::test_the_core_does_not_start_with_real_recipients"
 
 [[protection]]
-name = "a write happens once"
+# A second protection remains without it: a lease that is lost before the write.
+name = "a finished write is not started again"
 file = "packages/core/src/saf_core/reliability/ledger.py"
 find = '''
         if not claimed:
@@ -41,7 +42,8 @@ replace = '''(False, "internal_article_text")'''
 test = "packages/core/tests/test_internal_article_text.py::test_a_copied_internal_sentence_is_refused"
 
 [[protection]]
-name = "only the right passphrase approves"
+# A second protection remains without it: the rights are signed with the same passphrase.
+name = "a wrong passphrase is refused at once"
 file = "packages/core/src/saf_core/replies/approvers.py"
 find = '''        if not hmac.compare_digest(check, entry["check"]):'''
 replace = '''        if False:'''

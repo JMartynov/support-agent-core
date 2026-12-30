@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -112,6 +114,41 @@ def test_a_failed_run_counts_too(
     _commit(root, evidence.FILE, f'required = ["slow"]\n{text}note = "{note}"\n')
     found = evidence.problems(root)
     assert (why in found[0]) if why else found == []
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        (lambda text, commit: text.replace(commit, commit[:12]), "whole commit"),
+        (lambda text, _: re.sub(r"date = (\S+)", r'date = "\1"', text), "needs suite"),
+        (lambda text, _: text.replace('"failed"', '"Failed"'), "needs the result"),
+    ],
+)
+def test_a_failed_result_with_a_mistake_is_not_overlooked(
+    tested: tuple[Path, str], change: Callable[[str, str], str], why: str
+) -> None:
+    root, commit = tested
+    good, bad = (RESULT.format(commit=commit, result=r) for r in ("passed", "failed"))
+    _commit(root, evidence.FILE, f'required = ["slow"]\n{good}{change(bad, commit)}')
+    assert why in evidence.problems(root)[0]
+
+
+def test_the_date_decides_which_result_is_the_last(tested: tuple[Path, str]) -> None:
+    root, commit = tested
+    failed, passed = (
+        RESULT.format(commit=commit, result=result).replace("2026-01-02", day)
+        for result, day in (("failed", "2026-12-31"), ("passed", "2026-12-29"))
+    )
+    text = f'required = ["slow"]\n{failed}{passed}note = "The report is in a folder."\n'
+    _commit(root, evidence.FILE, text)
+    assert "did not pass" in evidence.problems(root)[0]
+
+
+def test_the_command_for_other_repositories(tested: tuple[Path, str]) -> None:
+    root, commit = tested
+    assert evidence.main(["--root", str(root)]) == 1
+    _write(root, commit)
+    assert evidence.main(["--root", str(root)]) == 0
 
 
 def test_the_list_cannot_be_shortened_after_the_tests(tested: tuple[Path, str]) -> None:

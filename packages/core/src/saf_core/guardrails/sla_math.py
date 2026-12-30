@@ -235,23 +235,28 @@ def client_requested_wait(text: str, markers: Sequence[str]) -> bool:
     return any(match is not None for match in _scan(text, markers).matches)
 
 
-#: What a form holds when nobody has answered.
+#: What a form holds when nobody has answered, without the signs around it.
 _NOT_GIVEN = frozenset(
     (
         "",
-        "-",
-        "--",
-        "—",
-        "?",
         "n/a",
         "na",
+        "none selected",
         "tbd",
         "unknown",
+        "unbekannt",
         "select",
         "please select",
+        "please choose",
         "bitte wählen",
+        "bitte auswählen",
     )
 )
+_AROUND = " \t\r\n.-\u2013\u2014\u2026?*<>[]()"
+
+
+def _is_given(value: str) -> bool:
+    return value.strip(_AROUND).lower() not in _NOT_GIVEN
 
 
 def missing_fields(
@@ -259,13 +264,13 @@ def missing_fields(
 ) -> list[str]:
     """Mandatory fields of the topic that neither the text nor the form mentions: one consolidated
     list."""
-    text = "\n".join([text, *(f"{label}: {value}" for label, value in form)])
+    given = [(label, value) for label, value in form if _is_given(value)]
+    text = "\n".join([text, *(f"{label}: {value}" for label, value in given)])
     required = rules.mandatory_fields.get(topic or "", ())
     known = {name: rules.field_patterns[name] for name in required if name in rules.field_patterns}
     matches = _scan(text, tuple(known.values())).matches
     found = {name for name, match in zip(known, matches, strict=True) if match is not None}
-    given = [label for label, value in form if value.strip().lower() not in _NOT_GIVEN]
-    found |= {name for name in required if any(_is_label(label, name) for label in given)}
+    found |= {name for name in required if any(_is_label(label, name) for label, _ in given)}
     found |= stated_as_none(text, [name for name in required if name not in found])
     return [name for name in required if name not in found]
 

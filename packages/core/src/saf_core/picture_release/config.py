@@ -29,6 +29,9 @@ LIVE_REFUSED = (
     "of real customers is not signed. Set it to true or remove the line"
 )
 
+#: The file for released pictures, next to the main database.
+PICTURES = Path("saf_pictures.sqlite")
+
 
 class PictureReleaseConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -39,7 +42,7 @@ class PictureReleaseConfig(BaseModel):
     test_targets_only: StrictBool = True
     #: Releases: ids (also of the person who released), hashes and times; no name of a customer or
     #: file, and no content.
-    database: Path = Path("saf_pictures.sqlite")
+    database: Path = PICTURES
     #: The same file as for customer replies.
     approver_file: Path = Path("saf_approvers.json")
     #: How long Claude can open a released picture.

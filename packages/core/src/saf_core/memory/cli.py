@@ -44,6 +44,8 @@ from saf_adapter_sdk import AdapterRegistryError
 from saf_storage_sqlite import Database
 
 from ..attachments.erasure import FILES_LEFT, Erasure, erase, tickets_of
+from ..picture_release.config import PICTURES
+from ..picture_release.viewing import folder_of, sweep
 from .blob_pending import queued_elsewhere
 from .blobs import BlobStore
 from .clock import opened, parse_iso, utc_now
@@ -199,7 +201,15 @@ def _erase(
         _delete_replies(args, subject, body)
     if args.attachments_dir is not None:
         _delete_attachments(args, tickets, body)
+    if args.confirm:
+        _delete_picture_copies(Path(args.db), body)
     return body
+
+
+def _delete_picture_copies(db: Path, body: dict[str, object]) -> None:
+    """A copy that a viewer held names no person, so all of them go. Only next to ``--db``."""
+    if sweep(folder_of(db.with_name(PICTURES.name)), older_than_sec=0):
+        _add_error(body, "picture_copies:left")
 
 
 def _delete_attachments(
