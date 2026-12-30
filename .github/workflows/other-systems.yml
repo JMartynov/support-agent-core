@@ -1,0 +1,36 @@
+name: other-systems
+
+# The normal checks use Linux and Python 3.11, the oldest version that is allowed. Every night, and
+# by hand before a release: Windows, and the newest Python version.
+
+on:
+  schedule:
+    - cron: "11 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: other-systems
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: windows-latest, python: "3.11"}
+          - {system: ubuntu-latest, python: "3.15"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --frozen
+      - run: uv run pytest -q -rs

@@ -1,0 +1,55 @@
+name: connectors
+
+# Does a change of the core break a connector? Only for the parts that connectors use, because one
+# run takes much longer than the tests of the core. It uses no secret, so all four repositories
+# must be public.
+
+on:
+  pull_request:
+    paths:
+      - "packages/adapter-sdk/**"
+      - "packages/storage-sqlite/**"
+      - "packages/mcp-server/**"
+      - "scripts/check_connectors.py"
+      - ".github/workflows/connectors.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connectors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75  # 24 minutes measured for one connector, more than 30 on a busy computer
+    strategy:
+      fail-fast: false
+      matrix:
+        connector: [saf-adapter-hs, adapter-osticket]
+    defaults:
+      run:
+        working-directory: support-agent-core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: support-agent-core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ format('{0}/{1}', github.repository_owner, matrix.connector) }}
+          path: ${{ matrix.connector }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ format('{0}/osticket-ai-bridge', github.repository_owner) }}
+          path: osticket-ai-bridge
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.11"
+      - run: uv run --frozen python scripts/check_connectors.py --only ${{ matrix.connector }} --minutes 60
+        env:
+          SAF_REQUIRE_BRIDGE_DOCS: "1"
