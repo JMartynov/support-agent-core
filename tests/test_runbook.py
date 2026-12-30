@@ -7,6 +7,7 @@ import json
 import re
 import shlex
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,6 +40,8 @@ from saf_core.replies import cli as reply_cli
 from saf_core.replies.models import Draft, ReplyState, Target
 from saf_mcp_server.auth import TOKEN_ENV_DEFAULT, McpSection
 from saf_storage_sqlite import Database, init_db
+from saf_storage_sqlite.engine import SCHEMA_VERSION
+from saf_storage_sqlite.errors import NewerDatabaseError
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "runbook.md"
 TEXT = PAGE.read_text(encoding="utf-8")
@@ -311,6 +314,38 @@ def test_a_database_in_use_is_backed_up_and_restored(
     keys = [row["idempotency_key"] for row in restored.execute("SELECT * FROM execution_ledger")]
     restored.close()
     assert keys == ["in-wal"]
+
+
+def test_the_way_back_from_a_newer_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "saf_mcp.sqlite"
+    db = init_db(path)
+    _add_audit(db, "before")
+    (code,) = blocks("python")
+    exec(compile(code, str(PAGE), "exec"), {})  # noqa: S102 - our own page
+    backup = tmp_path / capsys.readouterr().out.strip()
+
+    _add_audit(db, "after")
+    with closing(db.connect()) as newer:  # what the first start of a newer version leaves behind
+        newer.execute("CREATE TABLE of_a_newer_version (x)")
+        newer.execute(f"PRAGMA user_version={SCHEMA_VERSION + 1}")
+    with pytest.raises(NewerDatabaseError, match="a backup made before the upgrade"):
+        init_db(path)
+    with closing(db.connect()) as untouched:
+        assert untouched.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION + 1
+
+    evidence = tmp_path / "evidence"
+    evidence.mkdir()
+    for file in tmp_path.glob("saf_mcp.sqlite*"):
+        if not file.name.endswith(".last-write"):
+            file.rename(evidence / file.name)
+    backup.rename(path)
+    assert verify(capsys, "--db", str(path))[0] == 0
+    init_db(path)
+    status, report = verify(capsys, "--db", str(path))
+    assert (status, report["entries"]) == (0, 1)
 
 
 def test_an_earlier_backup_is_never_overwritten(

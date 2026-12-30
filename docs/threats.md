@@ -1,0 +1,63 @@
+# Threats and what protects against them
+
+This page shows for each threat which control exists and which test proves it. It does not repeat how a control works: the
+linked files do. "No test" means that nobody has proved it here; "accepted" means that the program does not protect
+against it. `tests/test_threats.py` checks that every named file and test exists.
+
+**The limit of all of this:** a program under the same account of the operating system as the person who approves can do
+what that person can do. What really separates them is the key for sending and the account
+([ADR-013](adr/ADR-013-customer-replies.md#can-the-model-approve-what-this-protects-against)).
+
+## Text that the model reads
+
+| Who | What can happen | What protects | Test |
+| --- | --- | --- | --- |
+| Customer, in subject or message | Hidden instructions make the model write or reveal something | Text goes to the model only inside marked borders; a suspected instruction gives the ticket to a person (`guardrails/prompt_boundary.py`) | `packages/core/tests/test_h15_wordings.py::test_a_polite_hidden_instruction_is_found` |
+| Customer, in subject or message | The model is led to another ticket | A chat writes only to the ticket that the engineer opened (`mcp-server`) | `packages/mcp-server/tests/test_issue164_write_only_on_the_open_ticket.py::test_every_write_to_another_ticket_is_refused` |
+| Customer, in new words that no rule knows | An instruction is not recognised | A person approves every reply; no tool can approve or send. Recognition itself is **not complete: accepted** | `packages/mcp-server/tests/test_h07_reply_tools.py::test_h07_tc_50_no_tool_can_approve_or_send` |
+| Customer or colleague, in an attached file | The file is dangerous, huge or an archive in an archive | Only text is read; type from the content, limits for size and number (`attachments/`) | `packages/core/tests/test_h13_store.py::test_an_archive_with_many_files_is_refused` |
+| Customer or colleague, in the name of a file | The name leads to another place on the disk | Files are stored under a hash, not under their name | `packages/core/tests/test_h13_store.py::test_a_log_is_stored_under_a_hashed_name` |
+| Customer, in a screenshot | The picture hides data or unpacks to a huge size | Off by default. A person looks at it and releases it; it is checked and rewritten first (`picture_release/`) | `packages/core/tests/test_issue261_picture_file.py::test_a_small_file_that_unpacks_to_a_huge_picture_is_refused` |
+| Colleague, in an internal note | An internal text is repeated to the customer | A reply may use only the ticket and public articles; internal text is refused | `packages/mcp-server/tests/test_internal_sources.py::test_a_reply_with_internal_text_is_refused` |
+| Author of an article, or a wrong correction | A wrong article supports a wrong reply | A draft is not found before a person approves it (`knowledge/review_queue.py`) | `packages/core/tests/test_curated_kb_queue.py::test_tc_15_09_draft_is_invisible_until_approved` |
+
+## What the model writes
+
+| Who | What can happen | What protects | Test |
+| --- | --- | --- | --- |
+| The model | It invents facts or promises | Checks of the reply against ticket and articles; the approval screen marks doubtful passages (`replies/checks.py`) | `packages/core/tests/test_h07_checks.py::test_h07_tc_30_bad_text_is_rejected` |
+| The model | A text is sent that nobody has read | The approval is bound to the exact text and conversation (`replies/sender.py`) | `packages/core/tests/test_h07_replies.py::test_h07_tc_15_text_changed_before_approval_is_refused` |
+| The model or a fault in the network | The same note or reply is written twice | Each write has a mark; after a timeout the program looks for it instead of repeating (`reliability/reconciler.py`) | `packages/core/tests/test_h01_reconcile_once.py::test_found_settles_succeeded` |
+| A wrong setting | Replies or changes reach real customers | A fixed value in the code allows test recipients only (`replies/config.py`) | `packages/core/tests/test_issue133_no_live_customers.py::test_the_core_does_not_start_with_real_recipients` |
+| The model, in a loop | Many calls or high costs | Budget for each run; paid models are refused by default (`llm_router/`). A limit for each day exists, but it is off by default | `packages/core/tests/test_issue125_paid_calls.py::test_a_paid_model_is_refused_before_the_request` |
+
+## People and access
+
+| Who | What can happen | What protects | Test |
+| --- | --- | --- | --- |
+| Engineer without the right to see a ticket | They learn that it exists | A hidden and a missing ticket give the same answer | `packages/mcp-server/tests/test_hidden_ticket_like_missing.py::test_every_tool_answers_alike` |
+| User of another tenant | They find foreign articles or notes | Every query names the tenant and the access rule (`knowledge/`) | `packages/mcp-server/tests/test_t10_tools.py::test_tc_10_03_spoofed_tenant_is_rejected_and_search_stays_scoped` |
+| Somebody without the passphrase | They approve a reply | The approval is signed with a key from the passphrase (`replies/approvers.py`) | `packages/core/tests/test_h07_cli.py::test_h07_tc_41_wrong_or_empty_passphrase` |
+| Somebody who can write the approver file | They delete it and register themselves as the first approver | Each approval shows the fingerprint, and each registration by the command is recorded. The file itself is protected only by its access rights: **accepted** | `packages/core/tests/test_h07_cli.py::test_m5_approval_shows_who_is_registered_since_when` |
+| Somebody with access to the command and the database | They approve an article in the name of another person | The name is recorded, but nothing proves it | No test: [open](https://github.com/JMartynov/support-agent-core/issues/32) |
+| Another program or web page on the computer | It calls the MCP server over HTTP | Local address only, token, checks of `Host` and `Origin` (`http_security.py`) | `packages/mcp-server/tests/test_t10_transports.py::test_tc_10_11_evil_origin_is_forbidden` |
+| Somebody who can write the database | They change the audit trail | Each entry holds the hash of the one before; the saved end finds a deleted end (`reliability/audit_trail.py`) | `packages/core/tests/test_audit_trail_chain.py::test_tc_12_10_chain_verifies_then_reports_tampered_row` |
+
+## Keys, data and packages
+
+| Who | What can happen | What protects | Test |
+| --- | --- | --- | --- |
+| The model, through the MCP server | It uses the key for sending | The server does not start when this key is in its environment | `packages/mcp-server/tests/test_issue112_sending_keys.py::test_the_server_refuses_to_start_with_the_key` |
+| A thief of a key | They read or write in the helpdesk | Only fast replacement helps: [runbook, section 4](runbook.md#4-a-key-has-leaked). The program cannot notice a stolen key: **accepted** | No test: the pages of a real helpdesk have not been tried |
+| Anybody who reads logs or the audit trail | They see personal data or secrets | Ids, labels and hashes only; the audit trail refuses text that looks like personal data | `packages/core/tests/test_h07_replies.py::test_h07_tc_28_no_text_or_personal_data_in_logs_and_audit` |
+| The provider of the model | It receives personal data | Recognised data is masked. Names in free text and the contents of released files can stay: **accepted**, so each installation needs its own agreement | `packages/core/tests/test_h13_hiding.py::test_passwords_are_hidden` |
+| A restored backup | A deleted person is back | The program lists erasures and repeats them before the first start | `packages/core/tests/test_h02_earlier_cases.py::test_after_a_restore_the_erasure_is_repeated_before_the_first_start` |
+| The author of a package that we use | A known hole or foreign code | Fixed versions with hashes, a weekly audit (`scripts/audit_dependencies.py`). An unknown hole is not found: **accepted** | `tests/test_audit_dependencies.py::test_a_hole_is_shown_with_its_fix` |
+| A program with the name of a known one | It is started in place of `git` | Programs are started by their full path (`programs.py`) | `packages/core/tests/test_programs.py::test_a_planted_git_is_never_started` |
+
+## The other repositories
+
+Each has its own page for what only it can protect:
+[saf-adapter-hs](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/threats.md),
+[adapter-osticket](https://github.com/JMartynov/adapter-osticket/blob/main/docs/threats.md),
+[osticket-ai-bridge](https://github.com/JMartynov/osticket-ai-bridge/blob/main/docs/threats.md).
