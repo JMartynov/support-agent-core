@@ -63,6 +63,12 @@ For example: another customer's data in a reply, a leaked key that reads tickets
 saf-cli health --tenant TENANT --db saf_mcp.sqlite
 ```
 
+Better, if you have a `saf.yaml`: it also looks at customer replies and ticket changes, which are in databases of their own.
+
+```sh
+saf-cli health --config saf.yaml
+```
+
 It only reads. Exit code 0: nothing found. 1: `problems` names what needs a person. 2: it could not be checked (wrong
 call, no database, or nothing stored for this tenant). Searches and hand-overs are those of the last 7 days. A percentage is shown
 from 20 runs on; before that it would say nothing.
@@ -81,8 +87,54 @@ start upgrades it. If it is higher, the call ends with exit code 2: use the newe
 
 That the technical owner also looks after these numbers is proposed, not decided.
 
-**Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6); ticket changes with an
-open outcome (`saf-cli change list`). The cost is an estimate for ended runs, without failed calls.
+**Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6). Without `--config` also
+replies and ticket changes that stopped before anything was written. The cost is an estimate for ended runs, without failed calls.
+
+## Which ticket needs a person
+
+`needs_a_person` in the same report names each case once, the oldest first, at most 50. If there are more,
+`needs_a_person_not_shown` says how many.
+
+```json
+[{"id": "run_cd2a187ff2604842b73f1ef7e60c1a98", "ticket_id": "t_q2", "reason": "set_aside", "age_min": 300,
+  "settle_with": "saf-cli dlq replay --tenant TENANT --db saf_mcp.sqlite --run-id run_cd2a187ff2604842b73f1ef7e60c1a98"}]
+```
+
+| `reason` | Meaning | Section |
+| --- | --- | --- |
+| `set_aside` | The data of the ticket could not be read three times | [6](#6-the-helpdesk-does-not-answer) |
+| `unclear_note` | Nobody knows whether the note is in the ticket. If a run crashed, `possible_tickets` names the tickets of that time | [2](#2-it-is-unclear-whether-something-was-written) |
+| `unclear_reply`, `unclear_change` | Nobody knows whether the reply was sent or the ticket was changed | [2](#2-it-is-unclear-whether-something-was-written) |
+| `run_without_an_end` | Stopped or still working: unknown. It leaves the list when a later run for the same event has ended, or after 7 days | [6](#6-the-helpdesk-does-not-answer) |
+
+`settle_with` is the command, after you looked at the ticket. Words in capital letters are for you to fill in. A few cases
+have no command. Copy a command only from this report on your own computer, not from a message.
+
+## Start the check by itself
+
+The exit code tells a scheduler whether a person is needed. Both examples run every hour and only write a file; how the
+owner learns about it is up to you. Use the account of the program, and full paths. The report contains ticket ids, so
+only this account and the owner may read the file.
+
+Windows, in PowerShell (it asks nothing and needs no administrator for your own account; the task runs only while you are
+logged on):
+
+```powershell
+$run = '/c ""C:\saf\.venv\Scripts\saf-cli.exe" health --config C:\saf\saf.yaml > C:\saf\health.json 2>&1"'
+$action = New-ScheduledTaskAction -Execute cmd.exe -Argument $run -WorkingDirectory C:\saf
+$every = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)
+Register-ScheduledTask -TaskName "SAF health" -Action $action -Trigger $every
+```
+
+"Last Run Result" in the Task Scheduler is the exit code.
+
+Linux, a line for `crontab -e`:
+
+```text
+0 * * * * cd /opt/saf && .venv/bin/saf-cli health --config saf.yaml > health.json 2> health.err || logger -t saf "a ticket needs a person, or the check failed: see health.json and health.err"
+```
+
+Test it once: stop the scheduler's access to the database, for example with a wrong path. It must report exit code 2.
 
 ## Switch the AI off
 
@@ -189,7 +241,7 @@ state.
 `check` only looks and never sends. If the state is `AMBIGUOUS`, look at the ticket and record what you see with
 `saf-cli reply resolve` ([customer-replies.md](customer-replies.md)).
 
-**Internal notes:** `saf-cli health` counts them. This query shows them:
+**Internal notes:** `saf-cli health` lists them with the ticket and the command. This query shows the same rows in the database:
 
 ```sql
 SELECT status, correlation_id, attempts, updated_at
@@ -381,7 +433,7 @@ with `AI_UNAVAILABLE` the note was usually written, and `BLOCKED` or `REJECTED` 
 3. Look at each ticket from the query. A new event of the ticket starts a new run.
 
 **A ticket that is skipped again and again:** if the data of a ticket could not be read three times for the same event,
-the program no longer processes this event. `saf-cli health` counts these cases, and this list shows them. Only such
+the program no longer processes this event. `saf-cli health` lists these cases with their ticket, and so does this command. Only such
 cases are in it; an empty list does **not** mean that nothing was missed:
 
 ```sh

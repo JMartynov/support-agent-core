@@ -251,8 +251,12 @@ def _place(args: argparse.Namespace) -> _Place | None:
 
     config = load_config(args.config)
     auth, database = identity(config)
-    replies = DraftTable("reply_drafts", "reply_id", "unclear_reply", "unclear_replies", OPEN_REPLIES)
-    changes = DraftTable("ticket_changes", "change_id", "unclear_change", "unclear_changes", OPEN_CHANGES)
+    replies = DraftTable(
+        "reply_drafts", "reply_id", "unclear_reply", "unclear_replies", OPEN_REPLIES
+    )
+    changes = DraftTable(
+        "ticket_changes", "change_id", "unclear_change", "unclear_changes", OPEN_CHANGES
+    )
     where = (
         (load_replies_config(config).database, replies),
         (load_changes_config(config).database, changes),
