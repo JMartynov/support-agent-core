@@ -142,6 +142,10 @@ class Commands:
             return f"saf-cli {group} resolve {which} --approver STAFF_ID --outcome OUTCOME"
         return f"saf-cli {group} check {which}"
 
+    def close_case(self, case_id: str) -> str:
+        which = f"--config {_argument(self.config)} --case {_argument(case_id, 'ID')}"
+        return f"saf-cli case close {which} --by STAFF_ID"
+
     def reply(self, reply_id: str, state: str) -> str:
         return self._of_draft("reply", reply_id, state)
 
@@ -334,6 +338,27 @@ def open_drafts(
             item = Item(row["id"], row["ticket_id"], where.reason, age, "")
             found.append((item, str(row["state"])))
     return found
+
+
+def open_questions(
+    conn: sqlite3.Connection, tenant: str, commands: Commands, minutes_since: MinutesSince
+) -> list[Item]:
+    """What only the run knew that asked for a person (``human_cases``)."""
+    rows = conn.execute(
+        "SELECT case_id, ticket_id, reason, opened_at FROM human_cases "
+        "WHERE tenant_id = ? AND source = 'run' AND closed_at IS NULL",
+        (tenant,),
+    )
+    return [
+        Item(
+            row["case_id"],
+            row["ticket_id"],
+            row["reason"],
+            minutes_since(str(row["opened_at"])) or 0,
+            commands.close_case(row["case_id"]),
+        )
+        for row in rows
+    ]
 
 
 def shown(items: Iterable[Item]) -> dict[str, object]:

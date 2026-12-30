@@ -79,6 +79,7 @@ from 20 runs on; before that it would say nothing.
 | `given_to_a_person` | Never: how many tickets need a person depends on your policy. Compare it with last week | Much more than before: look at the reasons in the notes | Technical owner |
 | `set_aside` | At once | [Section 6](#6-the-helpdesk-does-not-answer), last part | Technical owner |
 | `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
+| `questions_of_runs` | At once. Only with `--config` and `human_cases` | An automatic run could not go on and asked for a person. Look at the ticket, then `saf-cli case close` | Technical owner |
 | `runs_without_an_end` | The oldest of the last 7 days is older than an hour | Nobody knows whether such a run has stopped or still works. Look at its ticket: [section 6](#6-the-helpdesk-does-not-answer) | Technical owner |
 | `cost_today` | Never here. The limit is `llm.daily_limit` | [Section 5](#5-the-model-does-not-answer) | Technical owner |
 | `approvals` | Never: a hint, not a proof | [How persons decide](#how-persons-decide) | Technical owner |
@@ -129,15 +130,53 @@ replies and ticket changes that stopped before anything was written. The cost is
 | `set_aside` | The data of the ticket could not be read three times | [6](#6-the-helpdesk-does-not-answer) |
 | `unclear_note` | Nobody knows whether the note is in the ticket. If a run crashed, `possible_tickets` names the tickets of that time | [2](#2-it-is-unclear-whether-something-was-written) |
 | `unclear_reply`, `unclear_change` | Nobody knows whether the reply was sent or the ticket was changed | [2](#2-it-is-unclear-whether-something-was-written) |
+| Another reason, for example `answer_unverified` | An automatic run asked for a person, and only this run knew it. The id begins with `ask-` | [Cases](#store-the-cases-and-tell-a-person) |
 | `run_without_an_end` | Stopped or still working: unknown. It leaves the list when a later run for the same event did its work, when the note of its ticket was settled, or after 7 days | [6](#6-the-helpdesk-does-not-answer) |
 
 `settle_with` is the command, after you looked at the ticket. Words in capital letters are for you to fill in;
 `OUTCOME` is `delivered` or `not-delivered` for a reply, `applied` or `not-applied` for a change. `remark` says what else
 to know. A few cases have no command. Copy a command only from this report on your own computer, not from a message.
 
+## Store the cases and tell a person
+
+Off by default. `health` shows what is open now; with `human_cases` in `saf.yaml` each case is also stored until it is
+settled, and the program can tell a person about it:
+
+```yaml
+human_cases:
+  enabled: true
+  tell_by: ticket_note        # or "nothing": only store them
+  database: saf_cases.sqlite
+```
+
+```sh
+saf-cli case update --config saf.yaml
+saf-cli case list --config saf.yaml
+saf-cli case take --config saf.yaml --case CASE_ID --by STAFF_ID
+saf-cli case close --config saf.yaml --case CASE_ID --by STAFF_ID
+```
+
+- `update` is for the scheduler, instead of `health`. It uses the same list as `health`: a new entry becomes a case, a
+  settled one is closed. Exit code 0: no case is open. 1: at least one is open. 2: something could not be checked; then no
+  case is closed.
+- `list` shows each case with its command. A case ends by itself when you used that command and `update` runs again.
+- `take` records who looks at it. `close` is only for cases whose id begins with `ask-`. Both need a person at the
+  terminal and are in the audit trail.
+
+With `ticket_note` the program writes one internal note into the ticket: the reason and the id of the case. The note names no
+command, because anybody who can write a note could name a harmful one. At most 10 cases are told in one run
+(`most_told_per_run`) [proposed]; the others follow in the next runs. Settled cases are deleted after 90 days
+(`retention_days`) [proposed].
+
+**Do not rely on the note alone.** A case is often open just because writing a note failed. If the program gets no answer,
+it looks for its note in the next runs and never writes it twice. If the helpdesk refuses the note three times, it stops
+trying. In both cases `not_told` in the result of `update` counts the case, and it stays in `case list` and in `health`. No note is
+written while the AI is switched off, or when the ticket of a case is not known.
+
 ## Start the check by itself
 
-The exit code tells a scheduler whether a person is needed. Both examples run every hour and only write a file; how the
+The exit code tells a scheduler whether a person is needed. With `human_cases`, use `case update` instead of `health` in
+these examples. Both examples run every hour and only write a file; how the
 owner learns about it is up to you. Use the account of the program, and full paths. The report contains ticket ids, so
 only this account and the owner may read the file.
 

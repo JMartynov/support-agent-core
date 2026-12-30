@@ -44,6 +44,9 @@ AUDIT_FIELDS = frozenset(
         "grounding_verdict",
         "policy_verdict",
         "approved_by",
+        "case_id",  # a ticket that needed a person, and who took or closed the case
+        "case_reason",
+        "taken_by",
         "decision_seconds",  # from display to decision, only with an approval by a person
         # Mode A run summary
         "ticket_id",

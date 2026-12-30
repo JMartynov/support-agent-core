@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 
 from saf_adapter_sdk import CanonicalTicketBundle, CanonicalTimelineEntry, WriteResult
@@ -166,10 +166,11 @@ class _RunQueue:
     async def queue_for_human_approval(self, request: HumanReviewRequest) -> None:
         self.ctx.human_review_reason = request.reason
         if self.forward is None:
-            # A production host must set AgentRunner.human_queue.
+            # A production host must set AgentRunner.human_queue (human_cases.StoredHumanQueue).
             log.error("no human queue configured: %s for run %s", request.reason, self.ctx.run_id)
             return
-        await self.forward.queue_for_human_approval(request)
+        named = replace(request, ticket_id=self.ctx.ticket_id)
+        await self.forward.queue_for_human_approval(named)
 
     async def withdraw_human_review(self, request: HumanReviewRequest) -> None:
         if self.ctx.human_review_reason == request.reason:

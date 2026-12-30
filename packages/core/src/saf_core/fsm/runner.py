@@ -384,7 +384,8 @@ class AgentRunner:
         if self.human_queue is None:
             log.error("no human queue configured: %s for run %s", reason, ctx.run_id)
             return
-        request = HumanReviewRequest(key, ctx.correlation_id, reason)
+        ticket = None if tenant_wide else ctx.ticket_id
+        request = HumanReviewRequest(key, ctx.correlation_id, reason, ticket)
         try:
             await self.human_queue.queue_for_human_approval(request)
         except Exception as exc:  # noqa: BLE001 - the run is closed; never re-open it
