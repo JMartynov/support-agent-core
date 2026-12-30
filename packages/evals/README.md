@@ -61,4 +61,6 @@ What the numbers cannot show:
   measure again.
 - The labels are the opinion of people. The report compares the judge with one label per answer; where two people
   disagree, they must agree on a label first.
+- Two people who label the same answer do not make two answers. Each label needs the `case_id` of its answer; a label
+  without one, or a second label for the same answer and rubric, stops the command (exit 2).
 - A pass does not switch the judge on. That remains a decision of a person (`--allow-live-judge`).

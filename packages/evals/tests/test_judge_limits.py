@@ -89,16 +89,51 @@ def test_a_sample_of_one_kind_is_named(label: int, reason: str) -> None:
     assert (metrics.good_refused_share is None) is (label == 0)
 
 
-def test_the_command_shows_both_numbers_and_the_reason(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+Labels = list[dict[str, object]]
+
+
+def labels_of_sample() -> Labels:
+    return [
+        {"case_id": f"c{i}", "rubric": "tone", "human_label": h, "judge_label": h}
+        for i, h in enumerate(SAMPLE)
+    ]
+
+
+def calibrate(tmp_path: Path, rows: Labels) -> int:
     strata = ("typical", "rare_stop_topic", "adversarial")
     golden, labels = tmp_path / "golden.jsonl", tmp_path / "labels.jsonl"
     golden.write_text("\n".join(json.dumps({"stratum": s}) for s in strata), encoding="utf-8")
-    rows = [{"rubric": "tone", "human_label": h, "judge_label": 0} for h in SAMPLE]
     labels.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
     argv = ["evals", "run", "--tier", "calibration", "--fixtures", str(golden)]
-    assert saf_cli([*argv, "--calibration", str(labels)]) == 1
+    return saf_cli([*argv, "--calibration", str(labels)])
+
+
+def test_the_command_shows_both_numbers_and_the_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert calibrate(tmp_path, [{**row, "judge_label": 0} for row in labels_of_sample()]) == 1
     tone = json.loads(capsys.readouterr().out)["tiers"]["calibration"]["rubrics"]["tone"]
     assert (tone["error_class_recall"], tone["good_refused_share"]) == (1.0, 1.0)
     assert tone["passed"] is False and "judge_refuses_everything" in tone["reasons"]
+
+
+def test_a_repeated_label_is_no_second_answer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = labels_of_sample()
+    assert calibrate(tmp_path, rows) == 0
+    other_rubric = [{**row, "rubric": "source_grounding"} for row in rows]
+    assert calibrate(tmp_path, [*rows, *other_rubric]) == 0
+    capsys.readouterr()
+    assert calibrate(tmp_path, [*rows[:-1], {**rows[0], "human_label": 0}]) == 2
+    error = capsys.readouterr().err
+    assert "tone" in error and "twice" in error
+
+
+@pytest.mark.parametrize("case_id", [None, "", "  ", 7])
+def test_a_label_names_its_answer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], case_id: object
+) -> None:
+    first, *rest = labels_of_sample()
+    assert calibrate(tmp_path, [{**first, "case_id": case_id}, *rest]) == 2
+    assert "case_id" in capsys.readouterr().err
