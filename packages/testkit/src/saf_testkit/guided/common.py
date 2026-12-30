@@ -330,9 +330,10 @@ def twice(mail: str, first: str, *, merges: bool = False) -> Scene:
     )
 
 
-def _correction(ticket: str) -> Scene:
+def _correction(ticket: str, scope: str) -> Scene:
     """No article of any ticket set says how long the team keeps files."""
     question = "How long do we keep log files that customers send us?"
+    who = f" (scope {scope})" if scope else ""
     return Scene(
         "correction",
         "Your correction becomes an article",
@@ -346,7 +347,7 @@ def _correction(ticket: str) -> Scene:
             ),
             Say(
                 "We delete them 45 days after the ticket is closed. Make an article of this for "
-                "our team.",
+                f"our team{who}.",
                 "Title, text, and who may see it. Nothing is stored yet: Claude asks you first.",
             ),
             Say(
@@ -380,10 +381,11 @@ def _correction(ticket: str) -> Scene:
     )
 
 
-def draft_as_note(ticket: str, call: str, answer: str) -> Scene:
+def draft_as_note(ticket: str, call: str, answer: str, *, scope: str = "") -> Scene:
     """``call``: a problem in words that the fitting article does not use. ``answer``: a regular
-    expression for what only this article says."""
-    more = _correction(ticket)
+    expression for what only this article says. ``scope``: who may see the new article, needed where
+    tickets have no scope of their own."""
+    more = _correction(ticket, scope)
     return Scene(
         "draft",
         "Articles: find one, answer with it, write a new one",
