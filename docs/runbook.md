@@ -277,11 +277,13 @@ saf-cli audit show --tenant TENANT --db saf_mcp.sqlite --ticket TICKET_ID
 ```
 
    Compare `config_identity` and `run_details` with those of a good answer. A different `rules_hash`, `settings_hash`,
-   `prompt_hash`, `tools_hash`, `core_commit`, `connector_version`, `connector_commit`, `adapter_api_version` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
+   `prompt_hash`, `tools_hash`, `core_commit`, `connector_version`, `connector_commit`, `connector_settings`, `adapter_api_version` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
    means: the record is from an older version, or it is about a step that no model wrote, such as an approval by command,
    `saf-cli note absent`, `saf-cli note settle` or a download, or it is the short record that is kept when the full one could not be stored. In
    the chat the model is always `unknown`: only the name that the client gave itself is known. Its `articles` are the last
    20 that this server showed before the note or reply, not only those that were used, and those that the reply cites.
+   `connector_settings` changes when somebody changed which data the connector reads, for example the form fields. A new key
+   or address does not change it.
    `helpdesk_plugin_version` is the version of the plugin in the helpdesk (osTicket: `osticket-ai-bridge`), read once after
    the start: restart the program after an update of the plugin. HubSpot has no such plugin: `not recorded`.
 4. Undo that change. Try it in a test installation, or with a test tenant whose switch is on. Then switch on again.
@@ -764,7 +766,8 @@ Take back the policy files of step 2 as well: an older program refuses names tha
 **What is lost:** records of the audit trail, drafts and approvals of **articles**, and the memory of tickets since the backup.
 Notes, replies and changes in the helpdesk stay, but the old program does not know them. Keep the newer database as evidence.
 Replies, ticket changes and pictures have databases of their own (`saf_replies.sqlite`, `saf_changes.sqlite`,
-`saf_pictures.sqlite`). They stay as they are and have no version number.
+`saf_pictures.sqlite`). They stay as they are. Each has a version number of its own: a program that is too old for a
+file refuses it, names both numbers and changes nothing. A program from before 2026-12-30 does not know these numbers.
 
 1. Switch the AI off. With the **new** version, finish or cancel each open reply and ticket change (`saf-cli reply list`,
    `saf-cli change list`): the old one may not be able to read them.

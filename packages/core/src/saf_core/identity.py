@@ -182,10 +182,12 @@ class ConnectorIdentity:
     def __init__(self, adapter: object) -> None:
         self._name, self._build = _connector_build(type(adapter).__module__)
         self._plugin = NOT_RECORDED
+        self._settings = NOT_RECORDED
 
     def noted(self, caps: AdapterCapabilities) -> AdapterCapabilities:
         plugin = caps.helpdesk_plugin_version
         self._plugin = client_label(plugin) if plugin else NOT_RECORDED
+        self._settings = caps.settings_sha256 or NOT_RECORDED
         return caps
 
     def as_dict(self) -> dict[str, object]:
@@ -194,6 +196,7 @@ class ConnectorIdentity:
             "connector_name": self._name,
             "connector_version": self._build.version,
             "connector_commit": self._build.commit,
+            "connector_settings": self._settings,
             "helpdesk_plugin_version": self._plugin,
         }
 

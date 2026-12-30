@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from ..file_version import check_file_version
+
 _SCHEMA = """CREATE TABLE IF NOT EXISTS picture_releases (
     release_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, ticket_id TEXT NOT NULL,
     file_id TEXT NOT NULL, sha256 TEXT NOT NULL, approver_id TEXT NOT NULL,
@@ -52,11 +54,16 @@ class Release:
 _NAMES = tuple(f.name for f in fields(Release))
 
 
+#: See ``check_file_version``.
+FILE_VERSION = 1
+
+
 class ReleaseStore:
     def __init__(self, path: Path, retention_days: int = 30) -> None:
         self.path = path
         self.retention_days = retention_days
         with self._transaction() as conn:
+            check_file_version(conn, path, FILE_VERSION)
             conn.execute(_SCHEMA)
 
     @contextmanager

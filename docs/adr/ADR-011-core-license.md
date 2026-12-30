@@ -2,6 +2,7 @@
 
 - **Status:** Accepted by the owner on 2026-12-27.
 - **Date:** 2026-12-21
+- **Decide again:** when a part with another licence is to be taken into the core.
 
 ## Context
 

@@ -32,7 +32,6 @@ from datetime import datetime
 from typing import Any, Literal
 
 from saf_adapter_sdk import (
-    AdapterError,
     CanonicalTicketBundle,
     NoteMarkerSource,
     NoteRef,
@@ -48,7 +47,6 @@ from ..knowledge.engine import KnowledgeEngine
 from ..models import AuthContext
 from ..reliability.ledger import (  # the write-error classification lives in reliability
     REFUSED_BEFORE_SEND,
-    SENT_UNKNOWN_OUTCOME,
     ExecutionLedger,
     ExecutionResult,
     Finder,
@@ -299,41 +297,6 @@ class ToolGateway:
             raise ToolBudgetExceededError(f"more than {self.budget.max_writes} note writes")
         self.writes += 1
 
-    async def write_internal_note(
-        self, ticket_id: str, body: str, correlation_id: str, expected_version: str | None
-    ) -> WriteResult:
-        """One note write with an immediate reconcile lookup (MCP Mode B; Mode A uses
-        :meth:`write_note_with_ledger`)."""
-        self._check_ticket(ticket_id)
-        existing = await self._find_note(ticket_id, correlation_id)
-        if existing is not None:
-            return _existing(ticket_id, correlation_id, existing.note_id)
-        self._admit_write(ticket_id)
-        try:
-            return await self._add_note(ticket_id, body, correlation_id, expected_version)
-        except SENT_UNKNOWN_OUTCOME:
-            # ADR-005, decided by phase: the adapter reports any error after its POST was sent
-            # as one of these (read-back 429/401/404 included), so only reconciliation can tell.
-            return await self._reconcile(ticket_id, correlation_id)
-        except REFUSED_BEFORE_SEND:
-            raise  # refused before the POST: nothing was written -> FAILED / STALE_CONTEXT_ABORT
-        except AdapterError:
-            # Unclassified: it may have happened after sending, so reconcile rather than fail.
-            return await self._reconcile(ticket_id, correlation_id)
-
-    async def _reconcile(self, ticket_id: str, correlation_id: str) -> WriteResult:
-        """One immediate lookup (Mode B). A failing lookup leaves the outcome unknown (ADR-005):
-        AMBIGUOUS, never FAILED. Mode A reconciles with backoff in ``WriteReconciler``."""
-        try:
-            found = await self._find_note(ticket_id, correlation_id)
-        except (AdapterError, CircuitOpenError):
-            raise WriteOutcomeUnknownError("reconciliation lookup failed") from None
-        if found is None:
-            raise WriteOutcomeUnknownError(f"no note found for correlation_id={correlation_id}")
-        return WriteResult(
-            ok=True, note_id=found.note_id, ticket_id=ticket_id, correlation_id=correlation_id
-        )
-
     def note_finder(self, ticket_id: str) -> Finder:
         """``find_note_by_correlation_id`` on the run's ticket, as a ledger lookup. An open
         adapter circuit is reported as a failed lookup (``TransientNetworkError``): the
@@ -449,13 +412,3 @@ def _check_arguments(tool: str, args: Mapping[str, Any]) -> None:
         raise ToolNotAllowedError("tenant and ACL scope come only from the auth context")
     if set(args) - allowed:
         raise ToolNotAllowedError(f"unexpected arguments for {tool!r}")
-
-
-def _existing(ticket_id: str, correlation_id: str, note_id: str) -> WriteResult:
-    return WriteResult(
-        ok=True,
-        note_id=note_id,
-        ticket_id=ticket_id,
-        correlation_id=correlation_id,
-        already_existed=True,
-    )

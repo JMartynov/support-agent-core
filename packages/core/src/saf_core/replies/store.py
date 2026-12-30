@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from ..file_version import check_file_version
 from .doubts import Finding
 from .keyed import KeyedHash
 from .models import UNSETTLED, Approval, Draft, ReplyRefused, ReplyState, Target
@@ -108,6 +109,10 @@ def _add_new_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT NOT NULL DEFAULT {default}")
 
 
+#: See ``check_file_version``.
+FILE_VERSION = 1
+
+
 class Counts(NamedTuple):
     """Drafts that were refused, and drafts with doubtful passages."""
 
@@ -147,6 +152,7 @@ class ReplyStore:
             new = conn.execute(found).fetchone() is None
             if new and not create:
                 raise ReplyRefused("not_a_reply_store")
+            check_file_version(conn, path, FILE_VERSION)
             for statement in _SCHEMA:
                 conn.execute(statement)
             _add_new_columns(conn)

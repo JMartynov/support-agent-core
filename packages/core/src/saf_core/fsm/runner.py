@@ -114,6 +114,7 @@ from .degrade import (
     mark_switched_off,
     mark_time_up,
 )
+from .evidence import of_article
 from .flags import configured_flags, customer_flags
 from .ledger_write import (
     UNREADABLE_ACTION,
@@ -668,7 +669,7 @@ class AgentRunner:
             return
         ctx.show_articles(hits)
         ctx.kb_hits = hits
-        ctx.evidence += [mask(f"{h.kb_id}: {h.title}. {h.body}") for h in hits]  # ADR-010
+        ctx.evidence += [of_article(h.kb_id, h.title, h.body) for h in hits]
 
     def _proposer(self, ctx: RunContext) -> Proposer:
         assert self.llm is not None

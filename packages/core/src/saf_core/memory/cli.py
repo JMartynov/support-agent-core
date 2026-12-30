@@ -39,6 +39,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from saf_adapter_sdk import AdapterRegistryError
 from saf_storage_sqlite import Database
 
 from ..attachments.erasure import FILES_LEFT, Erasure, erase, tickets_of
@@ -231,6 +232,8 @@ def _delete_replies(args: argparse.Namespace, subject: str, body: dict[str, obje
         return
     except ReplyRefused as exc:  # its key is missing, or a reply is not settled yet
         problem = exc.reasons[0]
+    except AdapterRegistryError:
+        problem = "file_of_a_newer_program"
     except (sqlite3.Error, OSError):
         problem = "failed"
     _add_error(body, f"customer_replies:{problem}")

@@ -97,6 +97,7 @@ from .search import (
     last_contact,
 )
 from .sending_keys import SendingKeyVariables, are_variable_names, can_act
+from .settings_hash import settings_hash
 from .trimming import MAX_OUTPUT_TOKENS, estimate_tokens, trim_bundle
 from .version import SDK_API_MAJOR, SDK_API_VERSION
 
@@ -197,4 +198,5 @@ __all__ = [
     "TicketSummaries",
     "TicketSummary",
     "unstorable_in",
+    "settings_hash",
 ]

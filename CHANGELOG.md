@@ -36,3 +36,5 @@ The first public version.
 - **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
   push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.
+- **Clearer records:** the hash of the connector's settings is recorded, older programs refuse newer database files, cut texts
+  carry a mark, and the report of the unattended demo shows the AI judge apart from the program's own checks.

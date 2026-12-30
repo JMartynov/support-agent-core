@@ -220,6 +220,7 @@ class ArgumentGuard:
             return _refusal("Refused: tenant and ACL scope come only from the local configuration.")
         allowed = self.allowed.get(str(params.get("name")))
         if allowed is not None and names - allowed:
+            log.warning("refused a tool call tool=%s arguments=%d", params.get("name"), len(names))
             return _refusal(f"Refused: unexpected arguments {sorted(names - allowed)[:5]}.")
         return None
 

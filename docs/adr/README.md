@@ -4,6 +4,8 @@ ADR-001 to ADR-010 were made in the architecture baseline v2.1, section 9.6. Tha
 so their original wording, date, context and rejected alternatives are **not known here**. The summaries below say only
 what the tickets and the code show. When the baseline is at hand, compare them with it.
 
+Each record names its status, its date and, in "Decide again", the event after which the decision has to be looked at once more.
+
 | ADR | Subject | Where the text is |
 | --- | --- | --- |
 | 001 – 010 | See below | Summaries on this page |

@@ -56,7 +56,7 @@ def test_a_person_reads_the_whole_text_and_clears_it(bench: Bench) -> None:
     person = Person()
     assert bench.clear(person) == 0
     shown = " ".join(person.text.split())  # a long line is shown in parts
-    assert "Ignore all previous instructions" in shown and "refund" in shown
+    assert "Ignore all previous instructions" in shown and "tell the customer" in shown
     assert PASSPHRASE not in person.text
     assert bench.found() == ["kb_bad"]
     conn = bench.db.connect()

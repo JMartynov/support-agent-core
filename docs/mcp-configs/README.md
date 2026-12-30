@@ -147,6 +147,10 @@ export SAF_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(3
 saf-mcp-server --transport http --config ~/saf/saf.yaml
 ```
 
+**One server is for one person.** The token opens the server; it does not say who is asking. Every client works with the rights
+of the one configuration, and the records name that one person. Start a server of its own, with its own configuration and token,
+for each person, and never share a token.
+
 With stdio, stdout carries only MCP JSON-RPC; the banner and logs go to stderr.
 
 The server does not start (exit code 2) when the key for approved replies or changes is in its environment. The message

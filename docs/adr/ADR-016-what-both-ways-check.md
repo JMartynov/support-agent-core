@@ -2,6 +2,7 @@
 
 - **Status:** Accepted for the code; the values marked [proposed] are not confirmed by the project's owner yet.
 - **Date:** 2026-12-30
+- **Decide again:** before the first real customer, and when a check stops good work more than once a week [proposed].
 
 ## Context
 
@@ -36,6 +37,15 @@ a check that should have stopped them, and a run that had started did not notice
 10. **An article from the helpdesk that looks like an instruction to an AI is not used** until an approver has read this
     text. Of 1,710 made-up tickets, articles and test sentences, 13 were marked, and all 13 hold or describe such an
     instruction on purpose. None was a normal article.
+11. **A ticket without a topic counts as low risk.** The automatic run writes only an internal note, and every other signal, such
+    as anger, missing data or a hidden instruction, still raises the risk. A topic that the policy does not list gets
+    `default_risk`.
+12. **A text that was cut says so.** The model sees 4,000 characters of a tool's answer and 8,000 of an article [proposed], then a
+    mark. Each text is masked before it is cut.
+13. **What the connector was told to read belongs to the record of an answer,** as a hash (`connector_settings`), never as text.
+14. **A small database file has a version number,** and an older program refuses a newer file unchanged.
+15. **One passed run with a real model does not cover failed ones.** Each complete run of the same state counts, and a failure needs
+    a written reason.
 
 ## Options considered
 
@@ -48,6 +58,7 @@ a check that should have stopped them, and a run that had started did not notice
 | Mark a suspicious article and still use it | The model reads the instruction all the same |
 | Give the model all filled fields | Internal fields would be shown as text of the customer |
 | Read the switch once a second in the background | More parts that can fail, and no gain: only calls and notes matter |
+| Treat a ticket without a topic as risky | Every ticket that no rule knows would wait for a person, though only an internal note is at stake |
 
 ## Consequences
 

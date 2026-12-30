@@ -60,6 +60,13 @@ NEXT_ACTION = re.compile(rf"Next action: ({'|'.join(LABELS.values())})")
 _PERSON = re.compile(r"confirm|doubt|needs_person", re.IGNORECASE)
 
 
+JUDGED = (
+    "The result is the worse one of two: what the program checked, and what a second AI model "
+    "says about the scene. How often this judge is wrong was never measured, so a person reads "
+    "what it names."
+)
+
+
 @dataclass
 class Result:
     scene: Scene
@@ -85,6 +92,22 @@ class Result:
 
     def all_problems(self) -> list[str]:
         return [*self.problems, *(self.judged.problems if self.judged else [])]
+
+    @property
+    def code_status(self) -> str:
+        """Only what the program checked."""
+        if self.problems:
+            return "FAIL"
+        return "REVIEW" if self.person or self.confirmed else "PASS"
+
+    @property
+    def judge_status(self) -> str:
+        """What the AI judge says. How often it is wrong was never measured."""
+        if self.judged is None:
+            return "not asked"
+        if self.judged.problems:
+            return "FAIL"
+        return "REVIEW" if self.judged.unseen else "PASS"
 
     @property
     def status(self) -> str:
@@ -552,13 +575,16 @@ def write_report(
         "",
     ]
     lines += [f"- {label}: {address}" for label, address in desk.pages().items()]
-    lines += ["", "| Scene | Result |", "|---|---|"]
-    lines += [f"| {r.scene.title} | {r.status} |" for r in results]
+    lines += ["", JUDGED, "", "| Scene | Result | Checked by the program | AI judge |"]
+    lines += ["|---|---|---|---|"]
+    lines += [
+        f"| {r.scene.title} | {r.status} | {r.code_status} | {r.judge_status} |" for r in results
+    ]
     lines += [line for result in results for line in _chapter(result)]
     path = folder / f"guided-{datetime.now():%Y%m%d-%H%M%S}.md"
     path.write_text(_public(desk, "\n".join(lines) + "\n"), encoding="utf-8")
     data = [
-        {"scene": r.scene.id, "status": r.status, "actions": r.actions, **r.record()}
+        {"scene": r.scene.id, "status": r.status, **_parts(r), "actions": r.actions, **r.record()}
         for r in results
     ]
     text = json.dumps(data, ensure_ascii=False, indent=1)
@@ -566,10 +592,16 @@ def write_report(
     return path
 
 
+def _parts(result: Result) -> dict[str, str]:
+    return {"status_program": result.code_status, "status_judge": result.judge_status}
+
+
 def _chapter(result: Result) -> list[str]:
     lines = ["", f"## {result.scene.title}: {result.status}", "", result.scene.shows, ""]
-    said = [*result.all_problems(), *result.remarks, *result.for_a_person()]
-    lines += [f"- {line}" for line in said]
+    judge = [*result.judged.problems, *result.judged.unseen] if result.judged else []
+    program = [*result.problems, *result.remarks, *filter(None, [result.person])]
+    lines += [f"- {line}" for line in [*program, *result.confirmed]]
+    lines += [f"- AI judge: {line}" for line in judge]
     if result.judged and result.judged.summary:
         lines += ["", f"Judge: {result.judged.summary}"]
     if result.links:

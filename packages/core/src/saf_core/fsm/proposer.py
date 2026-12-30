@@ -21,7 +21,6 @@ from ..gateway.circuit_breaker import CircuitOpenError
 from ..gateway.errors import ArticleSearchFailedError, RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import ToolNotAllowedError
 from ..guardrails import grounding
-from ..guardrails.pii_strip import mask
 from ..guardrails.sla_math import waiting_values
 from ..llm_router.prompts import DynamicContext, StaticPrompt, build_request, left_out_line
 from ..llm_router.router import LLMClient, LLMRequest, LLMResponse, Purpose, failed_attempts
@@ -34,6 +33,7 @@ from ..models import (
 )
 from ..telemetry.otel import Span, SpanRecorder
 from .context import RunContext
+from .evidence import of_tool
 from .note import SEARCH_FAILED
 
 log = logging.getLogger(__name__)
@@ -225,7 +225,7 @@ class Proposer:
                 ctx.tool_call_refused = True
                 return False
             assert call is not None
-            ctx.evidence.append(_evidence_text(call[0], result))
+            ctx.evidence.append(of_tool(call[0], result))
             if isinstance(result, list):
                 ctx.show_articles([hit for hit in result if isinstance(hit, KnowledgeHit)])
             if ctx.gateway.loop_warning:  # LoopCutoff hint
@@ -306,15 +306,3 @@ def _tool_call(raw: object) -> ToolCall | None:
 
 def _scalar_arg(key: object, value: object) -> bool:
     return isinstance(key, str) and isinstance(value, str | int | float | bool)
-
-
-def _evidence_text(tool: str, result: Any) -> str:
-    """Tool output as PII-stripped text, capped at 4,000 characters."""
-    if isinstance(result, list):
-        items = [r.model_dump() if isinstance(r, BaseModel) else r for r in result]
-        raw = json.dumps(items, default=str)
-    elif isinstance(result, BaseModel):
-        raw = result.model_dump_json()
-    else:
-        raw = str(result)
-    return f"{tool}: {mask(raw)[:4000]}"
