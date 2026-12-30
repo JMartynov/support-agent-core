@@ -166,16 +166,18 @@ saf-cli case close --config saf.yaml --case CASE_ID --by STAFF_ID
   `AgentRunner.human_queue = StoredHumanQueue(...)`. They are stored at once, so `new` does not count them.
 
 With `ticket_note` the program writes one internal note into the ticket: the reason and the id of the case. A ticket gets
-one note while one of its cases that was told is open, also if more cases follow: the note itself changes the ticket and can start a run.
-An unclear note is told after 5 minutes, because it often settles by itself. The note names no
-command, because anybody who can write a note could name a harmful one. At most 10 cases are told in one run
+one note while one of its cases that was told is open, also if more cases follow: the note itself changes the ticket and
+can start a run. An unclear note, reply or change is told after 5 minutes, because it often settles by itself. The note
+names no command, because anybody who can write a note could name a harmful one. At most 10 cases are told in one run
 (`most_told_per_run`) [proposed]; the others follow in the next runs. Settled cases are deleted after 90 days
 (`retention_days`) [proposed].
 
 **Do not rely on the note alone.** A case is often open just because writing a note failed. If the program gets no answer,
 it looks for its note in the next runs and never writes it twice. If the helpdesk refuses the note three times, it stops
 trying. In both cases `not_told` in the result of `update` counts the case, and it stays in `case list`. A reply that is
-already prepared stays valid after the note; a prepared ticket change does not, prepare it again. No note is written while the AI is switched off, or when the ticket of a case is not known.
+already prepared stays valid after the note, unless the helpdesk gave no answer when the note was written. A prepared
+ticket change does not stay valid: prepare it again. No note is written while the AI is switched off, or when the ticket of
+a case is not known.
 
 ## Start the check by itself
 

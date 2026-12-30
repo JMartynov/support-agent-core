@@ -231,9 +231,10 @@ class LedgerWrite:
         if bundle.older_entries_omitted == 0:
             return
         ctx.error_code = ANSWER_UNVERIFIED
-        newest = bundle.entries[-1].entry_id if bundle.entries else "none"
         tenant = ctx.auth.tenant_id
-        anchor = hashlib.sha256(f"unverified\n{newest}".encode()).hexdigest()
+        # One question for each ticket. With the newest entry in the key, the note that tells a
+        # person about the question would lead to the next question.
+        anchor = hashlib.sha256(b"unverified").hexdigest()
         key = idempotency_key(
             KeyParts(tenant, ctx.ticket_id, anchor, WORKFLOW_VERSION, ACTION_TYPE)
         )

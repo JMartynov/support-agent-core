@@ -361,3 +361,17 @@ def test_our_note_keeps_a_prepared_reply_valid(tmp_path: Path) -> None:
     assert run_sync(tell(store, way, store.open_cases(), 10)) == 1
     after = run_sync(adapter.get_ticket_version("t1"))
     assert before != after and after in replies.after_own_notes(TENANT, "t1", before)
+
+
+def test_a_told_ticket_with_many_cases_does_not_block_another_ticket(tmp_path: Path) -> None:
+    adapter = FakeAdapter(tickets=[ticket(name, "Export", "It stops.") for name in ("t1", "t2")])
+    store = CaseStore(tmp_path / "cases.sqlite", TENANT)
+    way, now = TicketNote(adapter, TENANT), datetime.now(UTC)
+    store.open(NewCase("first", "t1", "set_aside"), "check", now)
+    run_sync(tell(store, way, store.open_cases(), 2))
+    store.open(NewCase("other", "t2", "set_aside"), "check", now + timedelta(minutes=1))
+    for number in range(5):
+        new = NewCase(f"more_{number}", "t1", "set_aside")
+        store.open(new, "check", now + timedelta(minutes=2 + number))
+    assert run_sync(tell(store, way, store.open_cases(), 2)) == 1
+    assert next(c for c in store.open_cases() if c.case_id == "other").notice == "TOLD"

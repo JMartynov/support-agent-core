@@ -10,15 +10,18 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
 from saf_adapter_sdk import (
     AdapterError,
+    AuthError,
     CanonicalTicketBundle,
-    NotFoundError,
+    RateLimitError,
     TicketSystemAdapter,
+    TransientNetworkError,
 )
 
 from ..reliability.ledger import REFUSED_BEFORE_SEND, utc_clock
@@ -26,6 +29,7 @@ from ..replies.store import OwnNote, ReplyStore
 from .store import Case, CaseStore, Notice
 
 log = logging.getLogger(__name__)
+_HELPDESK_FAILS = (TransientNetworkError, RateLimitError, AuthError)
 
 
 def marker(case: Case) -> str:
@@ -74,7 +78,10 @@ class TicketNote:
         if self.replies and before and version and done.note_id and done.new_version:
             moved = (version, done.new_version)
             note = OwnNote(done.note_id, *moved, utc_clock(), before.requester_ref)
-            self.replies.record_own_note(self.tenant_id, ticket, note)
+            try:
+                self.replies.record_own_note(self.tenant_id, ticket, note)
+            except sqlite3.Error as exc:  # the note is there; only a prepared reply is refused
+                log.warning("the note of a case was not recorded: %s", type(exc).__name__)
 
     async def _read(self, ticket_id: str) -> CanonicalTicketBundle | None:
         try:
@@ -96,10 +103,10 @@ async def tell(store: CaseStore, way: Way, cases: Sequence[Case], most: int) -> 
     told = 0
     for case in _some(cases, "SENDING", most):
         told += await _look_again(store, way, case)
-    for case in _some(cases, "NONE", most):
-        if case.ticket_id not in busy:
-            busy.add(case.ticket_id)
-            told += await _first(store, way, case)
+    # One case for each ticket, and only then the limit: a ticket with many must not use it up.
+    first = {case.ticket_id: case for case in cases if case.ticket_id not in busy}
+    for case in _some(list(first.values()), "NONE", most):
+        told += await _first(store, way, case)
     return told
 
 
@@ -125,12 +132,11 @@ async def _first(store: CaseStore, way: Way, case: Case) -> bool:
         if await way.has_arrived(case):
             store.end_notice(case, "TOLD")
             return True
-    except NotFoundError:  # no ticket, no message: this counts as an attempt
-        if store.begin_notice(case):
-            store.end_notice(case, "NONE")
-        return False
-    except AdapterError as exc:  # nothing was sent, so this is no attempt
+    except AdapterError as exc:
         log.warning("case %s: no look for the message: %s", case.case_id, type(exc).__name__)
+        # Is it this ticket and not the helpdesk, it counts as an attempt, so that it ends.
+        if not isinstance(exc, _HELPDESK_FAILS) and store.begin_notice(case):
+            store.end_notice(case, "NONE")
         return False
     return store.begin_notice(case) and await _send(store, way, case)
 

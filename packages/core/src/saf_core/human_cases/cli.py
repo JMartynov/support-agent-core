@@ -40,7 +40,7 @@ from .store import MOST_ATTEMPTS, Case, CaseStore, NewCase
 from .tell import WAYS, tell
 
 DECISION_TYPE = "human_case"
-#: A note that is being written or looked for at this moment settles by itself.
+#: A write that is being done or looked for at this moment settles by itself.
 SETTLES_ITSELF_MIN = 5
 _EXPIRED = "too old for health: look at the ticket, then saf-cli case close"
 _NOT_CHECKED = "not checked: a file cannot be read"
@@ -121,7 +121,7 @@ def _to_tell(health: Health) -> set[str]:
     return {
         item.id
         for item in health.items
-        if item.reason != "unclear_note" or item.age_min >= SETTLES_ITSELF_MIN
+        if not item.reason.startswith("unclear_") or item.age_min >= SETTLES_ITSELF_MIN
     }
 
 
