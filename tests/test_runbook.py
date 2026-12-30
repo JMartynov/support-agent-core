@@ -25,6 +25,7 @@ from saf_core.fsm.degrade import (
     PAID_CALLS_MODE,
 )
 from saf_core.fsm.persistence import RunStore
+from saf_core.human_cases import cli as case_cli
 from saf_core.knowledge import review_queue_cli
 from saf_core.knowledge.review_queue import Approval, Feedback, Proposal, ReviewQueue
 from saf_core.llm_router.kill_switch import KILL_SWITCH_ENV, OrgKillSwitch
@@ -56,10 +57,10 @@ def blocks(language: str) -> list[str]:
 COMMANDS = [line for block in blocks("sh") for line in block.splitlines() if line]
 #: Commands named in running text, e.g. `saf-cli reply resolve`: group and command must exist.
 MENTIONED = sorted(
-    set(re.findall(r"`(?:saf-cli )?((?:reply|audit|dlq|kb|gdpr|note) [a-z-]+)`", TEXT))
+    set(re.findall(r"`(?:saf-cli )?((?:reply|audit|dlq|kb|gdpr|note|case) [a-z-]+)`", TEXT))
 )
 #: These parsers start after the group.
-OWN_PARSER = ("reply", "note")
+OWN_PARSER = ("reply", "note", "case")
 
 
 def parser_for(group: str) -> Any:
@@ -67,6 +68,8 @@ def parser_for(group: str) -> Any:
         return reply_cli._parser()
     if group == "note":
         return note_cli._parser()
+    if group == "case":
+        return case_cli._parser()
     if group == "kb":
         return review_queue_cli._parser()
     return memory_cli._parser() if group in memory_cli.GROUPS else main_cli._parser()
@@ -187,7 +190,7 @@ def test_the_switch_block_switches_off(tmp_path: Path) -> None:
     switch = OrgKillSwitch(path, env=dict)
     assert switch.is_ai_enabled("TENANT")
     assert not OrgKillSwitch(path, env=lambda: {KILL_SWITCH_ENV: "false"}).is_ai_enabled("TENANT")
-    (block,) = blocks("yaml")
+    (block,) = (b for b in blocks("yaml") if "ai_enabled" in b)
     path.write_text(block, encoding="utf-8")
     assert not switch.is_ai_enabled("TENANT")
     assert not switch.is_ai_enabled("OTHER")
@@ -216,7 +219,9 @@ def test_the_page_explains_each_number_of_the_health_check(tmp_path: Path) -> No
     conn = db.connect()
     found = check_health(conn, "TENANT", datetime.now(UTC))
     conn.close()
-    assert found is not None and first_column("## The daily check") == set(found.numbers)
+    # a number of its own only with ``human_cases``, see test_human_cases.py
+    expected = {*found.numbers, "questions_of_runs"} if found is not None else set()
+    assert first_column("## The daily check") == expected
 
 
 def test_the_page_explains_each_reason_of_the_list() -> None:

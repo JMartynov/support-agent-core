@@ -106,7 +106,8 @@ def test_the_list_is_the_one_of_health(
     assert saf_cli(["health", "--config", str(desk.config)]) == 1
     health = json.loads(capsys.readouterr().out)
     assert cases == {item["id"]: item["settle_with"] for item in health["needs_a_person"]}
-    assert any(name.startswith("ask-") for name in cases)
+    asked = [case for case in cases if case.startswith("ask-")]
+    assert asked and health["questions_of_runs"]["count"] == len(asked)
     assert "FAKE" not in json.dumps(health) + "".join(desk.notes("t1"))
 
 

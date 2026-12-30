@@ -50,6 +50,7 @@ PACKAGES = (
 #: Calls whose pattern is not written at the call: a word quoted with ``re.escape``, the tenant's
 #: patterns (time limit) and their load-time check.
 COMPUTED = {
+    ("next_action.py", "search"),
     ("prompt_layout.py", "search"),
     ("text_rules.py", "search"),
     ("rule_check.py", "compile"),
