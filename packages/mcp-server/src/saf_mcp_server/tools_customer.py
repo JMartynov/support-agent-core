@@ -33,7 +33,14 @@ from . import customer_memory
 from .models import CustomerTicket, CustomerTickets, CustomerTicketsWithSummaries, EarlierSummary
 from .service import McpBackend, TicketView, tool_error
 from .tools_read import cut, tokens
-from .tools_search import SIZES, SUBJECT_CHARS, _failures_recorded, _record, _suspicious
+from .tools_search import (
+    SIZES,
+    SUBJECT_CHARS,
+    _failures_recorded,
+    _record,
+    _suspicious,
+    about_test_list,
+)
 from .tools_search import _texts as masked_texts
 from .tools_search import _wrapped as wrapped
 
@@ -81,8 +88,8 @@ async def _customer_tickets(backend: McpBackend, view: TicketView) -> CustomerTi
     for ticket in visible[:SHOWN]:
         name = names.name("status_ref", ticket.status_ref) if names else None
         rows.append(_row(ticket, name or ticket.status_ref))
-    note = NOTE
-    has_more = _has_more(listed, visible)
+    note = " ".join([NOTE, *about_test_list(backend)])
+    has_more = _has_more(backend, listed, visible)
     if has_more is not False:
         note += MORE if has_more and _is_complete(listed) else UNKNOWN
     if view.bundle.requester_ref is None:
@@ -122,12 +129,15 @@ def _is_complete(listed: list[TicketSummary]) -> bool:
     return bool(getattr(listed, "is_complete", True))
 
 
-def _has_more(listed: list[TicketSummary], visible: list[TicketSummary]) -> bool | None:
-    """``None`` also when an adapter filled its list with tickets that were dropped here."""
+def _has_more(
+    backend: McpBackend, listed: list[TicketSummary], visible: list[TicketSummary]
+) -> bool | None:
+    """``None`` also when an adapter filled its list with tickets that were dropped here, and in a
+    test run: "no more" would be a statement about tickets outside the test."""
     if len(visible) > SHOWN:
         return True
     is_whole = _is_complete(listed) and len(listed) < ASKED
-    return False if is_whole else None
+    return False if is_whole and backend.test_ticket_allowlist is None else None
 
 
 async def _read(backend: McpBackend, op: Callable[[], Awaitable[T]]) -> T:
@@ -164,6 +174,8 @@ async def _listed(backend: McpBackend, ticket_id: str) -> list[TicketSummary]:
 
 
 async def _may_see(backend: McpBackend, ticket: TicketSummary) -> bool:
+    if not backend.in_test_list(ticket.ticket_id):  # before a read: its errors would tell of it
+        return False
     scope = ticket.acl_scope
     if not ticket.is_scope_known:
         try:

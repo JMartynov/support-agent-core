@@ -362,8 +362,17 @@ class DedupEngine:
             conn.close()
         return [ShadowRow.parse(tuple(r)[1:]) for r in rows if is_visible(r[0], acl_scopes)]
 
-    def evaluate(self, tenant_id: str, ticket_id: str, acl_scopes: tuple[str, ...]) -> DedupResult:
+    def evaluate(
+        self,
+        tenant_id: str,
+        ticket_id: str,
+        acl_scopes: tuple[str, ...],
+        only: frozenset[str] | None = None,
+    ) -> DedupResult:
+        """``only``: compare with these tickets, for test runs. ``None``: with all."""
         rows = self._rows(tenant_id, acl_scopes)
+        if only is not None:
+            rows = [r for r in rows if r.ticket_id in only]
         me = next((r for r in rows if r.ticket_id == ticket_id), None)
         if me is None:
             return DedupResult()

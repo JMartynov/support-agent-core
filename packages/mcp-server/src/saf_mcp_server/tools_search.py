@@ -37,6 +37,7 @@ from saf_adapter_sdk import (
     is_visible,
     last_contact,
 )
+from saf_adapter_sdk.search import MAX_SEARCH_LIMIT
 from saf_core.dedup.engine import SUBJECT
 from saf_core.guardrails.cut_text import read_cut, read_excerpt
 from saf_core.guardrails.decoding import rule_text
@@ -66,6 +67,17 @@ LAST_CONTACT = (
     '"Updated" is the last message from or to the customer, not any change of the ticket.'
 )
 _ID = re.compile(r"#?([A-Za-z0-9_.:-]{1,128})")
+COUNT_REFUSED = (
+    "this server is set up for a test and cannot count, because the helpdesk would count other "
+    "tickets too. List the tickets instead"
+)
+#: The same words always: a hint that something was left out could be used to look for it.
+TEST_LIST = (
+    "This server is set up for a test: only tickets of the test are listed, and some of them can "
+    "be missing."
+)
+#: Requests for one search while a test list is set.
+TEST_PAGES = 10
 T = TypeVar("T")
 DateRange = tuple[date | None, date | None]
 
@@ -181,6 +193,10 @@ def _record(backend: McpBackend, tool: str, flags: list[str], **outcome: object)
     AuditTrailWriter(backend.db).append(backend.auth.tenant_id, "ticket_search", fields)
 
 
+def _code(error: ToolError) -> str:
+    return str(error).partition(":")[0]
+
+
 @asynccontextmanager
 async def _failures_recorded(
     backend: McpBackend, tool: str, flags: list[str]
@@ -189,7 +205,7 @@ async def _failures_recorded(
     try:
         yield
     except Exception as exc:
-        code = str(exc).partition(":")[0] if isinstance(exc, ToolError) else "INTERNAL_ERROR"
+        code = _code(exc) if isinstance(exc, ToolError) else "INTERNAL_ERROR"
         _record(backend, tool, flags, status="FAILED", error_code=code)
         raise
 
@@ -382,8 +398,13 @@ async def _by_number(session: _Session, number: str) -> CanonicalTicketBundle | 
 
 
 async def _shown(session: _Session, ticket_id: str) -> CanonicalTicketBundle | None:
+    if not session.backend.in_test_list(ticket_id):
+        return None
     found = await _bundle(session.backend, ticket_id)
-    return found if found is not None and session.visible(found) else None
+    if found is None or not session.visible(found):
+        return None
+    # After a merge the helpdesk may answer with the other ticket.
+    return found if session.backend.in_test_list(found.ticket_id) else None
 
 
 async def _bundle(backend: McpBackend, ticket_id: str) -> CanonicalTicketBundle | None:
@@ -397,6 +418,38 @@ async def _bundle(backend: McpBackend, ticket_id: str) -> CanonicalTicketBundle 
 
 
 async def _page(session: _Session, query: TicketQuery) -> TicketPage:
+    if session.backend.test_ticket_allowlist is None:
+        return await _visible_page(session, query)
+    return await _test_page(session, query)
+
+
+async def _test_page(session: _Session, query: TicketQuery) -> TicketPage:
+    """Only tickets of the test. The pages are read here and no cursor is given: the number of
+    pages would tell how many other tickets match, so also which words they contain. So would the
+    error of a later page: it ends the search with what was found."""
+    asked = query.model_copy(update={"limit": MAX_SEARCH_LIMIT})
+    first = page = await _visible_page(session, asked)
+    found = _of_the_test(session, first)
+    for _ in range(TEST_PAGES - 1):
+        if page.next_cursor is None or len(found) >= query.limit:
+            break
+        asked = asked.model_copy(update={"cursor": page.next_cursor})
+        try:
+            page = await _visible_page(session, asked)
+        except ToolError as exc:
+            log.warning("a later page of a test run's search failed: %s", _code(exc))
+            break
+        # A ticket that changes meanwhile can be on two pages.
+        found |= {i: t for i, t in _of_the_test(session, page).items() if i not in found}
+    only = {"items": list(found.values())[: query.limit], "next_cursor": None, "total": None}
+    return first.model_copy(update=only)
+
+
+def _of_the_test(session: _Session, page: TicketPage) -> dict[str, TicketListItem]:
+    return {t.ticket_id: t for t in page.items if session.backend.in_test_list(t.ticket_id)}
+
+
+async def _visible_page(session: _Session, query: TicketQuery) -> TicketPage:
     page = await _asked(session, query, lambda: session.port.search_tickets(query))
     kept = [item for item in page.items if session.visible(item)]
     if len(kept) == len(page.items):
@@ -428,8 +481,12 @@ def _about_updated(session: _Session) -> list[str]:
     return [LAST_CONTACT] if session.caps.ticket_list_updated == "last_contact" else []
 
 
+def about_test_list(backend: McpBackend) -> list[str]:
+    return [] if backend.test_ticket_allowlist is None else [TEST_LIST]
+
+
 def _note(session: _Session, query: TicketQuery, page: TicketPage) -> str:
-    parts = _about_updated(session)
+    parts = [*about_test_list(session.backend), *_about_updated(session)]
     if query.text is not None:
         fields = ", ".join(_name(f) for f in page.searched_fields) or "unknown fields"
         parts.append(f"The text was compared with: {fields}. Nothing else was searched.")
@@ -480,6 +537,8 @@ async def count(backend: McpBackend, asked: Asked) -> TicketCounts:
 
 
 async def _count(backend: McpBackend, asked: Asked) -> tuple[TicketCounts, int]:
+    if backend.test_ticket_allowlist is not None:  # the helpdesk counts all tickets
+        raise tool_error("COUNT_NOT_IN_A_TEST", COUNT_REFUSED)
     session = await _open(backend)
     query = _query(session, asked, Paging())
     counts = await _asked(session, query, lambda: session.port.count_tickets_by_status(query))

@@ -41,6 +41,7 @@ from .tools_search import (
     _suspicious,
     _texts,
     _wrapped,
+    about_test_list,
 )
 from .work_order import Facts, in_order, rank_or_middle, reason
 
@@ -80,6 +81,11 @@ def _facts(session: _Session, bundle: CanonicalTicketBundle) -> Facts:
     )
 
 
+def _is_listed(session: _Session, bundle: CanonicalTicketBundle) -> bool:
+    in_test = session.backend.in_test_list(bundle.ticket_id)
+    return in_test and session.visible(bundle) and bundle.state in (None, "open")
+
+
 async def _read(
     session: _Session, items: list[TicketListItem]
 ) -> tuple[dict[str, CanonicalTicketBundle], int]:
@@ -94,12 +100,11 @@ async def _read(
     for failure in failures:
         if not isinstance(failure, ToolError) or len(failures) == len(ids):
             raise failure  # a defect of ours, or nothing at all could be read
+    # By the id of the answer: after a merge the helpdesk may answer with the other ticket.
     read = {
-        ticket_id: bundle
-        for ticket_id, bundle in zip(ids, answers, strict=True)
-        if isinstance(bundle, CanonicalTicketBundle)
-        and session.visible(bundle)
-        and bundle.state in (None, "open")
+        bundle.ticket_id: bundle
+        for bundle in answers
+        if isinstance(bundle, CanonicalTicketBundle) and _is_listed(session, bundle)
     }
     return read, len(failures)
 
@@ -135,6 +140,7 @@ def _note(session: _Session, page: TicketPage, rows: list[WorkItem], counts: _Co
     examined, failed = counts
     total = "an unknown number of" if page.total is None else str(page.total)
     parts = [f"{examined} of {total} open tickets were examined."]
+    parts += about_test_list(session.backend)
     if failed:
         parts.append(f"{failed} could not be read and are missing here.")
     if page.next_cursor is not None or examined < len(page.items):

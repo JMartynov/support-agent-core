@@ -307,17 +307,20 @@ def _not_read(bundle: CanonicalTicketBundle) -> str | None:
     return f"{bundle.unread_note or whole.unread_note or NOT_READ} {READ_IT_YOURSELF}"
 
 
-def _merged(bundle: CanonicalTicketBundle) -> dict[str, Any]:
-    """The adapter names the ticket that this one was merged into first."""
+def _merged(backend: McpBackend, bundle: CanonicalTicketBundle) -> dict[str, Any]:
+    """The adapter names the ticket that this one was merged into first. With a list of test
+    tickets only these are named, and it stays open whether there are others."""
     whole = bundle.untrimmed or bundle
+    in_test = backend.test_ticket_allowlist is not None
     found = [
         MergedTicket(ticket_id=r.ticket_id, number=r.number, relation=r.relation)
         for r in whole.related
-        if r.relation != "linked"
+        if r.relation != "linked" and backend.in_test_list(r.ticket_id)
     ]
-    is_known = bool(found) or whole.is_merge_known
+    is_known = bool(found) or (whole.is_merge_known and not in_test)
     # What the adapter left out may be merged or only linked: nobody knows how many are missing.
-    omitted = "unknown" if whole.related_omitted else len(found[MERGED_SHOWN:])
+    is_open = whole.related_omitted or in_test
+    omitted = "unknown" if is_open else len(found[MERGED_SHOWN:])
     return {
         "merged_tickets": found[:MERGED_SHOWN] if is_known else "unknown",
         "merged_tickets_omitted": omitted,
@@ -348,7 +351,6 @@ def _bundle_model(
         is_overdue=b.is_overdue,
         is_vip=b.is_vip,
         is_legal_or_billing_hold=b.is_legal_or_billing_hold,
-        **_merged(b),
         reply_recipients="unknown" if b.reply_recipients is None else b.reply_recipients,
         created_at=b.created_at,
         updated_at=b.updated_at,
@@ -409,6 +411,7 @@ async def investigation_bundle(backend: McpBackend, view: TicketView) -> Investi
         "reply_characters_to_avoid": await characters_to_avoid(backend),
         **{name.replace("_ref", "_name"): names.name(name, ref) for name, ref in _ids(view)},
         "staff_activity": staff_activity(backend, view.bundle),
+        **_merged(backend, view.bundle),
     }
 
     def build(drop: int, stage: Stage) -> InvestigationBundle:
@@ -541,7 +544,9 @@ async def episodic_context(backend: McpBackend, view: TicketView) -> EpisodicCon
     client = [e for e in messages if e.kind == "client"]
     first = mask(read_body(bundle, client[0], PLAIN)) if client else ""
     backend.dedup.record(backend.auth.tenant_id, bundle, first)
-    dedup = backend.dedup.evaluate(backend.auth.tenant_id, ticket_id, backend.auth.acl_scopes)
+    dedup = backend.dedup.evaluate(
+        backend.auth.tenant_id, ticket_id, backend.auth.acl_scopes, backend.test_ticket_allowlist
+    )
     is_vip = bundle.is_vip or bool(customer and customer.is_vip)
     return EpisodicContext(
         ticket_id=ticket_id,

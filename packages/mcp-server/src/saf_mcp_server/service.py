@@ -776,10 +776,13 @@ class McpBackend:
         self.require_open_ticket(view.bundle.ticket_id)
         return view
 
+    def in_test_list(self, ticket_id: str) -> bool:
+        """``mcp.test_ticket_allowlist``: always true without a list."""
+        return self.test_ticket_allowlist is None or ticket_id in self.test_ticket_allowlist
+
     def _require_test_ticket(self, ticket_id: str) -> None:
         """Before any request to the helpdesk. The record is all that a test run sees of it."""
-        allowed = self.test_ticket_allowlist
-        if allowed is None or ticket_id in allowed:
+        if self.in_test_list(ticket_id):
             return
         asked = _id_for_audit(ticket_id)
         self._record_access("ticket_refused", "test_ticket_allowlist", asked, NOT_IN_ALLOWLIST)
@@ -817,6 +820,7 @@ class McpBackend:
 
         bundle = await self.answered(read)
         if bundle is not None and self._is_shown(bundle):
+            self._require_test_ticket(bundle.ticket_id)  # it may be another one after a merge
             same = self.typed_ticket is None or bundle.number in (None, bundle.ticket_id)
             if same and ticket_id == self.open_chat_ticket != bundle.ticket_id:
                 self.move_chat(bundle.ticket_id, "merged")
