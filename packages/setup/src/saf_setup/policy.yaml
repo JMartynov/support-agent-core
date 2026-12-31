@@ -1,0 +1,29 @@
+# The rules that code applies to every ticket. The model cannot change them.
+# These are examples: go through them with the person who is responsible for support.
+version: 1
+
+topics:
+  connection: {risk: LOW}
+  installation: {risk: LOW}
+  password: {risk: LOW}
+  billing_refund: {risk: HIGH}
+  licensing_transfer: {risk: HIGH}
+  access_reset: {risk: HIGH}
+  gdpr_delete: {risk: HIGH}
+
+# A ticket about one of these goes to a person. No draft is written for it.
+stop_topics_high:
+  - billing_refund
+  - licensing_transfer
+  - access_reset
+  - gdpr_delete
+
+# Words that show a topic: regular expressions, in single quotes.
+topic_keywords:
+  connection: ['\bconnect']
+  installation: ['\binstall']
+  password: ['\bpassword']
+  billing_refund: ['\brefund', '\bmoney back']
+  licensing_transfer: ['\btransfer (the|my|our|a) licen[cs]e']
+  access_reset: ['\breset (the|my) (second factor|login)']
+  gdpr_delete: ['\bdelete\b.{0,30}\b(personal )?data']

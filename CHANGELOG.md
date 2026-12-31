@@ -4,12 +4,16 @@
 
 The first public version.
 
+- `docs/errors.md` explains every message and what helps; the README names use cases and how to report an error.
 - **For authors of connectors (adapter API 2.5):** `update_metadata(mode="apply")` is deprecated and must be refused with
   `CapabilityNotSupportedError`, because it knows no approval. The conformance check CONF-29 demands it. Approved changes
   go through `apply_metadata_change`; the mode goes with version 3.0. New and optional is `WriteNotSentError`: no byte of a
   write left, for example because no connection could be opened (CONF-30). CONF-31 changes a ticket between two pages of `pull_changes`; name a
   configuration with two pages as `changes_config`, otherwise the report says "not checked".
 - **Works with** osTicket 1.16.6, 1.17.9, 1.18.1 and 1.18.5, and with HubSpot Service Hub, each through its own adapter.
+- **Set up with one program:** `support-agent setup` connects a helpdesk with Claude Code in a terminal, VS Code or a JetBrains
+  IDE, `doctor --fix` finds and repairs problems, `undo` removes everything ([guide](packages/setup/README.md)). A connector
+  joins with an optional setup class.
 - **For engineers:** read a ticket with Claude, find and list tickets, search the knowledge base, save internal notes and
   hand-overs, discuss a ticket in the support chat, read attached log files (off by default).
 - **With a person's approval, off by default:** customer replies (test recipients only) and changes of status, priority,

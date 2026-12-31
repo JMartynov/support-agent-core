@@ -10,6 +10,7 @@ on:
       - "packages/core/**"
       - "packages/storage-sqlite/**"
       - "packages/mcp-server/**"
+      - "packages/setup/**"
       - "packages/testkit/**"
       - "packages/ticket-sim/**"
       - "scripts/check_connectors.py"

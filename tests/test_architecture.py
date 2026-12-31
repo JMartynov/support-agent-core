@@ -22,6 +22,7 @@ CORE_PACKAGES = (
     "evals",
     "ticket-sim",
     "testkit",
+    "setup",
 )
 PLUGIN_IMPORT = re.compile(r"^saf_adapter_(?!sdk$)\w+")
 HELPDESK_NAMES = re.compile(r"hubspot|osticket|hubapi|ai-bridge|zammad|freescout|znuny", re.I)

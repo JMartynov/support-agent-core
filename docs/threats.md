@@ -72,6 +72,9 @@ what that person can do. What really separates them is the key for sending and t
 | A restored backup | A deleted person is back | The program lists erasures and repeats them before the first start | `packages/core/tests/test_h02_earlier_cases.py::test_after_a_restore_the_erasure_is_repeated_before_the_first_start` |
 | The author of a package that we use | A known hole or foreign code | Fixed versions with hashes, a weekly audit (`scripts/audit_dependencies.py`). An unknown hole is not found: **accepted** | `tests/test_audit_dependencies.py::test_a_hole_is_shown_with_its_fix` |
 | A program with the name of a known one | It is started in place of `git` | Programs are started by their full path (`programs.py`) | `packages/core/tests/test_programs.py::test_a_planted_git_is_never_started` |
+| The setup program | It leaves the key in a file, in the log or on the screen | The key goes to the password store; the log holds codes only | `packages/setup/tests/test_setup_program.py::test_the_key_is_in_no_file_and_not_on_the_screen`, `packages/setup/tests/test_setup_program.py::test_an_unexpected_error_does_not_show_its_text` |
+| Claude in the folder of the setup | It runs commands or reads other files | These tools are taken away; `doctor` finds a loosened setting. In an IDE the person's own MCP servers stay: **accepted** | `packages/setup/tests/test_setup_program.py::test_claude_gets_neither_the_key_nor_dangerous_tools`, `packages/setup/tests/test_setup_program.py::test_doctor_finds_a_loosened_setting` |
+| Claude as the guide of the setup | It sees the key, or answers for the person | The access is typed into a window of the program; the guide has three tools, and every question ends its work | `packages/setup/tests/test_guide.py::test_claude_sees_no_key_no_address_and_no_subject`, `packages/setup/tests/test_guide.py::test_claude_never_answers_for_the_person` |
 
 ## The other repositories
 

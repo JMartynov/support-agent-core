@@ -66,6 +66,20 @@ copy first. osTicket 1.16.6 and 1.18.1 no longer get security fixes; please upda
 
 How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
+## What you can do with it
+
+| Who | Wants to | How |
+| --- | --- | --- |
+| Support engineer | Understand a new ticket quickly | "Triage ticket 1": what it is about, what is missing, what to do next |
+| Support engineer | Read a long log file | "This ticket has a log. What failed?" Only if reading files is switched on |
+| Support engineer | Answer or hand over | A draft that a person sends, or an internal note for the next level |
+| Support lead | See how tickets wait | The skills for a weekly digest and for waiting times |
+| Developer | Connect another helpdesk | An own [connector](docs/adapter-plugins.md) with the tests that come with it |
+
+Start with osTicket and one line: [installer](https://github.com/JMartynov/support-agent-osticket-installer). Something does not work?
+[All errors and what helps](docs/errors.md). Not there? [Report it](https://github.com/JMartynov/support-agent-core/issues/new/choose), without keys and
+without text of real tickets.
+
 ## What this repo contains
 
 | Package / folder | Purpose |
@@ -74,6 +88,7 @@ How to report a vulnerability: [SECURITY.md](SECURITY.md).
 | `packages/storage-sqlite` | Embedded SQLite (WAL + FTS5) storage with all 11 tables, writer queue, append-only hash-chained audit, cascading GDPR delete |
 | `packages/core` | Headless FSM, Blast-Radius policy engine, Tool Gateway (ACL, budget, OCC, echo suppression, DLQ, rate limiter, circuit breakers), execution ledger and reconciler, guardrails (no LLM maths, grounding verifier, PII-strip, prompt boundaries), No-RAG FTS5 knowledge engine, 3-layer memory, LLM router with kill switch, Zero-PII OpenTelemetry |
 | `packages/mcp-server` | Coarse-grained MCP server (7 grouped tools, 3 of them by default) for Claude Code / Google Antigravity, no internal LLM calls |
+| `packages/setup` | The program `support-agent`: connects a helpdesk with Claude Code step by step, finds and repairs problems, removes everything again |
 | `packages/evals` | 3-level eval pyramid: code evals, trajectory evals, LLM-as-a-judge with Cohen's Kappa |
 | `packages/ticket-sim` | Generic CLI harness: seed → run → verify → cleanup; the system-specific part (emulator or live) comes from the adapter plugin |
 | `packages/testkit` | Development only, never part of an installation: drives a real Claude session against the MCP server, with the guards against extra payment, session limits, a second reader and a report, and a fake Messages API for offline tests |
@@ -103,11 +118,13 @@ by these companies, nor affiliated with them.
 | [docs/adapter-plugins.md](docs/adapter-plugins.md) | **ADR-012:** adapters as plugin repositories — plugin packaging, config-only adapter selection (no adapter knowledge in the core), compliance tests, emulators, impact on tickets |
 | [docs/stored-data.md](docs/stored-data.md) | Which data is stored, for how long, and what a deletion of a person removes |
 | [docs/maintaining.md](docs/maintaining.md) | How to release: order, needed test results, way back |
+| [docs/errors.md](docs/errors.md) | **All messages:** why they appear and what helps |
 | [docs/runbook.md](docs/runbook.md) | **Something is wrong, what now?** Seven symptoms with commands: switch off, unclear writes, audit chain, leaked key, backup and restore |
 | [docs/customer-replies.md](docs/customer-replies.md) | **Customer replies (off by default):** runbook for the person who approves, set-up, states; design in [ADR-013](docs/adr/ADR-013-customer-replies.md) |
 | [docs/question-to-reply.md](docs/question-to-reply.md) | **For support engineers:** find a ticket, prepare the reply, approve it, ask for its status; set-up for Claude Desktop and Claude Code |
 | [docs/support-chat.md](docs/support-chat.md) | **For support engineers:** discuss a ticket with Claude, set-up and questions to ask |
 | [docs/mcp-configs/README.md](docs/mcp-configs/README.md) | Connect Claude or Google Antigravity to the MCP server |
+| [packages/setup/README.md](packages/setup/README.md) | **Set up with one program:** connect, examine and repair, remove |
 | [docs/adr/README.md](docs/adr/README.md) | **All decision records:** summaries of ADR-001 to ADR-010, links to [ADR-011 (licence)](docs/adr/ADR-011-core-license.md) and the later ones |
 | [docs/decoding-stages.md](docs/decoding-stages.md) | Which safety rule reads which form of a message's text |
 | [docs/adr/ADR-014-daily-money-limit.md](docs/adr/ADR-014-daily-money-limit.md) | **ADR-014 (proposed, not in use):** a daily limit for paid model calls, and what it cannot see |
@@ -116,7 +133,7 @@ by these companies, nor affiliated with them.
 | [docs/threats.md](docs/threats.md) | What can happen, what protects against it, which test proves it |
 | [docs/not-proven-yet.md](docs/not-proven-yet.md) | What nobody has tried so far, who settles it and before which event |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | How to contribute, how to report a vulnerability |
-| Package notes | [adapter-sdk](packages/adapter-sdk/README.md) · [storage-sqlite](packages/storage-sqlite/README.md) · [core](packages/core/README.md) · [mcp-server](packages/mcp-server/README.md) · [evals](packages/evals/README.md) · [ticket-sim](packages/ticket-sim/README.md) · [testkit](packages/testkit/README.md) |
+| Package notes | [adapter-sdk](packages/adapter-sdk/README.md) · [storage-sqlite](packages/storage-sqlite/README.md) · [core](packages/core/README.md) · [mcp-server](packages/mcp-server/README.md) · [evals](packages/evals/README.md) · [ticket-sim](packages/ticket-sim/README.md) · [setup](packages/setup/README.md) · [testkit](packages/testkit/README.md) |
 
 ## Disclaimer
 

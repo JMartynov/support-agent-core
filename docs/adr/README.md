@@ -15,6 +15,7 @@ Each record names its status, its date and, in "Decide again", the event after w
 | 014 | Daily limit for paid model calls | [ADR-014](ADR-014-daily-money-limit.md) |
 | 015 | One picture for Claude after a person's release | [ADR-015](ADR-015-released-pictures.md) |
 | 016 | What every run checks, and when it stops | [ADR-016](ADR-016-what-both-ways-check.md) |
+| 017 | One setup program for every helpdesk | [ADR-017](ADR-017-setup-program.md) |
 
 Values marked [proposed] in a record or in the code are not confirmed by the project's owner yet. "The rules" below are the
 project's early development rules; they are not published, and this page says what they decided.
