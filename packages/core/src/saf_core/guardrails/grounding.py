@@ -104,14 +104,15 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
     return [e for e in entities if not is_known(e)]
 
 
-#: Links and the ids of articles and templates send the reader somewhere. ``fold`` leaves a dash of
-#: another kind, and "KB 12" means "KB-12".
+#: Links and the ids of articles and templates send the reader somewhere. "KB5005565" without a dash
+#: is none: updates of Windows are named like that.
 _SOURCED = re.compile(
-    r"\b(?:(?:https?|ftp)://|www\.)[^\s)>\]]+|\b(?:kb|tpl)_[a-z0-9_]+|\bKB-[A-Z0-9][A-Z0-9-]*"
-    r"|(?<!\d )\bKB ?\d[A-Z0-9-]*",
-    re.I,
+    r"\b(?:(?:https?|ftp)://|www\.)[^\s)>\]]+|\b(?:kb|tpl)_[a-z0-9_]+|\bKB-[A-Z0-9][A-Z0-9-]*", re.I
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
+_AFTER = ".,;:!?'\"`*}|\\\u201c\u201d\u2019/"
+#: Where a link ends in quotes, Markdown or JSON.
+_END = re.compile("['\"`*}|\\\\\u201c\u201d\u2019]")
 
 
 def _sourced(text: str) -> dict[str, str]:
@@ -119,17 +120,23 @@ def _sourced(text: str) -> dict[str, str]:
     found: dict[str, str] = {}
     for reading in (text, _DASHES.sub("-", fold(text))):
         for match in _SOURCED.finditer(reading):
-            value = match[0].rstrip(".,;:")
-            key = value.lower()
-            found.setdefault(re.sub(r"^kb[ -]?(?=\d)", "kb-", key), value)
+            value = match[0].rstrip(_AFTER)
+            found.setdefault(re.sub(r"^https?://", "", value.lower()), value)
     return found
+
+
+def _known(sources: str) -> set[str]:
+    """Also cut where a quote ends. Only here: in a draft the whole link has to be known, or it
+    could lead elsewhere behind the quote."""
+    keys = _sourced(sources)
+    return {*keys, *(_END.split(key)[0].rstrip(_AFTER) for key in keys)}
 
 
 def unsourced(text: str, cited: Iterable[str], sources: str) -> list[str]:
     """What a text for the customer may name only if our side did: a customer can make up a link or
     an article, so the ticket alone does not prove it. ``sources``: articles, templates and
     what our own people wrote."""
-    known = _sourced(sources)
+    known = _known(sources)
     named = [value for key, value in _sourced(text).items() if key not in known]
     return list(dict.fromkeys([*named, *ungrounded(cited, sources)]))
 

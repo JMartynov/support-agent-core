@@ -378,10 +378,10 @@ class AgentRunner:
 
     async def _queue_event(
         self, ctx: RunContext, kind: str, reason: str, tenant_wide: bool = False
-    ) -> None:
-        """Ask a human (IDs only). The key is the same for every event of the ticket, so a customer
-        who writes ten more messages does not fill the queue. A failing queue is
-        logged: the closed run and ``saf-cli dlq list`` still show the event."""
+    ) -> bool:
+        """Ask a human (IDs only); ``False``: nobody was asked. The key is the same for
+        every event of the ticket, so a customer who writes ten more messages does not fill the
+        queue. A failing queue is logged: the closed run and ``saf-cli dlq list`` still show the event."""
         tenant = ctx.auth.tenant_id
         anchor = "\n".join((kind, tenant) if tenant_wide else (kind, tenant, ctx.ticket_id))
         key = StepKey(tenant, hashlib.sha256(anchor.encode()).hexdigest(), 0)
@@ -392,13 +392,14 @@ class AgentRunner:
                 ctx.run_id,
                 ctx.ticket_id,
             )
-            return
+            return False
         ticket = None if tenant_wide else ctx.ticket_id
         request = HumanReviewRequest(key, ctx.correlation_id, reason, ticket)
         try:
-            await self.human_queue.queue_for_human_approval(request)
+            return await self.human_queue.queue_for_human_approval(request) is not False
         except Exception as exc:  # noqa: BLE001 - the run is closed; never re-open it
             log.error("human queue failed for run %s: %s", ctx.run_id, type(exc).__name__)
+            return False
 
     def _gateway(
         self, auth: AuthContext, event: TicketEvent, ref: datetime, egress: EgressGuard | None
@@ -788,10 +789,11 @@ class AgentRunner:
         must not come back because of another event."""
         key = step_key(ctx, ASK_ACTION)
         ctx.human_review_reason = NO_NOTES_REASON
-        ctx.asked_key = key.idempotency_key if key else None
-        if key and self.store.asked_before(ctx.auth.tenant_id, ctx.ticket_id, key.idempotency_key):
+        name = key.idempotency_key if key else None
+        if name and self.store.asked_before(ctx.auth.tenant_id, ctx.ticket_id, name):
             return
-        await self._queue_event(ctx, "no_notes", NO_NOTES_REASON)
+        if await self._queue_event(ctx, "no_notes", NO_NOTES_REASON):
+            ctx.asked_key = name  # a question that was lost is asked again
 
     async def _reconcile(self, ctx: RunContext) -> None:
         await (await self._ledger_write()).reconcile(ctx)

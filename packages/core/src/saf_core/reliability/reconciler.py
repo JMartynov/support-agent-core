@@ -60,10 +60,10 @@ class HumanReviewRequest:
 
 
 class HumanQueue(Protocol):
-    async def queue_for_human_approval(self, request: HumanReviewRequest) -> None:
+    async def queue_for_human_approval(self, request: HumanReviewRequest) -> bool | None:
         """Keep one open request per ``request.key``. The key of a run that could not process its
         ticket is the same for all events of the ticket: when a person has already closed that
-        request, the queue opens it again."""
+        request, the queue opens it again. ``False``: it was not kept, so it is asked again."""
         ...
 
     async def withdraw_human_review(self, request: HumanReviewRequest) -> None:

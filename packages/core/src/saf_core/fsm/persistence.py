@@ -95,7 +95,8 @@ class RunStore:
         return row is not None
 
     def asked_before(self, tenant_id: str, ticket_id: str, key: str) -> bool:
-        """A run has asked a person about this message."""
+        """A run has asked a person about this message. It reads the whole audit trail, as
+        ``health`` does; only a risky ticket of a helpdesk without notes needs it."""
         conn = self._db.connect("default")
         try:
             row = conn.execute(_ASKED, (tenant_id, ticket_id, key)).fetchone()

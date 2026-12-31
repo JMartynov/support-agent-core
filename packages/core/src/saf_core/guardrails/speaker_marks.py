@@ -7,6 +7,7 @@ words stay, but the line no longer looks like a message of somebody else.
 
 from __future__ import annotations
 
+import html
 import re
 
 from .folding import fold
@@ -20,15 +21,17 @@ _OPEN, _CLOSE = re.escape(_PAIRS[::2]), re.escape(_PAIRS[1::2])
 _OPEN_TYPED = r"&#0{0,9}91;|&#x0{0,9}5b;|&lsqb;|&lbrack;"
 _CLOSE_TYPED = r"&#0{0,9}93;|&#x0{0,9}5d;|&rsqb;|&rbrack;"
 _IN_BRACKETS = re.compile(
-    rf"(?:[{_OPEN}]|{_OPEN_TYPED})([^&{_OPEN}{_CLOSE}]{{1,60}})(?:[{_CLOSE}]|{_CLOSE_TYPED})", re.I
+    rf"(?:[{_OPEN}]|{_OPEN_TYPED})([^{_OPEN}{_CLOSE}]{{1,60}}?)(?:[{_CLOSE}]|{_CLOSE_TYPED})", re.I
 )
 _BETWEEN = re.compile(r"[\W_]+")
-#: "[Internal note]" and "[internal_note]" are the same mark. "[client 10.0.0.1]" of a log is none.
-_MARKS = frozenset({"client", "staff", "internalnote", "internalnotes", "formfield"})
+#: "[Internal note]", "[internal_note]" and "[staff 10:32]" are marks.
+_OURS = frozenset({"staff", "internalnote", "internalnotes", "formfield"})
 
 
 def _is_mark(inner: str) -> bool:
-    return _BETWEEN.sub("", fold(inner)).lower() in _MARKS
+    """ "[client 10.0.0.1]" of a log is none, so digits count there."""
+    letters = _BETWEEN.sub("", fold(html.unescape(inner))).lower()
+    return letters == "client" or re.sub(r"\d+", "", letters) in _OURS
 
 
 def without_marks(text: str) -> str:
