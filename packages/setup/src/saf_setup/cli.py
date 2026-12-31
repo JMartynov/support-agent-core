@@ -18,7 +18,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from importlib.metadata import entry_points
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 from saf_adapter_sdk.setup import SETUPS_GROUP, Access, HelpdeskError, HelpdeskSetup
@@ -26,12 +26,13 @@ from saf_adapter_sdk.setup import SETUPS_GROUP, Access, HelpdeskError, HelpdeskS
 from . import guide, settings, workspace
 from .dialog import NoAnswer, Terminal
 from .doctor import Doctor, known_access, solve_access
-from .home import Home, command, write_json
+from .home import HELPDESK_VARIABLE, Home, command, write_json
 from .keys import SERVICE, KeyStore
 from .log import LOGGER, close_log, log_error, open_log
 from .steps import SetupError, Step
 
 LOG_LINES = 30
+T = TypeVar("T")
 
 
 def installed() -> dict[str, Any]:
@@ -40,7 +41,10 @@ def installed() -> dict[str, Any]:
 
 def chosen_name(wanted: str | None) -> str:
     names = sorted(installed())
+    os.environ.pop(HELPDESK_VARIABLE, None)
     if wanted in names:
+        if len(names) > 1:  # so that each command that is shown can be copied
+            os.environ[HELPDESK_VARIABLE] = str(wanted)
         return str(wanted)
     if wanted is None and len(names) == 1:
         return names[0]
@@ -112,11 +116,11 @@ class App:
     def _connect(self) -> None:
         say = self.terminal.say
         say("1 of 4  Connect the helpdesk")
-        access = self._access()
+        access = self._readable("account", self._access)
         say("\n2 of 4  Choose test tickets")
-        tickets = self._tickets(access)
+        tickets = self._readable("tickets", lambda: self._tickets(access))
         say("\n3 of 4  Rules")
-        rules = dict(self.helpdesk.rules(self.terminal, access))
+        rules = self._readable("statuses", lambda: self._rules(access))
         self._write(access, tickets, rules)
         say(f"  The rules are examples. Go through them later: {self.home.policy}")
 
@@ -147,8 +151,9 @@ class App:
             return None
         for finding in findings:
             self.terminal.show(finding)
-        keep = self.terminal.confirm("  Keep this connection?", default=True)
-        return access if keep else None
+        if not self.terminal.confirm("  Keep this connection?", default=True):
+            return None
+        return self.helpdesk.settled(access)  # also if somebody took the binding out of the file
 
     def _new_access(self) -> Access:
         while True:
@@ -170,16 +175,42 @@ class App:
                     f"Solve the point marked with X, then run: {command('setup')}",
                 )
 
-    def _tickets(self, access: Access) -> list[str]:
-        """The agent opens only these, whatever anybody asks it."""
+    def _readable(self, what: str, work: Callable[[], T]) -> T:
+        """The helpdesk can stop answering at any time, also after a good examination."""
         try:
-            choices = self.helpdesk.tickets(access)
+            return work()
         except HelpdeskError as error:
             self.terminal.show(error.finding)
             raise SetupError(
-                "the tickets cannot be read; nothing was stored",
+                f"the {what} cannot be read; nothing was stored",
                 f"Solve the point marked with X, then run: {command('setup')}",
             ) from None
+
+    def _rules(self, access: Access) -> dict[str, Any]:
+        """The person's own rules are never written again, so nothing is asked for them."""
+        if self.home.policy.exists():
+            self.terminal.say("  Your rules stay as they are.")
+            if self._may_be_other_account(access):
+                self.terminal.say(
+                    "  !   Your rules may come from another account.\n"
+                    f"      -> Check that the statuses in {self.home.policy} fit. To begin with\n"
+                    "         new rules, delete this file and run the setup again."
+                )
+            return dict(self.home.read_record().get("rules") or {})
+        return dict(self.helpdesk.rules(self.terminal, access))
+
+    def _may_be_other_account(self, access: Access) -> bool:
+        """Also true if nobody can tell any more which account it was before."""
+        name = getattr(self.helpdesk, "account_setting", "")
+        try:
+            before = settings.read_config(self.home)["adapter"].get("settings") or {}
+        except (OSError, ValueError, yaml.YAMLError):
+            before = {}
+        return bool(name) and before.get(name) != access.settings.get(name)
+
+    def _tickets(self, access: Access) -> list[str]:
+        """The agent opens only these, whatever anybody asks it."""
+        choices = self.helpdesk.tickets(access)
         if not choices:
             self.terminal.say("  There is no ticket yet. Make a test ticket and run setup again.")
             return []
@@ -193,7 +224,12 @@ class App:
         config = settings.config_of(
             self.home, access.settings, self.helpdesk.acl_scopes, list(tickets)
         )
-        record = {"key_variables": sorted(access.keys), "rules": rules, "finished": True}
+        record = {
+            "key_variables": sorted(access.keys),
+            "settings": sorted(access.settings),
+            "rules": rules,
+            "finished": True,
+        }
         # First: from now on "undo" finds everything, also after a stop.
         write_json(self.home.record, record | {"finished": False})
         steps = (

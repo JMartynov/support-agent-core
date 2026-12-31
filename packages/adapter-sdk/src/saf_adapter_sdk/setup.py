@@ -85,6 +85,10 @@ class HelpdeskSetup(Protocol):
     how_to_take_back: str
     #: Access scopes that the agent gets.
     acl_scopes: Sequence[str]
+    # Optional: ``shows_keys_again = True`` if the helpdesk shows a key at any time. Then ``doctor``
+    # never stores a new key that ``examine`` refuses.
+    # Optional: ``account_setting``, the name of the setting that says which account it is, if the
+    # answers of ``rules`` fit only that account.
 
     def access(self, dialog: Dialog) -> Access:
         """Ask for address and key. ``ValueError`` with a text for the person if unusable."""

@@ -59,12 +59,12 @@ AGAIN = "Install the package again; your settings stay."
 SERVER_PROBLEMS = {
     "ticket_not_read": (
         "The test ticket cannot be opened.",
-        f"If it was deleted or moved, choose another one: {command('setup')}",
+        "If it was deleted or moved, choose another one: {setup}",
     ),
     "tools_missing": ("The server for Claude is not complete.", AGAIN),
     "server_silent": (
         "The server for Claude did not answer within a minute.",
-        f"Wait until the computer is less busy, then run: {command('doctor')}",
+        "Wait until the computer is less busy, then run: {doctor}",
     ),
     "server_error": ("The server for Claude refuses requests.", AGAIN),
     "server_stopped": (
@@ -119,6 +119,10 @@ class Doctor:
         except (OSError, ValueError, yaml.YAMLError):
             text = "saf.yaml cannot be read. It is no longer valid YAML."
             return [(Finding("problem", "settings_broken", text, again), None)]
+        there = config["adapter"].get("settings") or {}
+        if lost := [name for name in self.record.get("settings", []) if name not in there]:
+            text = f"saf.yaml lacks a setting that the setup wrote: {', '.join(lost)}."
+            return [(Finding("problem", "settings_lost", text, again), None)]
         for file, name in ((self.home.policy, "policy"), (self.home.switch, "switch")):
             if not file.is_file():
                 finding = Finding("problem", f"{name}_missing", f"{file.name} is missing.", fix)
@@ -140,12 +144,18 @@ class Doctor:
         better, findings = solve_access(self.terminal, self.helpdesk, access)
         is_solved = not any(finding.level == "problem" for finding in findings)
         # An address that does not work never replaces the stored one. A new key for the same
-        # address is kept: the old one is worthless, and the new one was shown only once.
-        if better is not access and (is_solved or better.settings == access.settings):
+        # address is kept: the old one is worthless, and the new one was shown only once. A
+        # helpdesk that shows its keys at any time says so, and a refused key is then not stored.
+        is_only_key = better.settings == access.settings and not getattr(
+            self.helpdesk, "shows_keys_again", False
+        )
+        if better is not access and (is_solved or is_only_key):
             config = settings.read_config(self.home)
             config["adapter"]["settings"] = dict(better.settings)
             settings.write_settings(self.home, config, self.record.get("rules", {}))
             self.keys.save(better.keys)
+        elif better.keys != access.keys:
+            self.terminal.say("  The new key was not stored. The one from before stays.")
         return [(finding, None) for finding in findings]
 
     def _workspace(self) -> list[tuple[Finding, Callable[[], None] | None]]:
@@ -191,6 +201,8 @@ class Doctor:
             detail = error.detail if isinstance(error, ProbeError) else ""
             text, advice = SERVER_PROBLEMS.get(code, SERVER_PROBLEMS["server_stopped"])
             says = f" It says: {detail}" if detail else ""
+            for words in ("setup", "doctor"):
+                advice = advice.replace(f"{{{words}}}", command(words))
             return [(Finding("problem", code, text + says, advice), None)]
         text = "The server for Claude starts" + (" and reads a test ticket." if tickets else ".")
         found: list[tuple[Finding, Callable[[], None] | None]] = [

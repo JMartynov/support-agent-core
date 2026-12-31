@@ -13,6 +13,8 @@ from typing import Any
 HOME_VARIABLE = "SUPPORT_AGENT_HOME"
 #: Set by the start script of the installer: how this person calls the program.
 COMMAND_VARIABLE = "SUPPORT_AGENT_COMMAND"
+#: Set by this program when several helpdesks are installed: each command must name the one meant.
+HELPDESK_VARIABLE = "SUPPORT_AGENT_HELPDESK"
 _NAME = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 
 
@@ -21,7 +23,8 @@ def command(words: str) -> str:
     program = os.environ.get(COMMAND_VARIABLE) or "support-agent"
     if any(char in program for char in " &()'"):  # "&" starts a quoted program in PowerShell
         program = f'& "{program}"' if os.name == "nt" else shlex.quote(program)
-    return f"{program} {words}"
+    helpdesk = os.environ.get(HELPDESK_VARIABLE)
+    return f"{program} {words} --helpdesk {helpdesk}" if helpdesk else f"{program} {words}"
 
 
 def base_folder() -> Path:
