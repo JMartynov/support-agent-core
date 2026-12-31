@@ -329,7 +329,15 @@ def merged(shared: SearchHarness, monkeypatch: pytest.MonkeyPatch) -> SearchHarn
     async def moved(ticket_id: str) -> Any:
         return await whole(OTHER if ticket_id == MINE else ticket_id)
 
+    search = shared.adapter.search_tickets
+
+    async def late_index(query: Any) -> Any:  # it still has the old id
+        with monkeypatch.context() as patch:
+            patch.setattr(shared.adapter, "get_ticket_bundle", whole)
+            return await search(query)
+
     monkeypatch.setattr(shared.adapter, "get_ticket_bundle", moved)
+    monkeypatch.setattr(shared.adapter, "search_tickets", late_index)
     return shared
 
 
