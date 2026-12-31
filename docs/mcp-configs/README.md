@@ -332,8 +332,11 @@ instruction inside a ticket cannot reach another ticket of a shared test portal.
   Only 1 to 15 digits are recorded as an id [proposed]; any other text could be about a customer and becomes `not a ticket
   id`. So ids with letters are not named there, and a phone number typed without spaces or signs is.
 - At the start the server's log warns with the number of tickets.
-- It only narrows: access scopes and all other checks stay. **Not covered** are texts of other tickets in `find_tickets`, the
-  part `other_tickets` of `read_ticket` and help articles.
+- `find_tickets` and the part `other_tickets` of `read_ticket` leave out every other ticket and say that a test list is set,
+  never how many tickets are missing. A page can be empty although `next_cursor` offers another one. `count_by` answers
+  `COUNT_NOT_IN_A_TEST`, because the helpdesk would count all tickets.
+- It only narrows: access scopes and all other checks stay. The helpdesk still sends the found tickets to the server, which
+  drops them before anything reaches the model. **Not covered** are help articles.
 
 No tool accepts `tenant_id` or `acl_scopes`; a call that passes them is refused. Two engineers
 working on the same ticket from two laptops get the same deterministic `correlation_id`, and the

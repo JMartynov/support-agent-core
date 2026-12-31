@@ -12,7 +12,7 @@ import pytest
 from mcp_testkit import entry, list_tools, run_sync, text_of, ticket
 from saf_core import SafConfig
 from saf_core.attachments import AttachmentStore
-from saf_mcp_server import attachments, server
+from saf_mcp_server import attachments, server, tools_search
 from saf_mcp_server.auth import McpConfigError, McpSection, load_mcp_section
 from saf_mcp_server.server import build_server
 from saf_mcp_server.tools_sources import SourceDesk
@@ -201,3 +201,92 @@ def test_the_start_warns_with_the_number_of_tickets(
     assert warning.levelno == logging.WARNING and "2 tickets" in warning.getMessage()
     assert "101" not in warning.getMessage()
     assert start() is None and "test_ticket_allowlist" not in caplog.text
+
+
+# ------------------------------------------------------------------ search and other tickets
+
+STRANGER = "Lighthouse invoice of the harbour office"
+
+
+@pytest.fixture
+def shared(tmp_path: Path) -> SearchHarness:
+    """A shared helpdesk: one ticket of the test, and others, one of them of the same customer."""
+    same = {"requester_ref": "u_1", "state": "open"}
+    other = {"requester_ref": "u_2", "organization_ref": "org_2", "state": "open"}
+    return SearchHarness(
+        tmp_path,
+        [
+            ticket(MINE, "Export stops", "The export stops.", number="5501", **same),
+            ticket(OTHER, STRANGER, f"{STRANGER} is wrong.", number="5502", **same),
+            ticket("103", STRANGER, f"{STRANGER} is late.", number="5503", **other),
+        ],
+    )
+
+
+@pytest.mark.parametrize("allowed", [(MINE,), ()])
+@pytest.mark.parametrize(
+    "asked",
+    [{}, {"text": "Lighthouse"}, {"text": OTHER}, {"text": "5502"}, {"limit": 1}, {"sort": "next"}],
+)
+def test_the_search_shows_only_tickets_of_the_test(
+    shared: SearchHarness, allowed: tuple[str, ...], asked: dict[str, Any]
+) -> None:
+    before = text_of(shared.call("find_tickets", asked))
+    assert "Lighthouse" in before or asked == {"limit": 1}
+    shared.backend.test_ticket_allowlist = frozenset(allowed)
+    said = text_of(shared.call("find_tickets", asked))
+    assert not [word for word in ("Lighthouse", "5502", "5503", '"102"', '"103"') if word in said]
+    assert "set up for a test" in said and '"total": 3' not in said
+    wants_all = not asked or "sort" in asked
+    assert ("Export stops" in said) == (bool(allowed) and (wants_all or "Export" in before))
+
+
+def test_every_page_of_the_search_is_limited(shared: SearchHarness) -> None:
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    page, seen = shared.find(limit=1), []
+    for _ in range(5):
+        assert page["total"] is None
+        seen += [t["ticket_id"] for t in page["tickets"]]
+        if page["next_cursor"] is None:
+            break
+        page = shared.find(cursor=page["next_cursor"])
+    assert seen == [MINE] and page["next_cursor"] is None
+
+
+def test_another_ticket_is_not_read_for_its_number(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: list[str] = []
+    whole = tools_search._bundle
+
+    async def watched(backend: Any, ticket_id: str) -> Any:
+        read.append(ticket_id)
+        return await whole(backend, ticket_id)
+
+    monkeypatch.setattr(tools_search, "_bundle", watched)
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    shared.find(text="5502")
+    assert read == []
+    assert shared.find(text="5501")["ticket_with_this_id"]["ticket_id"] == MINE
+    assert read == [MINE]
+
+
+def test_a_test_run_cannot_count(shared: SearchHarness) -> None:
+    assert not shared.call("find_tickets", {"count_by": "status"}).is_error
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    refused = shared.call("find_tickets", {"count_by": "status"})
+    assert refused.is_error and "COUNT_NOT_IN_A_TEST" in text_of(refused)
+
+
+def test_the_other_tickets_of_the_customer_are_limited(shared: SearchHarness) -> None:
+    def listed() -> dict[str, Any]:
+        return shared.ok("read_ticket:other_tickets", {"ticket_id": MINE})
+
+    before = listed()
+    assert [t["ticket_id"] for t in before["tickets"]] == [OTHER] and before["has_more"] is False
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    found = listed()
+    assert found["tickets"] == [] and found["has_more"] is None
+    assert "set up for a test" in found["note"] and STRANGER not in json.dumps(found)
+    shared.backend.test_ticket_allowlist = frozenset({MINE, OTHER})
+    assert [t["ticket_id"] for t in listed()["tickets"]] == [OTHER]

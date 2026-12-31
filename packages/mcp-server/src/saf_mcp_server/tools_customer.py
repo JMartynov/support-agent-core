@@ -33,7 +33,14 @@ from . import customer_memory
 from .models import CustomerTicket, CustomerTickets, CustomerTicketsWithSummaries, EarlierSummary
 from .service import McpBackend, TicketView, tool_error
 from .tools_read import cut, tokens
-from .tools_search import SIZES, SUBJECT_CHARS, _failures_recorded, _record, _suspicious
+from .tools_search import (
+    SIZES,
+    SUBJECT_CHARS,
+    _failures_recorded,
+    _record,
+    _suspicious,
+    about_test_list,
+)
 from .tools_search import _texts as masked_texts
 from .tools_search import _wrapped as wrapped
 
@@ -75,14 +82,17 @@ async def customer_tickets(backend: McpBackend, view: TicketView) -> CustomerTic
 
 async def _customer_tickets(backend: McpBackend, view: TicketView) -> CustomerTickets:
     listed = await _listed(backend, view.bundle.ticket_id)
-    visible = [t for t in listed if await _may_see(backend, t)]
+    in_test = [t for t in listed if backend.in_test_list(t.ticket_id)]
+    visible = [t for t in in_test if await _may_see(backend, t)]
     names = await backend.names()
     rows = []
     for ticket in visible[:SHOWN]:
         name = names.name("status_ref", ticket.status_ref) if names else None
         rows.append(_row(ticket, name or ticket.status_ref))
-    note = NOTE
+    note = " ".join([NOTE, *about_test_list(backend)])
     has_more = _has_more(listed, visible)
+    if backend.test_ticket_allowlist is not None and not has_more:
+        has_more = None  # "no more" would be a statement about tickets outside the test
     if has_more is not False:
         note += MORE if has_more and _is_complete(listed) else UNKNOWN
     if view.bundle.requester_ref is None:

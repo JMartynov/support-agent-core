@@ -41,6 +41,7 @@ from .tools_search import (
     _suspicious,
     _texts,
     _wrapped,
+    about_test_list,
 )
 from .work_order import Facts, in_order, rank_or_middle, reason
 
@@ -135,6 +136,7 @@ def _note(session: _Session, page: TicketPage, rows: list[WorkItem], counts: _Co
     examined, failed = counts
     total = "an unknown number of" if page.total is None else str(page.total)
     parts = [f"{examined} of {total} open tickets were examined."]
+    parts += about_test_list(session.backend)
     if failed:
         parts.append(f"{failed} could not be read and are missing here.")
     if page.next_cursor is not None or examined < len(page.items):

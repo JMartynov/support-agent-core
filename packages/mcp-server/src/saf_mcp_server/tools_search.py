@@ -66,6 +66,14 @@ LAST_CONTACT = (
     '"Updated" is the last message from or to the customer, not any change of the ticket.'
 )
 _ID = re.compile(r"#?([A-Za-z0-9_.:-]{1,128})")
+COUNT_REFUSED = (
+    "this server is set up for a test and cannot count, because the helpdesk would count other "
+    "tickets too. List the tickets instead"
+)
+TEST_LIST = (
+    "This server is set up for a test: tickets that do not belong to the test are left out, "
+    "and nothing here says how many."
+)
 T = TypeVar("T")
 DateRange = tuple[date | None, date | None]
 
@@ -382,6 +390,8 @@ async def _by_number(session: _Session, number: str) -> CanonicalTicketBundle | 
 
 
 async def _shown(session: _Session, ticket_id: str) -> CanonicalTicketBundle | None:
+    if not session.backend.in_test_list(ticket_id):
+        return None
     found = await _bundle(session.backend, ticket_id)
     return found if found is not None and session.visible(found) else None
 
@@ -399,10 +409,13 @@ async def _bundle(backend: McpBackend, ticket_id: str) -> CanonicalTicketBundle 
 async def _page(session: _Session, query: TicketQuery) -> TicketPage:
     page = await _asked(session, query, lambda: session.port.search_tickets(query))
     kept = [item for item in page.items if session.visible(item)]
-    if len(kept) == len(page.items):
+    if len(kept) < len(page.items):
+        log.error("the adapter listed tickets outside the ACL scopes; they were dropped")
+        page = page.model_copy(update={"items": kept, "total": None})
+    if session.backend.test_ticket_allowlist is None:
         return page
-    log.error("the adapter listed tickets outside the ACL scopes; they were dropped")
-    return page.model_copy(update={"items": kept, "total": None})
+    mine = [item for item in kept if session.backend.in_test_list(item.ticket_id)]
+    return page.model_copy(update={"items": mine, "total": None})
 
 
 async def _asked(session: _Session, query: TicketQuery, op: Callable[[], Awaitable[T]]) -> T:
@@ -428,8 +441,12 @@ def _about_updated(session: _Session) -> list[str]:
     return [LAST_CONTACT] if session.caps.ticket_list_updated == "last_contact" else []
 
 
+def about_test_list(backend: McpBackend) -> list[str]:
+    return [] if backend.test_ticket_allowlist is None else [TEST_LIST]
+
+
 def _note(session: _Session, query: TicketQuery, page: TicketPage) -> str:
-    parts = _about_updated(session)
+    parts = [*about_test_list(session.backend), *_about_updated(session)]
     if query.text is not None:
         fields = ", ".join(_name(f) for f in page.searched_fields) or "unknown fields"
         parts.append(f"The text was compared with: {fields}. Nothing else was searched.")
@@ -480,6 +497,8 @@ async def count(backend: McpBackend, asked: Asked) -> TicketCounts:
 
 
 async def _count(backend: McpBackend, asked: Asked) -> tuple[TicketCounts, int]:
+    if backend.test_ticket_allowlist is not None:  # the helpdesk counts all tickets
+        raise tool_error("COUNT_NOT_IN_A_TEST", COUNT_REFUSED)
     session = await _open(backend)
     query = _query(session, asked, Paging())
     counts = await _asked(session, query, lambda: session.port.count_tickets_by_status(query))
