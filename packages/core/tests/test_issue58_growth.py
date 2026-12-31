@@ -56,6 +56,7 @@ COMPUTED = {
     ("rule_check.py", "compile"),
     ("german_spelling.py", "compile"),  # ``german``: the same
     ("sentences.py", "compile"),  # ``rule``: its results are module attributes and are measured
+    ("draft_promises.py", "compile"),  # ``_words``: the same
 }
 
 
