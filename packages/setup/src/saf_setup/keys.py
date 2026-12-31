@@ -13,9 +13,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import keyring
-from keyring.errors import KeyringError, NoKeyringError
+from keyring.errors import NoKeyringError
 
 SERVICE = "support-agent"
+# REFUSED: each store has its own errors; the one of Windows belongs to no common kind. None of
+# them is shown or logged, because its text could hold a name or a value.
 
 
 class KeyStore:
@@ -37,7 +39,7 @@ class KeyStore:
         try:
             for variable, key in keys.items():
                 keyring.set_password(SERVICE, f"{self._name}/{variable}", key)
-        except (KeyringError, OSError):
+        except Exception:  # noqa: BLE001 - see REFUSED
             # Not even the kind of the error is of use here: there is no store.
             self._save_in_file(keys)
         else:
@@ -60,7 +62,7 @@ class KeyStore:
         for variable in variables:
             try:
                 key = keyring.get_password(SERVICE, f"{self._name}/{variable}")
-            except (KeyringError, OSError):
+            except Exception:  # noqa: BLE001 - see REFUSED
                 key = None
             if key:
                 found[variable] = key
@@ -81,9 +83,9 @@ class KeyStore:
             keyring.delete_password(SERVICE, entry)
         except NoKeyringError:
             return True  # without a store nothing was ever kept in it
-        except (KeyringError, OSError):
+        except Exception:  # noqa: BLE001, S110 - see REFUSED
             pass  # it was never there, or the store refuses: the next line tells the two apart
         try:
             return keyring.get_password(SERVICE, entry) is None
-        except (KeyringError, OSError):
+        except Exception:  # noqa: BLE001 - see REFUSED
             return False
