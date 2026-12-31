@@ -37,6 +37,7 @@ from saf_adapter_sdk import (
     is_visible,
     last_contact,
 )
+from saf_adapter_sdk.search import MAX_SEARCH_LIMIT
 from saf_core.dedup.engine import SUBJECT
 from saf_core.guardrails.cut_text import read_cut, read_excerpt
 from saf_core.guardrails.decoding import rule_text
@@ -70,10 +71,13 @@ COUNT_REFUSED = (
     "this server is set up for a test and cannot count, because the helpdesk would count other "
     "tickets too. List the tickets instead"
 )
+#: The same words always: a hint that something was left out could be used to look for it.
 TEST_LIST = (
-    "This server is set up for a test: tickets that do not belong to the test are left out, "
-    "and nothing here says how many."
+    "This server is set up for a test: only tickets of the test are listed, and some of them can "
+    "be missing."
 )
+#: Requests for one search while a test list is set.
+TEST_PAGES = 10
 T = TypeVar("T")
 DateRange = tuple[date | None, date | None]
 
@@ -393,7 +397,10 @@ async def _shown(session: _Session, ticket_id: str) -> CanonicalTicketBundle | N
     if not session.backend.in_test_list(ticket_id):
         return None
     found = await _bundle(session.backend, ticket_id)
-    return found if found is not None and session.visible(found) else None
+    if found is None or not session.visible(found):
+        return None
+    # After a merge the helpdesk may answer with the other ticket.
+    return found if session.backend.in_test_list(found.ticket_id) else None
 
 
 async def _bundle(backend: McpBackend, ticket_id: str) -> CanonicalTicketBundle | None:
@@ -407,15 +414,33 @@ async def _bundle(backend: McpBackend, ticket_id: str) -> CanonicalTicketBundle 
 
 
 async def _page(session: _Session, query: TicketQuery) -> TicketPage:
+    if session.backend.test_ticket_allowlist is None:
+        return await _visible_page(session, query)
+    return await _test_page(session, query)
+
+
+async def _test_page(session: _Session, query: TicketQuery) -> TicketPage:
+    """Only tickets of the test. The pages are read here and no cursor is given: the number of
+    pages would tell how many other tickets match, so also which words they contain."""
+    items: list[TicketListItem] = []
+    asked = query.model_copy(update={"limit": MAX_SEARCH_LIMIT})
+    for _ in range(TEST_PAGES):
+        page = await _visible_page(session, asked)
+        items += [item for item in page.items if session.backend.in_test_list(item.ticket_id)]
+        if page.next_cursor is None or len(items) >= query.limit:
+            break
+        asked = asked.model_copy(update={"cursor": page.next_cursor})
+    only = {"items": items[: query.limit], "next_cursor": None, "total": None}
+    return page.model_copy(update=only)
+
+
+async def _visible_page(session: _Session, query: TicketQuery) -> TicketPage:
     page = await _asked(session, query, lambda: session.port.search_tickets(query))
     kept = [item for item in page.items if session.visible(item)]
-    if len(kept) < len(page.items):
-        log.error("the adapter listed tickets outside the ACL scopes; they were dropped")
-        page = page.model_copy(update={"items": kept, "total": None})
-    if session.backend.test_ticket_allowlist is None:
+    if len(kept) == len(page.items):
         return page
-    mine = [item for item in kept if session.backend.in_test_list(item.ticket_id)]
-    return page.model_copy(update={"items": mine, "total": None})
+    log.error("the adapter listed tickets outside the ACL scopes; they were dropped")
+    return page.model_copy(update={"items": kept, "total": None})
 
 
 async def _asked(session: _Session, query: TicketQuery, op: Callable[[], Awaitable[T]]) -> T:

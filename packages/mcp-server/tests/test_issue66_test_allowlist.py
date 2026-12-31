@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from mcp_testkit import entry, list_tools, run_sync, text_of, ticket
+from saf_adapter_sdk import RelatedTicket
 from saf_core import SafConfig
 from saf_core.attachments import AttachmentStore
 from saf_mcp_server import attachments, server, tools_search
@@ -237,20 +238,121 @@ def test_the_search_shows_only_tickets_of_the_test(
     said = text_of(shared.call("find_tickets", asked))
     assert not [word for word in ("Lighthouse", "5502", "5503", '"102"', '"103"') if word in said]
     assert "set up for a test" in said and '"total": 3' not in said
-    wants_all = not asked or "sort" in asked
-    assert ("Export stops" in said) == (bool(allowed) and (wants_all or "Export" in before))
+    assert ("Export stops" in said) == (bool(allowed) and "text" not in asked)
 
 
-def test_every_page_of_the_search_is_limited(shared: SearchHarness) -> None:
+def _counting(shared: SearchHarness, monkeypatch: pytest.MonkeyPatch, size: int) -> list[int]:
+    """Small pages, so that a few tickets need several; and how many were asked for."""
+    asked: list[int] = []
+    whole = shared.adapter.search_tickets
+
+    async def watched(query: Any) -> Any:
+        asked.append(query.limit)
+        return await whole(query)
+
+    monkeypatch.setattr(tools_search, "MAX_SEARCH_LIMIT", size)
+    monkeypatch.setattr(shared.adapter, "search_tickets", watched)
+    return asked
+
+
+@pytest.mark.parametrize("args", [{}, {"text": "Lighthouse"}, {"text": "zzzz"}])
+def test_nothing_tells_how_many_other_tickets_match(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch, args: dict[str, Any]
+) -> None:
+    """The number of pages would tell it, and so which words a hidden ticket contains."""
+    _counting(shared, monkeypatch, 1)
     shared.backend.test_ticket_allowlist = frozenset({MINE})
-    page, seen = shared.find(limit=1), []
-    for _ in range(5):
-        assert page["total"] is None
-        seen += [t["ticket_id"] for t in page["tickets"]]
-        if page["next_cursor"] is None:
-            break
-        page = shared.find(cursor=page["next_cursor"])
-    assert seen == [MINE] and page["next_cursor"] is None
+    found = shared.find(limit=1, **args)
+    assert [t["ticket_id"] for t in found["tickets"]] == ([] if args else [MINE])
+    assert found["next_cursor"] is None and found["total"] is None
+    none = shared.find(limit=1, text="qqqq")
+    assert not args or {**found, "tickets": []} == none
+
+
+def test_a_ticket_of_the_test_is_found_behind_others(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also in the work list, which has no further pages. The number of requests has a limit."""
+    asked = _counting(shared, monkeypatch, 1)
+    last = shared.ids(limit=10)[-1]
+    asked.clear()
+    shared.backend.test_ticket_allowlist = frozenset({last})
+    assert shared.ids() == [last] and asked == [1, 1, 1]
+    monkeypatch.setattr(tools_search, "TEST_PAGES", 2)
+    asked.clear()
+    assert shared.ids() == [] and asked == [1, 1]
+
+
+@pytest.fixture
+def merged(shared: SearchHarness, monkeypatch: pytest.MonkeyPatch) -> SearchHarness:
+    """The helpdesk answers with the ticket into which the other was merged."""
+    whole = shared.adapter.get_ticket_bundle
+
+    async def moved(ticket_id: str) -> Any:
+        return await whole(OTHER if ticket_id == MINE else ticket_id)
+
+    monkeypatch.setattr(shared.adapter, "get_ticket_bundle", moved)
+    return shared
+
+
+def test_a_merged_ticket_does_not_show_the_other_one(merged: SearchHarness) -> None:
+    assert STRANGER in text_of(merged.call("find_tickets", {"text": MINE}))
+    assert OTHER in text_of(merged.call("read_ticket", {"ticket_id": MINE}))
+    merged.backend.test_ticket_allowlist = frozenset({MINE})
+    said = [
+        text_of(merged.call(tool, args))
+        for tool, args in (
+            ("find_tickets", {"text": MINE}),
+            ("find_tickets", {"sort": "next"}),
+            ("read_ticket", {"ticket_id": MINE}),
+        )
+    ]
+    assert not [text for text in said if STRANGER in text or "5502" in text or OTHER in text]
+    assert "TICKET_NOT_IN_TEST_ALLOWLIST" in said[2]
+
+
+def test_a_ticket_that_was_merged_meanwhile_stays_in_the_work_list(merged: SearchHarness) -> None:
+    listed = merged.ok("find_tickets:next", {"sort": "next"})["tickets"]
+    assert {t["ticket_id"] for t in listed} == {OTHER, "103"}
+
+
+def test_only_merged_tickets_of_the_test_are_named(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole = shared.adapter.get_ticket_bundle
+
+    async def with_merged(ticket_id: str) -> Any:
+        related = [RelatedTicket(ticket_id=OTHER, number="5502", relation="merged_from")]
+        more = {"related": related, "is_merge_known": True}
+        return (await whole(ticket_id)).model_copy(update=more)
+
+    def named() -> tuple[Any, Any]:
+        out = shared.ok("read_ticket:messages", {"ticket_id": MINE})
+        return out["merged_tickets"], out["merged_tickets_omitted"]
+
+    monkeypatch.setattr(shared.adapter, "get_ticket_bundle", with_merged)
+    assert named()[0][0]["ticket_id"] == OTHER and named()[1] == 0
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    assert named() == ("unknown", "unknown")
+    shared.backend.test_ticket_allowlist = frozenset({MINE, OTHER})
+    assert [t["ticket_id"] for t in named()[0]] == [OTHER] and named()[1] == "unknown"
+
+
+def test_a_duplicate_outside_the_test_is_not_named(tmp_path: Path) -> None:
+    """The local database can know tickets that were read before the list was set."""
+    texts = ("Export stops at row 5000", "The export stops at row 5000 with a time-out.")
+    same = {"requester_ref": "u_1", "state": "open"}
+    h = SearchHarness(tmp_path, [ticket(i, *texts, **same) for i in (MINE, OTHER)])
+
+    def duplicate() -> Any:
+        return h.ok("read_ticket:customer", {"ticket_id": OTHER})["probable_duplicate_of"]
+
+    h.ok("read_ticket:customer", {"ticket_id": MINE})
+    assert duplicate() == MINE
+    h.backend.test_ticket_allowlist = frozenset({OTHER})
+    assert duplicate() is None
+    h.backend.test_ticket_allowlist = frozenset({MINE, OTHER})
+    assert duplicate() == MINE
 
 
 def test_another_ticket_is_not_read_for_its_number(

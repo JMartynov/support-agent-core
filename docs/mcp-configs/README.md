@@ -332,9 +332,13 @@ instruction inside a ticket cannot reach another ticket of a shared test portal.
   Only 1 to 15 digits are recorded as an id [proposed]; any other text could be about a customer and becomes `not a ticket
   id`. So ids with letters are not named there, and a phone number typed without spaces or signs is.
 - At the start the server's log warns with the number of tickets.
-- `find_tickets` and the part `other_tickets` of `read_ticket` leave out every other ticket and say that a test list is set,
-  never how many tickets are missing. A page can be empty although `next_cursor` offers another one. `count_by` answers
-  `COUNT_NOT_IN_A_TEST`, because the helpdesk would count all tickets.
+- `find_tickets` and the part `other_tickets` of `read_ticket` leave out every other ticket. They always say that a test list
+  is set and that tickets of the test can be missing, never whether or how many others were left out. `find_tickets` gives no
+  `next_cursor`: it reads up to 10 pages of 50 tickets itself, so on a large helpdesk use filters or the ticket id.
+  `other_tickets` looks only at the first 11 tickets. `count_by` answers `COUNT_NOT_IN_A_TEST`, because the helpdesk would
+  count all tickets.
+- Duplicates and merged tickets are named only if they are in the list. If a ticket was merged into another one, both ids must
+  be in the list.
 - It only narrows: access scopes and all other checks stay. The helpdesk still sends the found tickets to the server, which
   drops them before anything reaches the model. **Not covered** are help articles.
 

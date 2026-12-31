@@ -95,11 +95,13 @@ async def _read(
     for failure in failures:
         if not isinstance(failure, ToolError) or len(failures) == len(ids):
             raise failure  # a defect of ours, or nothing at all could be read
+    # By the id of the answer: after a merge the helpdesk may answer with the other ticket.
     read = {
-        ticket_id: bundle
-        for ticket_id, bundle in zip(ids, answers, strict=True)
+        bundle.ticket_id: bundle
+        for bundle in answers
         if isinstance(bundle, CanonicalTicketBundle)
         and session.visible(bundle)
+        and session.backend.in_test_list(bundle.ticket_id)
         and bundle.state in (None, "open")
     }
     return read, len(failures)

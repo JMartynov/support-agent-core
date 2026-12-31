@@ -820,6 +820,7 @@ class McpBackend:
 
         bundle = await self.answered(read)
         if bundle is not None and self._is_shown(bundle):
+            self._require_test_ticket(bundle.ticket_id)  # it may be another one after a merge
             same = self.typed_ticket is None or bundle.number in (None, bundle.ticket_id)
             if same and ticket_id == self.open_chat_ticket != bundle.ticket_id:
                 self.move_chat(bundle.ticket_id, "merged")

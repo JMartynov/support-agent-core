@@ -25,7 +25,7 @@ The first public version.
   least one approver always has every right. An approver file from before needs `saf-cli reply confirm-rights` once per
   person, the first one with `--may all`; an older program refuses the new file.
 - **For test runs on a shared helpdesk:** with `mcp.test_ticket_allowlist` the search, the work list and the part `other_tickets`
-  show only the listed tickets, and counting is refused ([details](docs/mcp-configs/README.md)).
+  show only the listed tickets; duplicates and merged tickets are named only if listed; counting is refused ([details](docs/mcp-configs/README.md)).
 - **For the person who runs it:** `saf-cli health` names each ticket that needs a person, with the command that settles it,
   and shows totals of approvals in the last seven days, never per person and nothing below five.
 - **Cases for a person,** off by default: `saf-cli case` stores each ticket that needs a person until it is settled, records
