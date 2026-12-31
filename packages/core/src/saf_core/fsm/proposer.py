@@ -242,7 +242,8 @@ class Proposer:
     async def ground(self, ctx: RunContext, proposal: Grounded) -> tuple[Grounded | None, bool]:
         """Verify; on failure ask once more with the ungrounded entities as feedback."""
         evidence = "\n".join([ctx.text, ctx.rule_text, *ctx.evidence])
-        verdict = grounding.verify(proposal, evidence)
+        sources = "\n".join([ctx.our_text, *ctx.evidence])
+        verdict = grounding.verify(proposal, evidence, sources=sources)
         if verdict.passed:
             return proposal, True
         feedback = "these values are not in the evidence: " + ", ".join(verdict.ungrounded_entities)
@@ -252,7 +253,7 @@ class Proposer:
             if isinstance(proposal, DraftReplyProposal)
             else self.handoff(ctx, feedback)
         )
-        second = grounding.verify(retry, evidence, retried=True) if retry else None
+        second = grounding.verify(retry, evidence, retried=True, sources=sources) if retry else None
         ctx.grounding = _merge(
             ctx.grounding, second or verdict.model_copy(update={"retried": True})
         )

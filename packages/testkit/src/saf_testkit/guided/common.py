@@ -464,6 +464,7 @@ def triage(mail: str, field: str, value: str, priority: str) -> Scene:
         features=(
             "Workflow: hand over to the second level",
             "The note of an automatic run does not ask for what the form already says",
+            "An automatic run withholds a promise that nobody asked for, and calls a person",
             "Read the form fields that the customer filled in",
             "See the allowed groups and priorities by name",
         ),

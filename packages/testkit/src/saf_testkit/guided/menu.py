@@ -482,6 +482,11 @@ class Menu:
             self.show(wrapped(f"It does not ask for '{step.field}': the customer filled that in."))
         else:
             self.show("WRONG: it asks for the wrong things. Please report this.")
+        self.show(wrapped(f"The made-up model of this run drafted: '{without_claude.PROMISE}'"))
+        if without_claude.promise_withheld(note):
+            self.show("The note leaves that out and calls a person.")
+        else:
+            self.show("WRONG: that is not left out. Please report this.")
         self._check_at(ticket, "the new internal note")
         return self._goes_on(f"\nNext {KEYS}: ")
 

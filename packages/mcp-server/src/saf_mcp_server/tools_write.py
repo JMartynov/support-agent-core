@@ -32,7 +32,6 @@ from saf_core.fsm.note import HEADER
 from saf_core.gateway.errors import SwitchedOffError
 from saf_core.gateway.gateway import GatewayError, NoteRequest
 from saf_core.gateway.own_notes import OwnNoteUnclearError
-from saf_core.guardrails.grounding import extract_entities, ungrounded, verify
 from saf_core.guardrails.note_text import DRAFT_HEADING, clean_note_text
 from saf_core.guardrails.sla_math import sla_note_lines
 from saf_core.models import (
@@ -56,6 +55,7 @@ from saf_core.reliability import (
 from saf_core.reliability.ledger import Finder
 
 from . import customer_memory, next_action, tools_changes
+from .evidence import draft_sources, ground, session_evidence
 from .models import PlanChange, WriteOutcome, WriteStatus
 from .names import Names
 from .next_action import TicketTriage
@@ -64,7 +64,6 @@ from .service import (
     WARNING_SUFFIX,
     McpBackend,
     TicketView,
-    clean_text,
     note_payload_hash,
     own_note_search,
     sha256,
@@ -611,25 +610,6 @@ async def open_for_write(call: WriteCall) -> tuple[WriteRun, WriteOutcome | None
     return run, None
 
 
-async def session_evidence(run: WriteRun) -> str:
-    """Facts collected in this session for the ticket, the fresh ticket and the templates."""
-    templates = await run.backend.read(run.view.gateway, "list_templates")
-    lines = [clean_text(f"template {t.template_id}: {t.title}") for t in templates]
-    session = run.backend.evidence.for_note(run.ticket_id)
-    return "\n".join([session, run.view.evidence_text, *lines])
-
-
-def ground(
-    parts: Sequence[DraftReplyProposal | HandoffCard | None], extra: str, evidence: str
-) -> list[str]:
-    missing: list[str] = []
-    for part in parts:
-        if part is not None:
-            missing += [e for e in verify(part, evidence).ungrounded_entities if e not in missing]
-    missing += ungrounded(extract_entities(extra), evidence)
-    return _unique(missing)
-
-
 async def reject_ungrounded(
     run: WriteRun, reasons: list[str], model_text: str, proposed_topic: str | None = None
 ) -> WriteOutcome:
@@ -804,7 +784,9 @@ async def _propose(
         return await _unreadable_warning(run, call)
     evidence = await session_evidence(run)
     written_by_model = proposal.triage.text() if proposal.triage else ""
-    run.ungrounded = ground((proposal.draft, proposal.handoff), written_by_model, evidence)
+    sources = await draft_sources(run) if proposal.draft else None
+    parts = (proposal.draft, proposal.handoff)
+    run.ungrounded = ground(parts, written_by_model, evidence, sources)
     proposed = proposal.triage.topic if proposal.triage else None
     if run.ungrounded:
         text = _proposal_text(proposal)

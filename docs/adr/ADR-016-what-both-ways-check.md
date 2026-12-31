@@ -49,6 +49,14 @@ a check that should have stopped them, and a run that had started did not notice
     a written reason.
 16. **Only a connection that was never opened means "not sent".** The connector must be certain of it. The reply then needs a new
     approval, and nothing is unclear. Every other error while sending stays unclear until somebody has looked.
+17. **A draft takes links and articles only from our side** [proposed]: from articles, templates and what our own people wrote.
+    An error code or an amount of the customer may still be repeated. A hand-over to the second level may also name
+    the customer's links, because a colleague reads it.
+18. **The draft of an automatic run is searched for risky topics, too** [proposed]. The reason is `draft_topic:` and the topic, so
+    that nobody looks for the request in the ticket.
+19. **Without internal notes a person is asked instead** [proposed], but only above low risk. A case for every ordinary
+    ticket would hide the important ones.
+20. **Only the program marks who wrote what** [proposed]. The same mark in a message gets round brackets.
 
 ## Options considered
 

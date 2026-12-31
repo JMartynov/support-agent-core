@@ -33,6 +33,13 @@ _SAME_EVENT_RUN = (
 )
 
 
+_ASKED = """
+SELECT 1 FROM audit_trail_decisions a JOIN workflow_runs r ON r.run_id = a.run_id
+WHERE r.tenant_id = ? AND r.ticket_id = ?
+  AND json_extract(a.decision_json, '$.idempotency_key') = ? LIMIT 1
+"""
+
+
 def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -83,6 +90,16 @@ class RunStore:
         conn = self._db.connect("default")
         try:
             row = conn.execute(_SAME_EVENT_RUN, (tenant_id, ticket_id, event_id, run_id)).fetchone()
+        finally:
+            conn.close()
+        return row is not None
+
+    def asked_before(self, tenant_id: str, ticket_id: str, key: str) -> bool:
+        """A run has asked a person about this message. It reads the whole audit trail, as
+        ``health`` does; only a risky ticket of a helpdesk without notes needs it."""
+        conn = self._db.connect("default")
+        try:
+            row = conn.execute(_ASKED, (tenant_id, ticket_id, key)).fetchone()
         finally:
             conn.close()
         return row is not None

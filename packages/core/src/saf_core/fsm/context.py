@@ -56,6 +56,8 @@ class RunContext:
     #: The same for the deterministic rules: every decoding stage.
     rule_text: str = ""
     client_text: str = ""  # as ``rule_text``, customer messages only
+    #: Messages and notes of our own people. They may name a link or an article for a draft.
+    our_text: str = ""
     first_message: str = ""
     extracted_facts: list[str] = field(default_factory=list)  # e.g. "os: Windows 10"
     redactions: tuple[str, ...] = ()
@@ -99,6 +101,7 @@ class RunContext:
     decision: PolicyDecision | None = None
     write: WriteResult | None = None
     ledger_result: ExecutionResult | None = None  # Execution ledger step of the note
+    asked_key: str | None = None  # a person was asked about this message instead of a note
     human_review_reason: str | None = None  # AMBIGUOUS_WRITE_OUTCOME / PARTIAL_FAILURE
     outcome: LedgerOutcome = "FAILED"
     error_code: str | None = None

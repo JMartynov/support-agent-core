@@ -28,17 +28,20 @@ class StoredHumanQueue:
     store: CaseStore
     now: Callable[[], datetime] = utc_clock
 
-    async def queue_for_human_approval(self, request: HumanReviewRequest) -> None:
+    async def queue_for_human_approval(self, request: HumanReviewRequest) -> bool:
         if request.reason == DEAD_LETTER_REASON:
-            return  # health finds it by its run, which the request does not name
+            return True  # health finds it by its run, which the request does not name
         if request.reason in _UNCLEAR_NOTE:  # the id and the reason that health gives it
             new = NewCase(request.correlation_id, request.ticket_id, "unclear_note")
             with _logged(request):
                 self.store.open(new, "check", self.now())
-            return
+                return True
+            return False
         new = NewCase(_own_id(request), request.ticket_id, request.reason.lower())
         with _logged(request):
             self.store.open(new, "run", self.now())
+            return True
+        return False
 
     async def withdraw_human_review(self, request: HumanReviewRequest) -> None:
         unclear = request.reason in _UNCLEAR_NOTE

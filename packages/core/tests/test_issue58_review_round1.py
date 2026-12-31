@@ -109,7 +109,8 @@ def test_an_unreadable_ticket_reaches_a_person_on_the_first_delivery(
     def broken(*_args: Any) -> None:
         raise error(SECRET_TEXT)
 
-    monkeypatch.setattr(f"saf_core.fsm.runner.{where}", broken)
+    module = "ticket_text" if where == "read_body" else "runner"
+    monkeypatch.setattr(f"saf_core.fsm.{module}.{where}", broken)
     with caplog.at_level(logging.DEBUG):
         _deliver(harness, "ev1")
     code = "TICKET_PARSE_ERROR" if _is_parse_error(where, error) else "INTERNAL_ERROR"
@@ -142,7 +143,7 @@ def test_repeated_deliveries_write_one_note_and_a_repaired_run_still_answers(
         raise ValueError(SECRET_TEXT)
 
     with monkeypatch.context() as patch:
-        patch.setattr("saf_core.fsm.runner.read_body", broken)
+        patch.setattr("saf_core.fsm.ticket_text.read_body", broken)
         states = [harness.run("t1").final_state for _ in range(3)]
     assert states == ["DONE", "DONE", "DEAD_LETTER"]
     assert len(harness.notes("t1")) == 1
@@ -165,7 +166,7 @@ def test_a_queue_that_was_down_is_asked_at_the_next_delivery(
     async def down(_request: Any) -> None:
         raise ConnectionError("queue is down")
 
-    monkeypatch.setattr("saf_core.fsm.runner.read_body", broken)
+    monkeypatch.setattr("saf_core.fsm.ticket_text.read_body", broken)
     with monkeypatch.context() as patch:
         patch.setattr(queue, "queue_for_human_approval", down)
         harness.run("t1")

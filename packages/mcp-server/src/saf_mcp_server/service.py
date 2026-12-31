@@ -347,6 +347,8 @@ class TicketView:
     #: Everything the read tools may show of this ticket, normalised and masked: the thread,
     #: internal notes and attachment names (grounding evidence).
     evidence_text: str = field(repr=False)
+    #: What our own people wrote. A draft may take a link or an article from it.
+    our_text: str = field(default="", repr=False, kw_only=True)
     prompt_injection: bool
     correlation_id: str
     #: Why the rules do not see the whole ticket: a person decides. ``None``: they do.
@@ -404,6 +406,11 @@ class SessionEvidence:
         """A note may also rest on internal sources; a customer reply may not."""
         return "\n".join([self.for_ticket(ticket_id), *self.internal.get(ticket_id, ())])
 
+    def sources(self, ticket_id: str) -> str:
+        """Without the ticket: only what articles and internal sources said. A source may repeat a
+        text of the customer; nobody can tell that from its answer."""
+        return "\n".join([*self.knowledge, *self.internal.get(ticket_id, ())])
+
     def for_ticket(self, ticket_id: str) -> str:
         return "\n".join([*self.tickets.get(ticket_id, ()), *self.knowledge])
 
@@ -458,6 +465,7 @@ def _ticket_view(bundle: CanonicalTicketBundle, gateway: ToolGateway) -> TicketV
     stripped_thread = strip_pii("\n".join([f"Subject: {subject}", *thread]))
     notes = [f"[note] {read_body(bundle, e, RULES)}" for e in _human_notes(bundle)]
     files = [f"[attachment] {rule_text(a.filename)}" for a in bundle.attachments]
+    ours = [line for line, e in zip(thread, messages, strict=True) if e.kind == "staff"]
     signals = _signals(bundle)
     form = form_fields(bundle)
     fields = form_lines(form)
@@ -477,6 +485,7 @@ def _ticket_view(bundle: CanonicalTicketBundle, gateway: ToolGateway) -> TicketV
         client_text=signals.client_text,
         thread_text=stripped_thread.text,
         evidence_text=strip_pii("\n".join([stripped_thread.text, *fields, *notes, *files])).text,
+        our_text=strip_pii("\n".join([*ours, *notes])).text,
         prompt_injection=(
             signals.prompt_injection
             or signals.fields.prompt_injection

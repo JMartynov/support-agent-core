@@ -57,8 +57,8 @@ from ..gateway.gateway import (
     ToolGateway,
 )
 from ..gateway.rate_limiter import RateLimiter
-from ..guardrails.cut_text import PLAIN, RULES, TYPED, Reader, kinds_in, read_body, read_subject
-from ..guardrails.decoding import left_out, rule_text, shown
+from ..guardrails.cut_text import PLAIN, RULES, TYPED, kinds_in, read_subject
+from ..guardrails.decoding import left_out, rule_text
 from ..guardrails.pii_strip import mask, strip_pii
 from ..guardrails.quoted import quoted_text
 from ..guardrails.rule_text import FieldSignals, field_signals, for_rules
@@ -131,6 +131,15 @@ from .persistence import RunStore, sha256
 from .proposer import Proposer
 from .remember import remember
 from .states import FsmState
+from .ticket_text import (
+    all_lines,
+    draft_stop_topics,
+    entry_lines,
+    our_text,
+    shown_form,
+    shown_thread,
+    thread,
+)
 
 log = logging.getLogger(__name__)
 
@@ -140,27 +149,15 @@ S = FsmState
 Step = Awaitable[None] | None
 T = TypeVar("T")
 DEAD_LETTER_REASON = "DEAD_LETTER"
+NO_NOTES_REASON = "NO_INTERNAL_NOTES"
+#: The step that stands for the question to a person; it is never in the ledger.
+ASK_ACTION = "ask_person"
 
 
 def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
     """Marks the external note; stable for a repeated event."""
     digest = hashlib.sha256(f"{auth.tenant_id}:{event.ticket_id}:{event.event_id}".encode())
     return f"saf-{digest.hexdigest()[:24]}"
-
-
-def _entry_lines(bundle: CanonicalTicketBundle, reader: Reader) -> list[tuple[str, str]]:
-    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
-    entries = [e for e in bundle.entries if e.entry_id in people]
-    return [(e.kind, read_body(bundle, e, reader)) for e in entries]
-
-
-def _all_lines(bundle: CanonicalTicketBundle) -> list[tuple[str, str]]:
-    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
-    return [(e.kind, rule_text(e.body)) for e in bundle.entries if e.entry_id in people]
-
-
-def _thread(subject: str, lines: list[tuple[str, str]]) -> str:
-    return "\n".join([f"Subject: {subject}", *(f"[{k}] {t}" for k, t in lines)])
 
 
 class AgentRunner:
@@ -247,7 +244,7 @@ class AgentRunner:
         bundle = await self._guarded(
             auth.tenant_id, lambda: self.adapter.get_ticket_bundle(ticket_id)
         )
-        lines = _entry_lines(bundle, PLAIN)
+        lines = entry_lines(bundle, PLAIN)
         first = next((t for k, t in lines if k == "client"), "")
         self.dedup.record(auth.tenant_id, bundle, strip_pii(first).text)
 
@@ -381,22 +378,29 @@ class AgentRunner:
 
     async def _queue_event(
         self, ctx: RunContext, kind: str, reason: str, tenant_wide: bool = False
-    ) -> None:
-        """Ask a human (IDs only). The key is the same for every event of the ticket, so a customer
-        who writes ten more messages does not fill the queue. A failing queue is
-        logged: the closed run and ``saf-cli dlq list`` still show the event."""
+    ) -> bool:
+        """Ask a human (IDs only); ``False``: nobody was asked. The key is the same for
+        every event of the ticket, so a customer who writes ten more messages does not fill the
+        queue. A failing queue is logged: the closed run and ``saf-cli dlq list`` still show the
+        event."""
         tenant = ctx.auth.tenant_id
         anchor = "\n".join((kind, tenant) if tenant_wide else (kind, tenant, ctx.ticket_id))
         key = StepKey(tenant, hashlib.sha256(anchor.encode()).hexdigest(), 0)
         if self.human_queue is None:
-            log.error("no human queue configured: %s for run %s", reason, ctx.run_id)
-            return
+            log.error(
+                "no human queue configured: %s for run %s ticket=%s",
+                reason,
+                ctx.run_id,
+                ctx.ticket_id,
+            )
+            return False
         ticket = None if tenant_wide else ctx.ticket_id
         request = HumanReviewRequest(key, ctx.correlation_id, reason, ticket)
         try:
-            await self.human_queue.queue_for_human_approval(request)
+            return await self.human_queue.queue_for_human_approval(request) is not False
         except Exception as exc:  # noqa: BLE001 - the run is closed; never re-open it
             log.error("human queue failed for run %s: %s", ctx.run_id, type(exc).__name__)
+            return False
 
     def _gateway(
         self, auth: AuthContext, event: TicketEvent, ref: datetime, egress: EgressGuard | None
@@ -544,20 +548,21 @@ class AgentRunner:
         # Only the text normalisation of the ticket's own entries counts for the DLQ;
         # errors in our PII/injection/topic/SLA code below are defects (INTERNAL_ERROR).
         with parsing_ticket_data():
-            lines = _entry_lines(bundle, PLAIN)
-            typed = _entry_lines(bundle, TYPED)
-            rule_lines = _entry_lines(bundle, RULES)
+            lines = entry_lines(bundle, PLAIN)
+            typed = entry_lines(bundle, TYPED)
+            rule_lines = entry_lines(bundle, RULES)
             # The rules read everything there is, also the end of a cut text.
-            whole_lines = rule_lines if whole is bundle and gap is None else _all_lines(whole)
-        visible = shown(_thread(read_subject(bundle, SUBJECT), typed))
-        rules_read = strip_pii(_thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
+            whole_lines = rule_lines if whole is bundle and gap is None else all_lines(whole)
+        visible = shown_thread(read_subject(bundle, SUBJECT), typed)
+        rules_read = strip_pii(thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
         ctx.form = form_fields(bundle)
         ctx.fields_left_out = fields_left_out(bundle)
-        ctx.text = "\n".join([visible.text, *form_lines(ctx.form)])
+        ctx.text = "\n".join([visible.text, *shown_form(ctx.form)])
         ctx.rule_text = rules_read.text
         cut = kinds_in(ctx.text)  # masked before the cut
         ctx.redactions = tuple(dict.fromkeys([*visible.kinds, *rules_read.kinds, *cut]))
         client = [t for k, t in lines if k == "client"]
+        ctx.our_text = our_text(typed, rule_lines)
         ctx.first_message = strip_pii(client[0]).text if client else ""
         fields = field_signals(bundle)
         self._signals(ctx, whole, whole_lines)
@@ -727,9 +732,12 @@ class AgentRunner:
         caps = await self._capabilities()
         scope = ctx.bundle.acl_scope
         acl_mismatch = scope is not None and scope not in ctx.auth.acl_scopes
+        policy, draft = self.settings.policy, ctx.draft.text if ctx.draft else ""
+        brought = draft_stop_topics(draft, ctx.client_text, policy) if draft else []
         data = PolicyInput(
             topic=ctx.topic,
             detected_stop_topics=ctx.stop_topic_hits,
+            draft_stop_topics=tuple(t for t in brought if t not in ctx.stop_topic_hits),
             prompt_injection=ctx.prompt_injection,
             legal_or_billing_hold=ctx.bundle.is_legal_or_billing_hold,
             acl_scope_mismatch=acl_mismatch,
@@ -761,6 +769,8 @@ class AgentRunner:
         assert ctx.decision is not None
         if ctx.decision.action == "BLOCK":
             ctx.outcome = "SKIPPED"
+            if ctx.decision.risk_level != "LOW":  # no note can warn anybody
+                await self._ask_without_notes(ctx)
             return
         assert ctx.bundle is not None
         ledger_write = await self._ledger_write()
@@ -774,6 +784,17 @@ class AgentRunner:
             self._compute_sla(ctx)
             await self._policy(ctx)
             await ledger_write.execute(ctx, render_note(ctx))
+
+    async def _ask_without_notes(self, ctx: RunContext) -> None:
+        """Once for each message, as one note is written for each: a case that a person has closed
+        must not come back because of another event."""
+        key = step_key(ctx, ASK_ACTION)
+        ctx.human_review_reason = NO_NOTES_REASON
+        name = key.idempotency_key if key else None
+        if name and self.store.asked_before(ctx.auth.tenant_id, ctx.ticket_id, name):
+            return
+        if await self._queue_event(ctx, "no_notes", NO_NOTES_REASON):
+            ctx.asked_key = name  # a question that was lost is asked again
 
     async def _reconcile(self, ctx: RunContext) -> None:
         await (await self._ledger_write()).reconcile(ctx)

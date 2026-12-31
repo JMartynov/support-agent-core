@@ -25,7 +25,7 @@ from ..llm_router.contracts import (
     PAID_CALLS_REFUSED,
     PaidCallRefusedError,
 )
-from ..models import PolicyDecision
+from ..models import PolicyAction, PolicyDecision
 from .context import RunContext
 
 log = logging.getLogger(__name__)
@@ -92,9 +92,9 @@ def mark_prefix_leak(ctx: RunContext, exc: Exception) -> None:
 
 
 def degrade_to_human(decision: PolicyDecision, reason: str) -> PolicyDecision:
-    """``AUTO_INTERNAL_NOTE`` becomes ``HITL_PAUSE``; ``BLOCK`` (no note capability) stays."""
-    if decision.action == "BLOCK":
-        return decision
+    """``AUTO_INTERNAL_NOTE`` becomes ``HITL_PAUSE``; ``BLOCK`` (no note capability) stays, with the
+    reason and the risk that make the runner ask a person."""
     reasons = [r for r in decision.reasons if r != "internal_note_only"]
     risk = "MEDIUM" if decision.risk_level == "LOW" else decision.risk_level
-    return PolicyDecision(risk_level=risk, action="HITL_PAUSE", reasons=[*reasons, reason])
+    action: PolicyAction = "BLOCK" if decision.action == "BLOCK" else "HITL_PAUSE"
+    return PolicyDecision(risk_level=risk, action=action, reasons=[*reasons, reason])

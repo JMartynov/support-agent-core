@@ -474,6 +474,8 @@ class Acceptance:
         asked = without_claude.asks_for(note)
         if not without_claude.asks_rightly(note, step.field):
             result.problems.append(f"the automatic note does not ask as expected: {asked!r}")
+        if not without_claude.promise_withheld(note):
+            result.problems.append("the automatic note does not withhold a promise of a refund")
         what = f"An automatic run of the program, not the assistant, wrote on #{ticket.number}"
         result.events.append(f"{what}: {asked}")
         result.did(f"{what}: {asked}")

@@ -143,7 +143,7 @@ def test_every_rule_of_a_run_reads_a_reference_that_was_encoded_twice(
 
     evidence: list[str] = []
 
-    def verify(_proposal: Any, text: str) -> Any:
+    def verify(_proposal: Any, text: str, **_: Any) -> Any:
         evidence.append(text)
         return SimpleNamespace(passed=True)
 

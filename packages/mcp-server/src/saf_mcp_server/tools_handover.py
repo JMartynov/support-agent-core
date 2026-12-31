@@ -26,6 +26,7 @@ from saf_core.reliability.ledger import LedgerEntry
 from saf_core.replies import ReplyDesk, ReplyRefused
 
 from . import customer_memory
+from .evidence import draft_sources, session_evidence
 from .handover import (
     DRAFT_FAILED,
     DRAFT_HEADER,
@@ -51,7 +52,6 @@ from .tools_write import (
     finish_write,
     guarded,
     open_for_write,
-    session_evidence,
     write_note,
 )
 
@@ -191,7 +191,8 @@ async def _draft_lines(run: WriteRun, draft: HitlDraft, evidence: str) -> list[s
     fit = True if run.backend.handover_draft else await _person_may_send(run, draft)
     if fit is None:
         return [DRAFT_IN_CHAT]
-    if not (fit and draft_passes(draft, evidence, run.view.prompt_injection)):
+    sources = await draft_sources(run)
+    if not (fit and draft_passes(draft, evidence, sources, run.view.prompt_injection)):
         return [DRAFT_FAILED]
     return [f"{DRAFT_HEADER}\n{_clean(draft.draft_reply)}"]
 

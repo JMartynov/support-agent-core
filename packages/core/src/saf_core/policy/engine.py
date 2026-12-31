@@ -11,7 +11,8 @@ internal notes) + stop signals. The model's self-assessed confidence is never an
   → ``HITL_PAUSE`` (a warning internal note only, no reply, no status change);
 - final risk MEDIUM or HIGH (topic risk from configuration, unknown topic = ``default_risk``)
   → ``HITL_PAUSE`` with reason ``topic_risk:<LEVEL>``;
-- no internal-note capability → ``BLOCK`` (nothing is written);
+- a stop topic only in the model's draft (``draft_topic:<topic>``) → ``HITL_PAUSE`` as well;
+- no internal-note capability → ``BLOCK`` (nothing is written; above LOW the runner asks a person);
 - LOW risk without signals → ``AUTO_INTERNAL_NOTE``.
 """
 
@@ -40,6 +41,8 @@ class PolicyRules:
 class PolicyInput:
     topic: str | None = None
     detected_stop_topics: tuple[str, ...] = ()
+    #: Stop topics, or a gap of the rules, that only the model's draft brings in.
+    draft_stop_topics: tuple[str, ...] = ()
     prompt_injection: bool = False
     legal_or_billing_hold: bool = False
     acl_scope_mismatch: bool = False
@@ -65,6 +68,7 @@ def _signals(data: PolicyInput, rules: PolicyRules) -> list[tuple[str, RiskLevel
     hits: list[tuple[str, RiskLevel]] = [
         (f"stop_topic:{t}", "HIGH") for t in stop if t in rules.stop_topics
     ]
+    hits += [(f"draft_topic:{t}", "HIGH") for t in data.draft_stop_topics]
     checks: tuple[tuple[bool, str, RiskLevel], ...] = (
         *((gap in data.detected_stop_topics, gap, "HIGH") for gap in NOT_ALL_READ),
         (data.ticket_unreadable, TICKET_UNREADABLE, "HIGH"),
@@ -94,12 +98,13 @@ def decide(data: PolicyInput, rules: PolicyRules) -> PolicyDecision:
     for _, level in signals:
         risk = _max(risk, level)
     reasons = [reason for reason, _ in signals]
+    if risk != "LOW":
+        reasons = reasons or [f"topic_risk:{risk}"]
     if not data.can_write_notes:
         return PolicyDecision(
             risk_level=risk, action="BLOCK", reasons=[*reasons, "no_internal_notes"]
         )
     if risk != "LOW":
-        reasons = reasons or [f"topic_risk:{risk}"]
         return PolicyDecision(risk_level=risk, action="HITL_PAUSE", reasons=reasons)
     return PolicyDecision(
         risk_level=risk, action="AUTO_INTERNAL_NOTE", reasons=["internal_note_only"]

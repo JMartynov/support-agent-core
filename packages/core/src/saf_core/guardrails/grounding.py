@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from ..models import DraftReplyProposal, GroundingVerdict, HandoffCard
 from . import amounts
 from .amounts import AMOUNT
+from .folding import fold
 
 #: 10 or more parts joined by "-", at least one with a letter (see ``error_code``).
 LONG_CODE = (
@@ -103,6 +104,48 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
     return [e for e in entities if not is_known(e)]
 
 
+#: Links and the ids of articles and templates send the reader somewhere. "KB5005565" without a dash
+#: is none: updates of Windows are named like that.
+#: "_" of Markdown may stand in front, but "max_kb_per_file" names no article. Nothing has to stand
+#: in front of "https://". What stands before "@" is no host: "https://ours)@theirs" leads to them.
+_LINK = r"[^\s)>\]]+(?:[)>\]]+@\S*)?"
+_SOURCED = re.compile(
+    rf"(?:https?|ftp)://{_LINK}"
+    rf"|(?<!\w)_{{0,3}}(www\.{_LINK}|(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
+    re.I,
+)
+_DASHES = re.compile("[\u2010-\u2015\u2212]")
+_AFTER = ".,;:!?'\"`*_}|\\\u201c\u201d\u2019/"
+#: Where a link ends in quotes, Markdown, HTML, JSON or a list.
+_END = re.compile("['\"`*}|<\\\\\u201c\u201d\u2019\u00bb\u2013\u2014]|&quot;|,(?=https?:)")
+
+
+def _sourced(text: str) -> dict[str, str]:
+    """How each link and id is compared, and how it was written."""
+    found: dict[str, str] = {}
+    for reading in (text, _DASHES.sub("-", fold(text))):
+        for match in _SOURCED.finditer(reading):
+            value = (match[1] or match[0]).rstrip(_AFTER)
+            found.setdefault(re.sub(r"^https?://", "", value.lower()), value)
+    return found
+
+
+def _known(sources: str) -> set[str]:
+    """Also cut where a quote ends. Only here: in a draft the whole link has to be known, or it
+    could lead elsewhere behind the quote."""
+    keys = _sourced(_END.sub(" ", sources)) | _sourced(sources)
+    return set(keys)
+
+
+def unsourced(text: str, cited: Iterable[str], sources: str) -> list[str]:
+    """What a text for the customer may name only if our side did: a customer can make up a link or
+    an article, so the ticket alone does not prove it. ``sources``: articles, templates and
+    what our own people wrote."""
+    known = _known(sources)
+    named = [value for key, value in _sourced(text).items() if key not in known]
+    return list(dict.fromkeys([*named, *ungrounded(cited, sources)]))
+
+
 def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:
     if isinstance(proposal, DraftReplyProposal):
         cited = " ".join([*proposal.cited_kb_ids, *proposal.cited_template_ids])
@@ -111,10 +154,23 @@ def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:
 
 
 def verify(
-    proposal: DraftReplyProposal | HandoffCard, evidence: str, *, retried: bool = False
+    proposal: DraftReplyProposal | HandoffCard,
+    evidence: str,
+    *,
+    retried: bool = False,
+    sources: str | None = None,
 ) -> GroundingVerdict:
+    """``sources``: also ask ``unsourced`` about a draft. A hand-over is for colleagues and may
+    repeat what the customer named."""
     missing = ungrounded(extract_entities(proposal_text(proposal)), evidence)
     if isinstance(proposal, DraftReplyProposal):
+        if sources is not None:  # the evidence knows a link only as it was typed
+            known = _known(sources)
+            missing = [
+                e for e in missing if not _SOURCED.fullmatch(e) or _sourced(e).keys() - known
+            ]
         cited = [*proposal.cited_kb_ids, *proposal.cited_template_ids]
         missing += [c for c in ungrounded(cited, evidence) if c not in missing]
+        if sources is not None:
+            missing += [e for e in unsourced(proposal.text, cited, sources) if e not in missing]
     return GroundingVerdict(passed=not missing, ungrounded_entities=missing, retried=retried)

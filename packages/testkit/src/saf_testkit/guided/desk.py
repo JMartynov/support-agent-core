@@ -125,7 +125,8 @@ class NeedsPerson:
 @dataclass(frozen=True)
 class AutomaticNote:
     """An automatic run without Claude writes its note on the ticket of this message. ``field``: the
-    label of a filled form field. The note must not ask for it again."""
+    label of a filled form field. The note must not ask for it again. The run uses a made-up
+    model that promises a refund; the note must leave that out."""
 
     name: str
     field: str
