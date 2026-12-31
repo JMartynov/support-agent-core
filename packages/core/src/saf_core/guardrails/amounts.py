@@ -49,6 +49,8 @@ ANY_AMOUNT = re.compile(
     rf"|\b(?:{'|'.join(CODES + WORD_CODES)})\s?\d|\d\s?(?:{'|'.join(CODES + WORD_CODES)})\b",
     re.I,
 )
+_SPACES = re.compile(f"[{_SPACE}]")
+_NO_DIGIT = re.compile(r"\D")
 _GROUPS = re.compile(r"\d{1,3}(?:([.,'’])\d{3})(?:\1\d{3})*")
 
 
@@ -61,13 +63,13 @@ def _plain(whole: str) -> str | None:
     """The digits without the separators of thousands; ``None`` when they are not in groups."""
     if whole.isdigit():
         return whole
-    return re.sub(r"\D", "", whole) if _GROUPS.fullmatch(whole) else None
+    return _NO_DIGIT.sub("", whole) if _GROUPS.fullmatch(whole) else None
 
 
 def _value(number: str) -> str:
     """The same text for the same value, or the number as written when it can mean two things."""
     spaced = any(s in number for s in _SPACE)
-    text = re.sub(f"[{_SPACE}]", "", number)
+    text = _SPACES.sub("", number)
     at = max(text.rfind("."), text.rfind(","))
     whole, rest = (text[:at], text[at + 1 :]) if at >= 0 else (text, "")
     if at >= 0 and len(rest) > 2 and not spaced and "'" not in whole and "’" not in whole:
