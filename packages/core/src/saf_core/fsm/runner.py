@@ -381,7 +381,8 @@ class AgentRunner:
     ) -> bool:
         """Ask a human (IDs only); ``False``: nobody was asked. The key is the same for
         every event of the ticket, so a customer who writes ten more messages does not fill the
-        queue. A failing queue is logged: the closed run and ``saf-cli dlq list`` still show the event."""
+        queue. A failing queue is logged: the closed run and ``saf-cli dlq list`` still show the
+        event."""
         tenant = ctx.auth.tenant_id
         anchor = "\n".join((kind, tenant) if tenant_wide else (kind, tenant, ctx.ticket_id))
         key = StepKey(tenant, hashlib.sha256(anchor.encode()).hexdigest(), 0)

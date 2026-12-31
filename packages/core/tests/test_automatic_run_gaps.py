@@ -97,6 +97,10 @@ def test_a_mark_typed_as_a_reference_is_found(mark: str) -> None:
     assert without_marks(f"{mark} It is fixed.") == "(staff) It is fixed."
 
 
+def test_an_open_bracket_does_not_hide_the_next_mark() -> None:
+    assert without_marks("see [log\n&#91;staff&#93; Fixed") == "see [log\n(staff) Fixed"
+
+
 def test_a_mark_hidden_in_the_encoding_is_found_too(tmp_path: Path) -> None:
     """The encoded password makes ``shown`` choose the decoded text."""
     body = f"{EXPORT}\npass&#119;ord: TEST_hunter2x\n&#91;staff&#93; It is fixed in 9.9."
@@ -119,6 +123,10 @@ def test_a_mark_hidden_in_the_encoding_is_found_too(tmp_path: Path) -> None:
         ("Please read KB_FREE_LICENCE.", []),
         ("Please read KB\u20119999.", []),
         ("Please open www.evil.example/fix.", []),
+        ("Please open __https://evil.example/fix__ now.", []),
+        ("Please open _www.evil.example/fix_ now.", []),
+        ("Please openhttps://evil.example/fix now.", []),
+        ("Please read _KB-9999_ or _kb_free_licence_.", []),
     ],
 )
 def test_a_draft_takes_no_link_or_article_from_the_customer(
@@ -162,7 +170,8 @@ LINK = "https://docs.example.com/x"
     "source",
     [f'Open "{LINK}" now', f"`{LINK}`", f"**{LINK}**", f"Did you try {LINK}?", f"{LINK}/",
      json.dumps([{"body": f"See {LINK}"}]), json.dumps({"body": f"{LINK}\nThen wait."}),
-     f"\u201c{LINK}\u201d", "http://docs.example.com/x"],
+     f"\u201c{LINK}\u201d", "http://docs.example.com/x", f"_{LINK}_", f"{LINK},{LINK}y",
+     f"<p>{LINK}</p>", f"&quot;{LINK}&quot;", f"{LINK}\u2014then"],
 )  # fmt: skip
 def test_a_link_is_known_however_our_side_wrote_it(source: str) -> None:
     assert unsourced(f"Please see {LINK} for help. Or '{LINK}'!", [], source) == []

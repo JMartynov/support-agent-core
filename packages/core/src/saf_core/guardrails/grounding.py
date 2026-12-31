@@ -106,13 +106,16 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
 
 #: Links and the ids of articles and templates send the reader somewhere. "KB5005565" without a dash
 #: is none: updates of Windows are named like that.
+#: "_" of Markdown may stand in front, and nothing has to stand in front of "https://".
+_START = r"(?<![^\W_])"
 _SOURCED = re.compile(
-    r"\b(?:(?:https?|ftp)://|www\.)[^\s)>\]]+|\b(?:kb|tpl)_[a-z0-9_]+|\bKB-[A-Z0-9][A-Z0-9-]*", re.I
+    rf"(?:(?:https?|ftp)://|{_START}www\.)[^\s)>\]]+|{_START}(?:(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
+    re.I,
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
-_AFTER = ".,;:!?'\"`*}|\\\u201c\u201d\u2019/"
-#: Where a link ends in quotes, Markdown or JSON.
-_END = re.compile("['\"`*}|\\\\\u201c\u201d\u2019]")
+_AFTER = ".,;:!?'\"`*_}|\\\u201c\u201d\u2019/"
+#: Where a link ends in quotes, Markdown, HTML, JSON or a list.
+_END = re.compile("['\"`*}|<\\\\\u201c\u201d\u2019\u00bb\u2013\u2014]|&quot;|,(?=https?:)")
 
 
 def _sourced(text: str) -> dict[str, str]:
@@ -128,8 +131,8 @@ def _sourced(text: str) -> dict[str, str]:
 def _known(sources: str) -> set[str]:
     """Also cut where a quote ends. Only here: in a draft the whole link has to be known, or it
     could lead elsewhere behind the quote."""
-    keys = _sourced(sources)
-    return {*keys, *(_END.split(key)[0].rstrip(_AFTER) for key in keys)}
+    keys = _sourced(_END.sub(" ", sources)) | _sourced(sources)
+    return set(keys)
 
 
 def unsourced(text: str, cited: Iterable[str], sources: str) -> list[str]:
