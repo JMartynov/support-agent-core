@@ -18,7 +18,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from importlib.metadata import entry_points
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 from saf_adapter_sdk.setup import SETUPS_GROUP, Access, HelpdeskError, HelpdeskSetup
@@ -32,6 +32,7 @@ from .log import LOGGER, close_log, log_error, open_log
 from .steps import SetupError, Step
 
 LOG_LINES = 30
+T = TypeVar("T")
 
 
 def installed() -> dict[str, Any]:
@@ -112,11 +113,11 @@ class App:
     def _connect(self) -> None:
         say = self.terminal.say
         say("1 of 4  Connect the helpdesk")
-        access = self._access()
+        access = self._readable("account", self._access)
         say("\n2 of 4  Choose test tickets")
-        tickets = self._tickets(access)
+        tickets = self._readable("tickets", lambda: self._tickets(access))
         say("\n3 of 4  Rules")
-        rules = dict(self.helpdesk.rules(self.terminal, access))
+        rules = self._readable("statuses", lambda: self._rules(access))
         self._write(access, tickets, rules)
         say(f"  The rules are examples. Go through them later: {self.home.policy}")
 
@@ -170,16 +171,27 @@ class App:
                     f"Solve the point marked with X, then run: {command('setup')}",
                 )
 
-    def _tickets(self, access: Access) -> list[str]:
-        """The agent opens only these, whatever anybody asks it."""
+    def _readable(self, what: str, work: Callable[[], T]) -> T:
+        """The helpdesk can stop answering at any time, also after a good examination."""
         try:
-            choices = self.helpdesk.tickets(access)
+            return work()
         except HelpdeskError as error:
             self.terminal.show(error.finding)
             raise SetupError(
-                "the tickets cannot be read; nothing was stored",
+                f"the {what} cannot be read; nothing was stored",
                 f"Solve the point marked with X, then run: {command('setup')}",
             ) from None
+
+    def _rules(self, access: Access) -> dict[str, Any]:
+        """The person's own rules are never written again, so nothing is asked for them."""
+        if self.home.is_set_up and self.home.policy.exists():
+            self.terminal.say("  Your rules stay as they are.")
+            return dict(self.record().get("rules") or {})
+        return dict(self.helpdesk.rules(self.terminal, access))
+
+    def _tickets(self, access: Access) -> list[str]:
+        """The agent opens only these, whatever anybody asks it."""
+        choices = self.helpdesk.tickets(access)
         if not choices:
             self.terminal.say("  There is no ticket yet. Make a test ticket and run setup again.")
             return []

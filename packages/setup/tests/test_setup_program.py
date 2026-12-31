@@ -215,6 +215,41 @@ def test_ended_input_stops_the_setup(store: MemoryStore, monkeypatch: pytest.Mon
     assert store.kept == {}
 
 
+@pytest.mark.parametrize(("step", "what"), [("settled", "account"), ("rules", "statuses")])
+def test_a_helpdesk_that_stops_answering_stores_nothing(
+    store: MemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    step: str,
+    what: str,
+) -> None:
+    def stops(*_: object) -> None:
+        raise HelpdeskError(Finding("problem", "timeout", "FAKE too slow.", "Wait."))
+
+    monkeypatch.setattr(FakeSetup, step, stops)
+    type_in(monkeypatch, "", KEY, "2")
+
+    assert cli.main(["setup", "--without-claude"]) == 1
+
+    output = capsys.readouterr()
+    assert "FAKE too slow." in output.out
+    assert f"the {what} cannot be read; nothing was stored" in output.err
+    assert store.kept == {} and not Home.of("fake").is_set_up
+
+
+def test_a_second_setup_does_not_ask_for_the_rules_again(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = set_up(monkeypatch)
+    before = home.read_record()["rules"]
+    monkeypatch.setattr(FakeSetup, "rules", lambda *_: pytest.fail("asked again"))
+    type_in(monkeypatch, "y", "1")
+
+    assert cli.main(["setup", "--without-claude"]) == 0
+
+    assert home.read_record()["rules"] == before
+
+
 def test_a_second_setup_keeps_connection_rules_and_switch(
     store: MemoryStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
