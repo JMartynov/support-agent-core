@@ -186,6 +186,14 @@ def test_a_longer_link_than_ours_is_not_known(more: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "named", ["ERR-KB-12", "INV-KB-12", "https://docs.example.com)@evil.net/x"]
+)
+def test_ours_inside_of_something_else_is_not_ours(named: str) -> None:
+    ours = "See KB-12 at https://docs.example.com"
+    assert not verify(DraftReplyProposal(text=f"See {named} now."), ours, sources=ours).passed
+
+
+@pytest.mark.parametrize(
     "text",
     ["Remove the update KB5005565.", "It has 512 KB 2024.", "a KB.", "Set max_kb_per_file.",
      "LOG_KB_LIMIT", "tmp_tpl_dir", "cache_kb-1"],

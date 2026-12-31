@@ -107,10 +107,11 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
 #: Links and the ids of articles and templates send the reader somewhere. "KB5005565" without a dash
 #: is none: updates of Windows are named like that.
 #: "_" of Markdown may stand in front, but "max_kb_per_file" names no article. Nothing has to stand
-#: in front of "https://".
+#: in front of "https://". What stands before "@" is no host: "https://ours)@theirs" leads to them.
+_LINK = r"[^\s)>\]]+(?:[)>\]]+@\S*)?"
 _SOURCED = re.compile(
-    r"(?:https?|ftp)://[^\s)>\]]+"
-    r"|(?<!\w)_{0,3}(www\.[^\s)>\]]+|(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
+    rf"(?:https?|ftp)://{_LINK}"
+    rf"|(?<!\w)_{{0,3}}(www\.{_LINK}|(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
     re.I,
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
@@ -165,7 +166,9 @@ def verify(
     if isinstance(proposal, DraftReplyProposal):
         if sources is not None:  # the evidence knows a link only as it was typed
             known = _known(sources)
-            missing = [e for e in missing if not (keys := _sourced(e)) or keys.keys() - known]
+            missing = [
+                e for e in missing if not _SOURCED.fullmatch(e) or _sourced(e).keys() - known
+            ]
         cited = [*proposal.cited_kb_ids, *proposal.cited_template_ids]
         missing += [c for c in ungrounded(cited, evidence) if c not in missing]
         if sources is not None:
