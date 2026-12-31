@@ -133,6 +133,6 @@ def test_r2_3_partner_bad_entry_text_is_still_a_parse_error(
     def undecodable(*_: object) -> str:
         raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "FAKE_ invalid start byte")
 
-    monkeypatch.setattr("saf_core.fsm.runner.read_body", undecodable)
+    monkeypatch.setattr("saf_core.fsm.ticket_text.read_body", undecodable)
     out = run_sync(runner.run(TicketEvent(event_id="ev1", ticket_id="t_r2"), AUTH, REF))
     assert out.outcome == "FAILED" and out.error_code == "TICKET_PARSE_ERROR"
