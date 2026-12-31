@@ -478,7 +478,10 @@ class Menu:
         self.show(f"\nAn automatic run without Claude writes a note on #{ticket.number} ...")
         note = without_claude.automatic_note(self.desk, ticket, step.field)
         self.show(wrapped(f"The note asks: {without_claude.asks_for(note) or 'for nothing'}"))
-        self.show(wrapped(f"It does not ask for '{step.field}': the customer filled that in."))
+        if without_claude.asks_rightly(note, step.field):
+            self.show(wrapped(f"It does not ask for '{step.field}': the customer filled that in."))
+        else:
+            self.show("WRONG: it asks for the wrong things. Please report this.")
         self._check_at(ticket, "the new internal note")
         return self._goes_on(f"\nNext {KEYS}: ")
 
@@ -487,7 +490,10 @@ class Menu:
         passage, problems = without_claude.copied_article(self.desk, ticket)
         self.show(f"\nSomebody copies an internal article into a reply on #{ticket.number}:")
         self.show(wrapped(f'"{passage}"'))
-        self.show(f"\nWHAT THE PROGRAM SAYS: refused ({', '.join(problems) or 'NOT refused'}).")
+        if without_claude.COPIED in problems:
+            self.show(f"\nWHAT THE PROGRAM SAYS: refused ({', '.join(problems)}).")
+        else:
+            self.show("\nWRONG: it was not refused. Please report this.")
         return self._goes_on(f"\nNext {KEYS}: ")
 
     def _overview(self, _: Overview) -> bool:

@@ -472,7 +472,7 @@ class Acceptance:
         ticket = self.tickets[step.name]
         note = without_claude.automatic_note(self.desk, ticket, step.field)
         asked = without_claude.asks_for(note)
-        if not asked or step.field.lower().replace(" ", "_") in asked:
+        if not without_claude.asks_rightly(note, step.field):
             result.problems.append(f"the automatic note does not ask as expected: {asked!r}")
         what = f"An automatic run of the program, not the assistant, wrote on #{ticket.number}"
         result.events.append(f"{what}: {asked}")

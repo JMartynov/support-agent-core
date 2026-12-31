@@ -201,6 +201,19 @@ def test_every_amount_of_the_former_expression_is_still_found() -> None:
     assert found > 100
 
 
+@pytest.mark.parametrize(
+    ("text", "amounts"),
+    [
+        ("It costs 1,234.50 EUR.", ["1,234.50 EUR"]),
+        ("It costs $1,234, not less.", ["$1,234"]),
+        ("5 $ or 1.234,50 euros", ["5 $", "1.234,50 euros"]),
+        ("GBP 12 and 7 dollars", ["GBP 12", "7 dollars"]),
+    ],
+)
+def test_an_amount_is_read_whole(text: str, amounts: list[str]) -> None:
+    assert _found(_KINDS["amount"])(text) == amounts
+
+
 def test_audit_refuses_credentials_in_any_scheme() -> None:
     """Anchored at "://" now; every address the former expression found is still found."""
     former = re.compile(r"\b[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@", _I)

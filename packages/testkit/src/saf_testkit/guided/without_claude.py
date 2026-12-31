@@ -75,6 +75,12 @@ def asks_for(note: str) -> str:
     return next((line for line in note.splitlines() if ASKED in line), "")
 
 
+def asks_rightly(note: str, field: str) -> bool:
+    """For the missing thing, and not for what the customer filled in."""
+    asked = asks_for(note)
+    return bool(asked) and _name(field) not in asked
+
+
 def copied_article(desk: Desk, ticket: Ticket) -> tuple[str, list[str]]:
     """A passage of an internal article, and why a reply with it is refused. Nothing is stored."""
     with desk.approving():

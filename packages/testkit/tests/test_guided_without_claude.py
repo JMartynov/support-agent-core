@@ -15,7 +15,7 @@ from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_storage_sqlite import init_db
-from saf_testkit.guided import overview, unattended, without_claude
+from saf_testkit.guided import menu, overview, unattended, without_claude
 from saf_testkit.guided.desk import AutomaticNote, CopiedArticle, DemoError, Scene, Ticket
 
 TICKET = Ticket("t1", "101", "Export", "Alex", "It stops.")
@@ -100,3 +100,28 @@ def test_a_demo_without_such_an_article_says_so(desk: Any) -> None:
     desk.fill(_article("kb_in", INSIDE, "internal"), _article("kb_out", INSIDE, "public"))
     with pytest.raises(DemoError, match="no internal article"):
         without_claude.copied_article(desk, TICKET)
+
+
+def _shown(desk: Any, method: Any, step: Any) -> str:
+    said: list[str] = []
+    person = SimpleNamespace(
+        tickets={"a": TICKET},
+        desk=desk,
+        show=said.append,
+        _check_at=lambda *_: None,
+        _goes_on=lambda _: True,
+    )
+    assert method(person, step)
+    return " ".join("\n".join(said).split())
+
+
+def test_the_person_sees_what_really_happened(desk: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    desk.fill(_article("kb_in", INSIDE, "internal"))
+    note, copied = menu.Menu._automatic_note, menu.Menu._copied_article
+    assert "does not ask for 'Product'" in _shown(desk, note, AutomaticNote("a", "Product"))
+    assert "refused (internal_article_text" in _shown(desk, copied, CopiedArticle("a"))
+    monkeypatch.setattr(without_claude, "asks_rightly", lambda *_: False)
+    monkeypatch.setattr(without_claude, "automatic_note", lambda *_: "")
+    monkeypatch.setattr(without_claude, "copied_article", lambda *_: (INSIDE, []))
+    assert "WRONG" in _shown(desk, note, AutomaticNote("a", "Product"))
+    assert "WRONG" in _shown(desk, copied, CopiedArticle("a"))
