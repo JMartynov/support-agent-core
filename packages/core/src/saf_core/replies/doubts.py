@@ -69,15 +69,16 @@ RULE_MODULES = (
     "german_access_opened",
     "german_credentials",
     "german_named_risk",
-    "german_protection",
     "german_promises",
-    "german_unfit",
+    "german_protection",
     "german_text",
+    "german_unfit",
     "german_wording",
     "harmless_names",
+    "internal_articles",
     "language",
-    "login_state",
     "line_ends",
+    "login_state",
     "named_risk",
     "negated_promises",
     "other_customers",
@@ -91,6 +92,7 @@ RULE_MODULES = (
     "text_shape",
     "unfit_wording",
     "vpn_advice",
+    "word_runs",
 )
 
 

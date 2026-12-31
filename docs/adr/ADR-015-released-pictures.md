@@ -2,6 +2,7 @@
 
 - **Status:** Proposed. Works for test targets only.
 - **Date:** 2026-12-27
+- **Decide again:** when the privacy check is signed, and before pictures of real customers are used.
 - **Decided by the owner:** screenshots are off, because nobody has signed the privacy check; the release is built and tested with made-up
   pictures.
 - **Not decided by the owner:** everything marked as proposed below.

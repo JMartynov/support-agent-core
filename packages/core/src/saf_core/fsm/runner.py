@@ -38,6 +38,7 @@ from saf_storage_sqlite import Database
 
 from ..config import CoreSettings
 from ..dedup.engine import RULE_SUBJECT, SUBJECT, DedupEngine, clean_subject
+from ..form_fields import fields_left_out, form_fields, form_lines
 from ..gateway.circuit_breaker import CircuitBreakerRegistry
 from ..gateway.dlq import (
     TICKET_PARSE_ERROR,
@@ -48,6 +49,7 @@ from ..gateway.dlq import (
 )
 from ..gateway.echo_filter import EchoCheck, is_echo
 from ..gateway.egress import EgressGuard, EgressGuards
+from ..gateway.errors import ArticleSearchFailedError, RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import (
     GatewayError,
     SessionScope,
@@ -58,7 +60,6 @@ from ..gateway.rate_limiter import RateLimiter
 from ..guardrails.cut_text import PLAIN, RULES, TYPED, Reader, kinds_in, read_body, read_subject
 from ..guardrails.decoding import left_out, rule_text, shown
 from ..guardrails.pii_strip import mask, strip_pii
-from ..guardrails.prompt_boundary import detect_prompt_injection
 from ..guardrails.quoted import quoted_text
 from ..guardrails.rule_text import FieldSignals, field_signals, for_rules
 from ..guardrails.sla_math import (
@@ -101,6 +102,7 @@ from ..reliability import (
 from ..reliability.reconciler import SleepFn
 from ..reliability.sent_replies import with_own_replies_marked
 from ..telemetry.otel import SpanRecorder, pseudonymous_ref
+from ..ticket_rules import agreed_topic, has_hidden_instructions, without_own_notes
 from .context import RunContext
 from .degrade import (
     HUMAN_REASONS,
@@ -109,7 +111,10 @@ from .degrade import (
     mark_ai_unavailable,
     mark_paid_refused,
     mark_prefix_leak,
+    mark_switched_off,
+    mark_time_up,
 )
+from .evidence import of_article
 from .flags import configured_flags, customer_flags
 from .ledger_write import (
     UNREADABLE_ACTION,
@@ -121,7 +126,7 @@ from .ledger_write import (
     note_request,
     step_key,
 )
-from .note import render_note
+from .note import SEARCH_FAILED, render_note
 from .persistence import RunStore, sha256
 from .proposer import Proposer
 from .remember import remember
@@ -144,12 +149,14 @@ def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
 
 
 def _entry_lines(bundle: CanonicalTicketBundle, reader: Reader) -> list[tuple[str, str]]:
-    entries = [e for e in bundle.entries if not e.is_agent_action]
+    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
+    entries = [e for e in bundle.entries if e.entry_id in people]
     return [(e.kind, read_body(bundle, e, reader)) for e in entries]
 
 
 def _all_lines(bundle: CanonicalTicketBundle) -> list[tuple[str, str]]:
-    return [(e.kind, rule_text(e.body)) for e in bundle.entries if not e.is_agent_action]
+    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
+    return [(e.kind, rule_text(e.body)) for e in bundle.entries if e.entry_id in people]
 
 
 def _thread(subject: str, lines: list[tuple[str, str]]) -> str:
@@ -544,7 +551,10 @@ class AgentRunner:
             whole_lines = rule_lines if whole is bundle and gap is None else _all_lines(whole)
         visible = shown(_thread(read_subject(bundle, SUBJECT), typed))
         rules_read = strip_pii(_thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
-        ctx.text, ctx.rule_text = visible.text, rules_read.text
+        ctx.form = form_fields(bundle)
+        ctx.fields_left_out = fields_left_out(bundle)
+        ctx.text = "\n".join([visible.text, *form_lines(ctx.form)])
+        ctx.rule_text = rules_read.text
         cut = kinds_in(ctx.text)  # masked before the cut
         ctx.redactions = tuple(dict.fromkeys([*visible.kinds, *rules_read.kinds, *cut]))
         client = [t for k, t in lines if k == "client"]
@@ -555,7 +565,9 @@ class AgentRunner:
         quoted = quoted_text(whole)
         self._add_stop_topics(ctx, quoted)
         rules = self.settings.sla_rules()
-        ctx.extracted_facts = extract_facts(ctx.rule_text, rules)
+        ctx.extracted_facts = extract_facts(
+            "\n".join([ctx.rule_text, *form_lines(ctx.form)]), rules
+        )
         read = (ctx.rule_text, ctx.client_text, fields.text, quoted)
         if not all(text_rules_complete(t, rules) for t in read):
             gap = gap or TEXT_RULE_LIMIT
@@ -567,20 +579,14 @@ class AgentRunner:
     ) -> None:
         """Topics, stop topics, injection and credentials: from the whole ticket, not the part
         that fits the size cap."""
-        # Only customer and staff text: the agent's own notes quote drafts and must not trip
-        # the injection detector on later events.
-        own = [e.body for e in whole.entries if not e.is_agent_action]
-        raw = "\n".join([whole.subject, *own])
         client = [t for k, t in lines if k == "client"]
         stripped = strip_pii("\n".join([rule_text(clean_subject(whole.subject)), *client]))
         ctx.client_text = stripped.text
-        headers = "\n".join(map(left_out, own))
+        headers = "\n".join(left_out(body) for _, body in without_own_notes(whole))
         kinds = [*ctx.redactions, *stripped.kinds, *strip_pii(headers).kinds]
         ctx.redactions = tuple(dict.fromkeys(kinds))
-        ctx.prompt_injection = any(
-            detect_prompt_injection(t)
-            for t in (raw, headers, ctx.text, ctx.rule_text, ctx.client_text)
-        )
+        read = (ctx.text, ctx.rule_text, ctx.client_text)
+        ctx.prompt_injection = has_hidden_instructions(whole, read)
         keywords = self.settings.policy.topic_keywords
         stop = self.settings.policy.stop_topics_high
         ctx.stop_topic_hits = detect_stop_topics(ctx.client_text, keywords, stop)
@@ -605,7 +611,8 @@ class AgentRunner:
     def _kill_switch(self, ctx: RunContext) -> None:
         """Step 4 CHECK_KILL_SWITCH_AND_DEGRADE: the hot-reloaded switch is read for
         every run; AI off means 0 model calls and deterministic enrichment only."""
-        ctx.ai_enabled = self.llm is not None and self._ai_enabled(ctx.auth.tenant_id)
+        ctx.still_on = lambda: self._ai_enabled(ctx.auth.tenant_id)
+        ctx.ai_enabled = self.llm is not None and ctx.still_on()
         if not ctx.ai_enabled:
             ctx.degraded_mode = KILL_SWITCH_MODE
 
@@ -621,6 +628,12 @@ class AgentRunner:
         AI_UNAVAILABLE; the ticket continues deterministically to a human."""
         try:
             await step()
+        except SwitchedOffError as exc:
+            mark_switched_off(ctx, exc)
+            self._compute_sla(ctx)
+        except RunTimeUpError as exc:
+            mark_time_up(ctx, exc)
+            self._compute_sla(ctx)
         except PaidCallRefusedError as exc:  # Nothing was sent
             mark_paid_refused(ctx, exc)
             self._compute_sla(ctx)
@@ -633,21 +646,30 @@ class AgentRunner:
 
     async def _investigate(self, ctx: RunContext) -> None:
         try:
-            hits: list[KnowledgeHit] = await ctx.gateway.read(
-                "search_verified_knowledge", {"query": ctx.client_text}
-            )
-            ctx.show_articles(hits)
-            ctx.kb_hits, ctx.kb_readable = hits, ctx.gateway.readable_articles()
-            ctx.evidence += [mask(f"{h.kb_id}: {h.title}. {h.body}") for h in hits]  # ADR-010
+            await self._search_articles(ctx)
             templates = await ctx.gateway.read("list_templates")
             ctx.template_ids = [t.template_id for t in templates]
             ctx.evidence += [mask(f"template {t.template_id}: {t.title}") for t in templates]
             if ctx.ai_active:
                 rounds = self.settings.max_investigation_rounds
                 await self._model_step(ctx, lambda: self._proposer(ctx).investigate(ctx, rounds))
-        except ToolBudgetExceededError:
-            ctx.budget_exceeded, ctx.error_code = True, "TOOL_BUDGET_EXCEEDED"
+        except ToolBudgetExceededError as exc:
+            ctx.budget_exceeded, ctx.error_code = True, exc.code
         self._compute_sla(ctx)
+
+    async def _search_articles(self, ctx: RunContext) -> None:
+        try:
+            hits: list[KnowledgeHit] = await ctx.gateway.read(
+                "search_verified_knowledge", {"query": ctx.client_text}
+            )
+            ctx.kb_readable = ctx.gateway.readable_articles()
+        except ArticleSearchFailedError as exc:
+            ctx.kb_search_failed, ctx.error_code = True, exc.code
+            ctx.evidence.append(SEARCH_FAILED)
+            return
+        ctx.show_articles(hits)
+        ctx.kb_hits = hits
+        ctx.evidence += [of_article(h.kb_id, h.title, h.body) for h in hits]
 
     def _proposer(self, ctx: RunContext) -> Proposer:
         assert self.llm is not None
@@ -662,6 +684,7 @@ class AgentRunner:
             topic=ctx.topic,
             text=ctx.client_text,
             reference_time=ctx.reference_time,
+            form=ctx.form,
         )
         ctx.sla = calculate_sla_and_rules(data, self.settings.sla_rules())
 
@@ -674,6 +697,8 @@ class AgentRunner:
         if ctx.triage is None:
             ctx.invalid_proposal, ctx.error_code = True, "INVALID_PROPOSAL_SCHEMA"
             return
+        rules = self.settings.policy_rules()
+        ctx.agreed_topic = agreed_topic(ctx.guessed_topic, ctx.triage.topic, rules)
         self._compute_sla(ctx)  # the topic decides the mandatory-field checklist
         ctx.draft = await proposer.draft(ctx)
         handoff_required = ctx.triage.needs_handoff or ctx.escalated
@@ -742,7 +767,13 @@ class AgentRunner:
         if step_key(ctx) is None:  # no customer/staff entry left in the trimmed bundle
             await ledger_write.nothing_to_answer(ctx)
             return
-        await ledger_write.execute(ctx, render_note(ctx))
+        try:
+            await ledger_write.execute(ctx, render_note(ctx))
+        except SwitchedOffError as exc:  # nothing was sent: the note goes without the model's text
+            mark_switched_off(ctx, exc)
+            self._compute_sla(ctx)
+            await self._policy(ctx)
+            await ledger_write.execute(ctx, render_note(ctx))
 
     async def _reconcile(self, ctx: RunContext) -> None:
         await (await self._ledger_write()).reconcile(ctx)
@@ -802,6 +833,8 @@ class AgentRunner:
             "kb_ids": [h.kb_id for h in ctx.kb_hits],
             "kb_found": None if ctx.kb_readable is None else len(ctx.kb_hits),
             "kb_readable": ctx.kb_readable,
+            **({"kb_search_failed": True} if ctx.kb_search_failed else {}),
+            **({"fields_left_out": ctx.fields_left_out} if ctx.fields_left_out else {}),
             "redaction_kinds": list(ctx.redactions),
             "ungrounded_entity_hashes": [
                 sha256(e)[:16] for e in (grounding.ungrounded_entities if grounding else [])

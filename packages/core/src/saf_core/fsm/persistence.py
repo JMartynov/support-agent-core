@@ -1,7 +1,6 @@
 """Run bookkeeping in SQLite: ``workflow_runs`` progress, the execution ledger and the audit trail.
 
-Mode A writes use ``saf_core.reliability.ExecutionLedger``; ``ledger_pending`` / ``ledger_status``
-remain for the MCP Mode B write tools until they move to the shared ledger.
+Every write goes through ``saf_core.reliability.ExecutionLedger``.
 
 Only IDs, labels, counts and hashes are stored (Zero-PII, ADR-010). ``workflow_runs`` has no
 update helper in storage-sqlite yet, so progress updates use one parameterised statement here.
@@ -16,10 +15,7 @@ from typing import Any
 
 from saf_storage_sqlite import (
     Database,
-    IdempotencyPayloadMismatchError,
-    insert_ledger_step,
     insert_workflow_run,
-    update_ledger_status,
 )
 
 from ..reliability.audit_trail import AuditTrailWriter
@@ -90,36 +86,6 @@ class RunStore:
         finally:
             conn.close()
         return row is not None
-
-    def ledger_pending(self, tenant_id: str, key: str, correlation_id: str) -> None:
-        conn = self._db.connect("ledger")
-        try:
-            insert_ledger_step(
-                conn,
-                tenant_id=tenant_id,
-                idempotency_key=key,
-                step_index=0,
-                payload_hash=sha256(f"{correlation_id}:internal_note"),
-                correlation_id=correlation_id,
-            )
-        except IdempotencyPayloadMismatchError:
-            pass  # same key, other payload: the correlation check still prevents a 2nd note
-        finally:
-            conn.close()
-
-    def ledger_status(self, tenant_id: str, key: str, status: str, note_id: str | None) -> None:
-        conn = self._db.connect("ledger")
-        try:
-            update_ledger_status(
-                conn,
-                tenant_id=tenant_id,
-                idempotency_key=key,
-                step_index=0,
-                status=status,
-                external_result_ref=note_id,
-            )
-        finally:
-            conn.close()
 
     def audit(
         self,

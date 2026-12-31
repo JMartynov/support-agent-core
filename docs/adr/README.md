@@ -4,6 +4,8 @@ ADR-001 to ADR-010 were made in the architecture baseline v2.1, section 9.6. Tha
 so their original wording, date, context and rejected alternatives are **not known here**. The summaries below say only
 what the tickets and the code show. When the baseline is at hand, compare them with it.
 
+Each record names its status, its date and, in "Decide again", the event after which the decision has to be looked at once more.
+
 | ADR | Subject | Where the text is |
 | --- | --- | --- |
 | 001 – 010 | See below | Summaries on this page |
@@ -12,6 +14,7 @@ what the tickets and the code show. When the baseline is at hand, compare them w
 | 013 | Customer replies after a person's approval | [ADR-013](ADR-013-customer-replies.md) |
 | 014 | Daily limit for paid model calls | [ADR-014](ADR-014-daily-money-limit.md) |
 | 015 | One picture for Claude after a person's release | [ADR-015](ADR-015-released-pictures.md) |
+| 016 | What every run checks, and when it stops | [ADR-016](ADR-016-what-both-ways-check.md) |
 
 Values marked [proposed] in a record or in the code are not confirmed by the project's owner yet. "The rules" below are the
 project's early development rules; they are not published, and this page says what they decided.

@@ -22,12 +22,13 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from saf_storage_sqlite import Database, delete_subject_data
 
+from ..dedup.engine import person_mark
 from .blob_pending import add_pending
 from .blobs import BlobDeletion, BlobStore, blob_key
 from .clock import checkpoint, iso, opened, write_transaction
@@ -43,6 +44,10 @@ BlobCleanupHook = Callable[[Sequence[str]], None]
 
 #: Tables ``delete_subject_data`` erases, in report order.
 SUBJECT_TABLES = ("message_dag", "case_summaries", "customer_facts", "knowledge_chunks")
+#: The marks that find duplicates hold no text, but each belongs to one person's ticket.
+_OF_PERSON = "tenant_id = ? AND substr(bucket, 1, ?) = ?"
+#: They compare tickets of a few hours. After this time they serve nothing [proposed].
+MARKS_KEPT = timedelta(days=30)
 _BLOB_TABLES = ("message_dag", "case_summaries")
 _EXPIRED = "expires_at IS NOT NULL AND julianday(expires_at) <= julianday(?)"
 
@@ -55,11 +60,13 @@ class PurgeReport:
     blobs: BlobDeletion | None = None
     recorded: tuple[str, ...] = ()  # names recorded as pending (with a blob store)
     errors: tuple[str, ...] = ()  # labels of failures after the commit
+    marks: int = 0
 
     def as_dict(self) -> dict[str, object]:
         return {
             "message_dag": self.messages,
             "case_summaries": self.summaries,
+            "ticket_shadow": self.marks,
             "blob_refs": self.blob_refs,
             "blob_files": self.blobs.as_dict() if self.blobs else None,
             "errors": list(self.errors),
@@ -153,11 +160,25 @@ def _delete_expired(conn: sqlite3.Connection, tenant_id: str, at: str) -> list[i
     ]
 
 
+def _delete_old_marks(conn: sqlite3.Connection, tenant_id: str, end: datetime) -> int:
+    """By the creation of the ticket. One without a readable time goes too."""
+    old = "COALESCE(julianday(external_updated_at) <= julianday(?), 1)"
+    where = f"tenant_id = ? AND {old}"
+    values = (tenant_id, iso(end))
+    return conn.execute(f"DELETE FROM ticket_shadow WHERE {where}", values).rowcount  # noqa: S608
+
+
+def _person(tenant_id: str, subject_ref: str) -> tuple[str, int, str]:
+    mark = person_mark(subject_ref)
+    return tenant_id, len(mark), mark
+
+
 def purge_expired(
     db: Database,
     tenant_id: str,
     now: datetime,
     cleanup: BlobCleanupHook | BlobStore | None = None,
+    marks_kept: timedelta = MARKS_KEPT,
 ) -> PurgeReport:
     """Delete the tenant's expired working and episodic memory. With a ``BlobStore``
     the blob names are recorded as pending in the same transaction (``clean_blobs`` removes
@@ -171,13 +192,15 @@ def purge_expired(
             if store is not None:
                 add_pending(conn, tenant_id, store, refs)
             counts = _delete_expired(conn, tenant_id, at)
+            marks = _delete_old_marks(conn, tenant_id, now - marks_kept)
         orphaned, errors = _orphaned_after_commit(conn, refs)
     if store is not None:
         recorded = tuple(sorted(refs))
-        return PurgeReport(counts[0], counts[1], len(orphaned), recorded=recorded, errors=errors)
+        report = PurgeReport(counts[0], counts[1], len(orphaned), recorded=recorded, errors=errors)
+        return replace(report, marks=marks)
     if orphaned and callable(cleanup):
         cleanup(orphaned)  # after the commit: a failed hook never resurrects rows
-    return PurgeReport(counts[0], counts[1], len(orphaned), errors=errors)
+    return PurgeReport(counts[0], counts[1], len(orphaned), errors=errors, marks=marks)
 
 
 def _orphaned_after_commit(
@@ -204,6 +227,10 @@ def count_subject(conn: sqlite3.Connection, tenant_id: str, subject_ref: str) ->
         for table in SUBJECT_TABLES
     }
     counts["feedback_events"] = len(linked_feedback(conn, tenant_id, subject_ref))
+    marks = f"SELECT COUNT(*) FROM ticket_shadow WHERE {_OF_PERSON}"  # noqa: S608
+    counts["ticket_shadow"] = int(
+        conn.execute(marks, _person(tenant_id, subject_ref)).fetchone()[0]
+    )
     return counts
 
 
@@ -252,5 +279,9 @@ def erase_subject_rows(
             candidates = queue_candidates(conn, tenant_id, subject_ref) | exported
             delete_subject_data(conn, tenant_id, subject_ref)  # caller's transaction
             erase_feedback(conn, tenant_id, feedback)
+            conn.execute(
+                f"DELETE FROM ticket_shadow WHERE {_OF_PERSON}",  # noqa: S608
+                _person(tenant_id, subject_ref),
+            )
         errors = _after_commit(conn)
     return ErasedRows(counts, len(refs), sorted(refs), candidates, staging_files, errors)

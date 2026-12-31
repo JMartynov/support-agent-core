@@ -7,6 +7,7 @@ retry with the schema error as feedback; a second failure returns ``None`` (→ 
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -17,9 +18,9 @@ from pydantic import BaseModel, ValidationError
 from saf_adapter_sdk import AdapterError
 
 from ..gateway.circuit_breaker import CircuitOpenError
+from ..gateway.errors import ArticleSearchFailedError, RunTimeUpError, SwitchedOffError
 from ..gateway.gateway import ToolNotAllowedError
 from ..guardrails import grounding
-from ..guardrails.pii_strip import mask
 from ..guardrails.sla_math import waiting_values
 from ..llm_router.prompts import DynamicContext, StaticPrompt, build_request, left_out_line
 from ..llm_router.router import LLMClient, LLMRequest, LLMResponse, Purpose, failed_attempts
@@ -32,10 +33,14 @@ from ..models import (
 )
 from ..telemetry.otel import Span, SpanRecorder
 from .context import RunContext
+from .evidence import of_tool
+from .note import SEARCH_FAILED
 
 log = logging.getLogger(__name__)
 M = TypeVar("M", bound=BaseModel)
 Grounded = DraftReplyProposal | HandoffCard
+#: No model call is started with less time than this.
+SHORTEST_CALL_SEC = 5.0
 #: System hint added when the model repeats an identical read (served from the session cache).
 LOOP_WARNING_HINT = (
     "loop_warning: {tool} was already called with the same arguments and its result is above; "
@@ -97,6 +102,21 @@ class Proposer:
         self._account = account_ref
 
     # ------------------------------------------------------------------ model call
+    async def _answer(self, ctx: RunContext, request: LLMRequest) -> LLMResponse:
+        """One request, only while the AI is on, and never longer than the run may still take."""
+        if not ctx.still_on():
+            raise SwitchedOffError("the AI was switched off during the run")
+        left = ctx.gateway.seconds_left()
+        if left < min(SHORTEST_CALL_SEC, ctx.gateway.budget.wall_clock_sec / 10):
+            raise RunTimeUpError("too little time left for a model call")
+        try:
+            async with asyncio.timeout(left) as limit:
+                return await self._llm.complete(replace(request, tenant_id=ctx.auth.tenant_id))
+        except TimeoutError:
+            if limit.expired():
+                raise RunTimeUpError("the model did not answer within the time left") from None
+            raise
+
     async def _call(self, ctx: RunContext, request: LLMRequest) -> str:
         with self._recorder.span(
             "saf.llm",
@@ -106,7 +126,7 @@ class Proposer:
             operation="chat",
         ) as span:
             try:
-                response = await self._llm.complete(replace(request, tenant_id=ctx.auth.tenant_id))
+                response = await self._answer(ctx, request)
             except Exception as exc:
                 ctx.model_calls.failed_attempts += failed_attempts(exc)
                 raise
@@ -197,11 +217,15 @@ class Proposer:
         for call in calls:
             try:
                 result = await self._read(ctx, call)
+            except ArticleSearchFailedError:
+                ctx.kb_search_failed = True
+                ctx.evidence.append(SEARCH_FAILED)
+                continue
             except (ToolNotAllowedError, AdapterError, CircuitOpenError):
                 ctx.tool_call_refused = True
                 return False
             assert call is not None
-            ctx.evidence.append(_evidence_text(call[0], result))
+            ctx.evidence.append(of_tool(call[0], result))
             if isinstance(result, list):
                 ctx.show_articles([hit for hit in result if isinstance(hit, KnowledgeHit)])
             if ctx.gateway.loop_warning:  # LoopCutoff hint
@@ -282,15 +306,3 @@ def _tool_call(raw: object) -> ToolCall | None:
 
 def _scalar_arg(key: object, value: object) -> bool:
     return isinstance(key, str) and isinstance(value, str | int | float | bool)
-
-
-def _evidence_text(tool: str, result: Any) -> str:
-    """Tool output as PII-stripped text, capped at 4,000 characters."""
-    if isinstance(result, list):
-        items = [r.model_dump() if isinstance(r, BaseModel) else r for r in result]
-        raw = json.dumps(items, default=str)
-    elif isinstance(result, BaseModel):
-        raw = result.model_dump_json()
-    else:
-        raw = str(result)
-    return f"{tool}: {mask(raw)[:4000]}"

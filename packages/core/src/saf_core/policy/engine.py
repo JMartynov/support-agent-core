@@ -56,6 +56,10 @@ def _max(a: RiskLevel, b: RiskLevel) -> RiskLevel:
     return a if _RANK[a] >= _RANK[b] else b
 
 
+def riskier(a: RiskLevel, b: RiskLevel) -> bool:
+    return _RANK[a] > _RANK[b]
+
+
 def _signals(data: PolicyInput, rules: PolicyRules) -> list[tuple[str, RiskLevel]]:
     stop = sorted({*data.detected_stop_topics, *([data.topic] if data.topic else [])})
     hits: list[tuple[str, RiskLevel]] = [
@@ -77,7 +81,7 @@ def _signals(data: PolicyInput, rules: PolicyRules) -> list[tuple[str, RiskLevel
 
 
 def topic_risk(topic: str | None, rules: PolicyRules) -> RiskLevel:
-    if topic is None:
+    if topic is None:  # ADR-016, decision 11: only an internal note, and other signals still count
         return "LOW"
     if topic in rules.stop_topics:
         return "HIGH"

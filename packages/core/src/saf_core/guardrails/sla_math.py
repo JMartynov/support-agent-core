@@ -87,6 +87,8 @@ class SlaInput:
     topic: str | None
     text: str  # normalized, PII-stripped customer text
     reference_time: datetime
+    #: Label and value of the form fields that the customer filled in, masked.
+    form: Sequence[tuple[str, str]] = ()
 
 
 def _minutes(start: datetime, end: datetime) -> int:
@@ -233,12 +235,42 @@ def client_requested_wait(text: str, markers: Sequence[str]) -> bool:
     return any(match is not None for match in _scan(text, markers).matches)
 
 
-def missing_fields(text: str, topic: str | None, rules: SlaRules) -> list[str]:
-    """Mandatory fields of the topic that the text does not mention: one consolidated list."""
+#: What a form holds when nobody has answered, without the signs around it.
+_NOT_GIVEN = frozenset(
+    (
+        "",
+        "n/a",
+        "na",
+        "none selected",
+        "tbd",
+        "unknown",
+        "unbekannt",
+        "select",
+        "please select",
+        "please choose",
+        "bitte wählen",
+        "bitte auswählen",
+    )
+)
+_AROUND = " \t\r\n.-\u2013\u2014\u2026?*<>[]()"
+
+
+def _is_given(value: str) -> bool:
+    return value.strip(_AROUND).lower() not in _NOT_GIVEN
+
+
+def missing_fields(
+    text: str, topic: str | None, rules: SlaRules, form: Sequence[tuple[str, str]] = ()
+) -> list[str]:
+    """Mandatory fields of the topic that neither the text nor the form mentions: one consolidated
+    list."""
+    given = [(label, value) for label, value in form if _is_given(value)]
+    text = "\n".join([text, *(f"{label}: {value}" for label, value in given)])
     required = rules.mandatory_fields.get(topic or "", ())
     known = {name: rules.field_patterns[name] for name in required if name in rules.field_patterns}
     matches = _scan(text, tuple(known.values())).matches
     found = {name for name, match in zip(known, matches, strict=True) if match is not None}
+    found |= {name for name in required if any(_is_label(label, name) for label, _ in given)}
     found |= stated_as_none(text, [name for name in required if name not in found])
     return [name for name in required if name not in found]
 
@@ -264,6 +296,11 @@ def _names(words: str, name: str) -> bool:
     if _same_words(spoken[: len(parts)], parts):
         return True
     return parts[0] == "error" and _same_words(spoken[:1], ["error"])
+
+
+def _is_label(label: str, name: str) -> bool:
+    words = re.findall(r"\w+", label.lower().replace("_", " "))
+    return _same_words(words, name.lower().split("_"))
 
 
 def _same_words(spoken: list[str], parts: list[str]) -> bool:
@@ -294,5 +331,5 @@ def calculate_sla_and_rules(data: SlaInput, rules: SlaRules) -> SlaFacts:
         is_vip=vip,
         sales_follow_up_candidate=discovery,
         is_legal_or_billing_hold=data.bundle.is_legal_or_billing_hold,
-        missing_fields=missing_fields(data.text, data.topic, rules),
+        missing_fields=missing_fields(data.text, data.topic, rules, data.form),
     )

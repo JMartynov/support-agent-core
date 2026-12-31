@@ -310,6 +310,7 @@ def test_tc_15_07_gdpr_dry_run_then_confirm(
             "customer_facts": 1,
             "knowledge_chunks": 1,
             "feedback_events": 0,
+            "ticket_shadow": 0,
         }
         assert "subj_A" not in out and "@" not in out  # counters only
         assert count(db, "message_dag", "subj_A") == 1 and (blobs / "subj_A.bin").exists()

@@ -330,6 +330,15 @@ def test_the_client_cannot_widen_its_access(h: SearchHarness, name: str) -> None
     assert "Refused" in h.error(**{name: "board"})
 
 
+def test_a_refused_argument_is_logged_without_its_text(
+    h: SearchHarness, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert "Refused" in h.error(**{"FAKE_secret_name": "FAKE_secret_value"})
+    lines = [r.getMessage() for r in caplog.records if "refused a tool call" in r.getMessage()]
+    assert len(lines) == 1 and "tool=find_tickets arguments=1" in lines[0]
+    assert "FAKE_" not in lines[0]
+
+
 # ------------------------------------------------------------------ pages
 
 

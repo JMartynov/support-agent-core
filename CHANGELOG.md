@@ -4,6 +4,11 @@
 
 The first public version.
 
+- **For authors of connectors (adapter API 2.5):** `update_metadata(mode="apply")` is deprecated and must be refused with
+  `CapabilityNotSupportedError`, because it knows no approval. The conformance check CONF-29 demands it. Approved changes
+  go through `apply_metadata_change`; the mode goes with version 3.0. New and optional is `WriteNotSentError`: no byte of a
+  write left, for example because no connection could be opened (CONF-30). CONF-31 changes a ticket between two pages of `pull_changes`; name a
+  configuration with two pages as `changes_config`, otherwise the report says "not checked".
 - **Works with** osTicket 1.16.6, 1.17.9, 1.18.1 and 1.18.5, and with HubSpot Service Hub, each through its own adapter.
 - **For engineers:** read a ticket with Claude, find and list tickets, search the knowledge base, save internal notes and
   hand-overs, discuss a ticket in the support chat, read attached log files (off by default).
@@ -25,6 +30,20 @@ The first public version.
   who took it, and can write one internal note about it ([runbook](docs/runbook.md#store-the-cases-and-tell-a-person)).
 - **Safety:** access rules per ticket, masking of recognised personal data in ticket text, checks of every cited article,
   no second note after a repeated request, audit trail without ticket text, off switch.
+- **The same rules everywhere:** the automatic run and the chat judge a ticket alike, amounts are compared as a whole, copied
+  text of an internal article is refused, and switching the AI off or the time limit also stops a run in progress
+  ([ADR-016](docs/adr/ADR-016-what-both-ways-check.md)).
+- **An unknown name in a policy file stops the start** and names the file and similar names; own remarks begin with `x_`.
+- **After a restored backup** an open reply or ticket change is looked for in the helpdesk, and a person settles what is not
+  found there.
+- **Articles from the helpdesk** that look like an instruction to an AI wait for a person (`saf-cli kb held`, `kb clear`).
+- **The automatic run** uses the form fields of the customer, and a failed search is reported as a failure.
 - **For contributors:** `python -m saf_testkit.check` runs every local check and stores the result; git can ask for it before a
   push ([how](packages/testkit/README.md#all-local-checks)).
 - **To try it out:** made-up tickets and an emulator for each helpdesk come with the packages.
+- **Clearer records:** the hash of the connector's settings is recorded, older programs refuse newer database files, cut texts
+  carry a mark, and the report of the unattended demo shows the AI judge apart from the program's own checks.
+- **Deletion of a person** also removes the data that finds duplicates, which now ends after 30 days
+  ([what is stored](docs/stored-data.md)).
+- **Releases:** the job stops without the results of the slow tests for the released code, and a guide describes the order and the
+  way back ([maintaining](docs/maintaining.md)). A connector can name the lowest interface that it needs.

@@ -19,6 +19,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+from ..file_version import check_file_version
+
 Source = Literal["check", "run"]
 Notice = Literal["NONE", "SENDING", "TOLD"]
 #: A message that was refused is tried again in the next runs, but not for ever.
@@ -65,10 +67,15 @@ def _iso(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
+#: See ``check_file_version``.
+FILE_VERSION = 1
+
+
 class CaseStore:
     def __init__(self, path: Path, tenant_id: str) -> None:
         self.path, self.tenant_id = path, tenant_id
         with self._transaction() as conn:
+            check_file_version(conn, path, "open_cases", FILE_VERSION)
             conn.execute(_SCHEMA)
 
     @contextmanager

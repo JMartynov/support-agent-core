@@ -117,3 +117,40 @@ def test_h01_tc_17_build_backend_uses_the_org_kill_switch(
     backend = server.build_backend(config, load_mcp_section(config))
     assert isinstance(backend.kill_switch, OrgKillSwitch)
     assert backend.kill_switch.path == tmp_path / "kill_switch.yaml"
+
+
+def _off_while_the_note_is_looked_for(
+    h: Harness, path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    look = h.adapter.find_note_by_correlation_id
+
+    async def look_and_switch_off(*args: Any) -> Any:
+        _kill_file(path, False)
+        return await look(*args)
+
+    monkeypatch.setattr(h.adapter, "find_note_by_correlation_id", look_and_switch_off)
+
+
+def test_switched_off_directly_before_a_note_with_a_proposal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h, path = _with_file(tmp_path, True, {})
+    _off_while_the_note_is_looked_for(h, path, monkeypatch)
+    out = _propose(h)
+    assert out["status"] == "BLOCKED" and out["reasons"] == ["kill_switch"]
+    assert h.adapter.post_calls == 0
+    _kill_file(path, True)
+    monkeypatch.undo()
+    assert _propose(h)["status"] == "WRITTEN"  # nothing stays blocked
+
+
+def test_switched_off_directly_before_a_hand_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ticket still reaches a person, without what the client wrote."""
+    h, path = _with_file(tmp_path, True, {})
+    _off_while_the_note_is_looked_for(h, path, monkeypatch)
+    out = _queue(h)
+    assert out["status"] == "QUEUED" and "summary_withheld_kill_switch" in out["reasons"]
+    assert h.adapter.post_calls == 1
+    assert "SRV lookup fails" not in h.notes("t_clean")[0]

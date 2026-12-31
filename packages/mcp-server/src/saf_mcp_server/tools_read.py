@@ -21,8 +21,10 @@ from saf_adapter_sdk import (
     estimate_tokens,
 )
 from saf_core.dedup.engine import SUBJECT
+from saf_core.form_fields import typed_text
 from saf_core.fsm.flags import customer_flags
-from saf_core.fsm.note import searched_line
+from saf_core.fsm.note import SEARCH_FAILED, searched_line
+from saf_core.gateway.errors import ArticleSearchFailedError
 from saf_core.guardrails.cut_text import PLAIN, read_body, read_subject
 from saf_core.guardrails.pii_strip import mask
 from saf_core.guardrails.prompt_boundary import (
@@ -32,6 +34,7 @@ from saf_core.guardrails.prompt_boundary import (
 )
 from saf_core.guardrails.rule_text import is_source_incomplete
 from saf_core.models import KnowledgeHit
+from saf_core.ticket_rules import is_own_note
 
 from .models import (
     AllowedValues,
@@ -57,10 +60,8 @@ from .service import (
     capped_text,
     clean_text,
     entry_text,
-    is_own_note,
     masked_text,
     tool_error,
-    typed_text,
 )
 from .staff_activity import staff_activity
 from .tools_reply import characters_to_avoid, reply_stops
@@ -486,6 +487,7 @@ def _knowledge_result(hit: KnowledgeHit, stage: Stage) -> KnowledgeResult:
         kb_id=hit.kb_id,
         title=wrap_untrusted(stage.cut(clean_text(hit.title), NAME_LIMIT), UNTRUSTED_KNOWLEDGE_TAG),
         source_type=hit.source_type,
+        visibility=hit.visibility,
         text=wrap_untrusted(stage.cut(clean_text(hit.body)), UNTRUSTED_KNOWLEDGE_TAG),
     )
 
@@ -498,10 +500,13 @@ async def search_knowledge(
     await backend.ensure_knowledge()
     effective = backend.narrow_visibility(visibility)
     gateway = await backend.gateway("", effective, top_k)
-    hits: list[KnowledgeHit] = await backend.read(
-        gateway, "search_verified_knowledge", {"query": query}
-    )
-    readable = gateway.readable_articles()
+    try:
+        hits: list[KnowledgeHit] = await backend.answered(
+            lambda: gateway.read("search_verified_knowledge", {"query": query})
+        )
+        readable = gateway.readable_articles()
+    except ArticleSearchFailedError as exc:
+        raise tool_error(exc.code, SEARCH_FAILED) from None
     note = None if hits else f"Nothing found. {searched_line(readable)}"
 
     def build(drop: int, stage: Stage) -> KnowledgeSearch:

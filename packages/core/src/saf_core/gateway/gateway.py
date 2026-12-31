@@ -22,14 +22,16 @@
 from __future__ import annotations
 
 import json
+import logging
+import sqlite3
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
 from saf_adapter_sdk import (
-    AdapterError,
     CanonicalTicketBundle,
     NoteMarkerSource,
     NoteRef,
@@ -45,7 +47,6 @@ from ..knowledge.engine import KnowledgeEngine
 from ..models import AuthContext
 from ..reliability.ledger import (  # the write-error classification lives in reliability
     REFUSED_BEFORE_SEND,
-    SENT_UNKNOWN_OUTCOME,
     ExecutionLedger,
     ExecutionResult,
     Finder,
@@ -56,8 +57,11 @@ from ..reliability.ledger import (  # the write-error classification lives in re
 from .circuit_breaker import CircuitOpenError
 from .egress import EgressGuard, unlimited_guard
 from .errors import (
+    ArticleSearchFailedError,
     BudgetExceededError,
     GatewayError,
+    RunTimeUpError,
+    SwitchedOffError,
     ToolBudgetExceededError,
     ToolNotAllowedError,
     WriteOutcomeUnknownError,
@@ -90,6 +94,20 @@ READ_TOOL_PARAMS: Mapping[str, frozenset[str]] = {
 }
 READ_TOOLS = tuple(READ_TOOL_PARAMS)
 _FORBIDDEN_ARGS = frozenset({"tenant_id", "acl_scopes", "acl_scope", "auth", "auth_ctx"})
+
+
+log = logging.getLogger(__name__)
+
+
+@contextmanager
+def _search_errors() -> Iterator[None]:
+    """An empty result would read as "there is no article"."""
+    try:
+        yield
+    except sqlite3.Error as exc:
+        # Without the message: it can quote the question.
+        log.warning("knowledge search failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
+        raise ArticleSearchFailedError from None
 
 
 @dataclass(frozen=True)
@@ -142,9 +160,13 @@ class ToolGateway:
         self.writes = 0
 
     # ------------------------------------------------------------------ guards
+    def seconds_left(self) -> float:
+        """What is left of the time of this run; never below 0."""
+        return max(0.0, self.budget.wall_clock_sec - (self._clock() - self._started))
+
     def _check_clock(self) -> None:
-        if self._clock() - self._started > self.budget.wall_clock_sec:
-            raise ToolBudgetExceededError("per-ticket wall-clock budget exceeded")
+        if self.seconds_left() <= 0:
+            raise RunTimeUpError("per-ticket wall-clock budget exceeded")
 
     def _admit_read(self, tool: str, args: Mapping[str, Any]) -> None:
         _check_arguments(tool, args)
@@ -172,7 +194,8 @@ class ToolGateway:
     def readable_articles(self) -> int:
         """How many articles ``search_verified_knowledge`` looks through. A local count, no
         read of the helpdesk, so it takes nothing from the budget."""
-        return self._knowledge.count_readable(self._auth, self._visibility, self._ref)
+        with _search_errors():
+            return self._knowledge.count_readable(self._auth, self._visibility, self._ref)
 
     def forget_reads(self) -> None:
         """The next read asks the helpdesk again."""
@@ -199,9 +222,10 @@ class ToolGateway:
         """Explicit adapter calls per tool (no dynamic attribute lookup, no ``**`` expansion)."""
         if tool == "search_verified_knowledge":
             query = str(args.get("query", ""))
-            return self._knowledge.search_verified_knowledge(
-                query, self._auth, self._visibility, self._ref
-            )
+            with _search_errors():
+                return self._knowledge.search_verified_knowledge(
+                    query, self._auth, self._visibility, self._ref
+                )
         adapter, egress = self._adapter, self._egress
         if tool == "list_templates":
             return await egress.call(adapter.list_templates)
@@ -273,41 +297,6 @@ class ToolGateway:
             raise ToolBudgetExceededError(f"more than {self.budget.max_writes} note writes")
         self.writes += 1
 
-    async def write_internal_note(
-        self, ticket_id: str, body: str, correlation_id: str, expected_version: str | None
-    ) -> WriteResult:
-        """One note write with an immediate reconcile lookup (MCP Mode B; Mode A uses
-        :meth:`write_note_with_ledger`)."""
-        self._check_ticket(ticket_id)
-        existing = await self._find_note(ticket_id, correlation_id)
-        if existing is not None:
-            return _existing(ticket_id, correlation_id, existing.note_id)
-        self._admit_write(ticket_id)
-        try:
-            return await self._add_note(ticket_id, body, correlation_id, expected_version)
-        except SENT_UNKNOWN_OUTCOME:
-            # ADR-005, decided by phase: the adapter reports any error after its POST was sent
-            # as one of these (read-back 429/401/404 included), so only reconciliation can tell.
-            return await self._reconcile(ticket_id, correlation_id)
-        except REFUSED_BEFORE_SEND:
-            raise  # refused before the POST: nothing was written -> FAILED / STALE_CONTEXT_ABORT
-        except AdapterError:
-            # Unclassified: it may have happened after sending, so reconcile rather than fail.
-            return await self._reconcile(ticket_id, correlation_id)
-
-    async def _reconcile(self, ticket_id: str, correlation_id: str) -> WriteResult:
-        """One immediate lookup (Mode B). A failing lookup leaves the outcome unknown (ADR-005):
-        AMBIGUOUS, never FAILED. Mode A reconciles with backoff in ``WriteReconciler``."""
-        try:
-            found = await self._find_note(ticket_id, correlation_id)
-        except (AdapterError, CircuitOpenError):
-            raise WriteOutcomeUnknownError("reconciliation lookup failed") from None
-        if found is None:
-            raise WriteOutcomeUnknownError(f"no note found for correlation_id={correlation_id}")
-        return WriteResult(
-            ok=True, note_id=found.note_id, ticket_id=ticket_id, correlation_id=correlation_id
-        )
-
     def note_finder(self, ticket_id: str) -> Finder:
         """``find_note_by_correlation_id`` on the run's ticket, as a ledger lookup. An open
         adapter circuit is reported as a failed lookup (``TransientNetworkError``): the
@@ -338,6 +327,8 @@ class ToolGateway:
         self._check_ticket(request.ticket_id)
 
         async def post(correlation_id: str) -> str:  # the ledger row's id
+            if request.still_allowed is not None and not request.still_allowed():
+                raise SwitchedOffError("the AI was switched off before the note was sent")
             self._admit_write(request.ticket_id)
             result = await self._add_note(
                 request.ticket_id, request.body, correlation_id, request.expected_version
@@ -384,6 +375,8 @@ class NoteRequest:
     expected_version: str | None
     #: How to recognise this note after a restore, whatever version wrote it.
     own_note: OwnNoteSearch | None = None
+    #: Asked directly before the note is sent; ``None``: the note holds no text of a model.
+    still_allowed: Callable[[], bool] | None = None
 
 
 #: Errors of a ledger-guarded note write that mean nothing was sent (the step becomes FAILED):
@@ -419,13 +412,3 @@ def _check_arguments(tool: str, args: Mapping[str, Any]) -> None:
         raise ToolNotAllowedError("tenant and ACL scope come only from the auth context")
     if set(args) - allowed:
         raise ToolNotAllowedError(f"unexpected arguments for {tool!r}")
-
-
-def _existing(ticket_id: str, correlation_id: str, note_id: str) -> WriteResult:
-    return WriteResult(
-        ok=True,
-        note_id=note_id,
-        ticket_id=ticket_id,
-        correlation_id=correlation_id,
-        already_existed=True,
-    )

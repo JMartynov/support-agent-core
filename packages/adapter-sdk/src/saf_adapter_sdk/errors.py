@@ -12,7 +12,17 @@ class AdapterError(Exception):
 
 
 class TransientNetworkError(AdapterError):
-    """Connection reset or 5xx on a read; reads may be retried with backoff."""
+    """Connection reset or 5xx on a read; reads may be retried with backoff.
+
+    From a write it says nothing about the outcome, unless it is a ``WriteNotSentError``."""
+
+
+class WriteNotSentError(TransientNetworkError):
+    """API 2.5: this call sent no byte of its write, so it stored nothing.
+
+    Only for an error before the first byte: no connection could be opened, no connection was free,
+    or a read before the write failed. Every other error of the connection is
+    ``WriteTimeoutUnknownOutcome``. When in doubt, the outcome is unknown."""
 
 
 class WriteTimeoutUnknownOutcome(AdapterError):  # noqa: N818 - name fixed by the spec
@@ -89,13 +99,13 @@ class AdapterNotInstalledError(AdapterRegistryError):
 
 
 class IncompatibleAdapterError(AdapterRegistryError):
-    """The plugin implements another major version of the adapter API."""
+    """The plugin implements another major version of the adapter API, or needs a newer one."""
 
-    def __init__(self, name: str, plugin_major: int | None, sdk_major: int) -> None:
-        super().__init__(
-            f"adapter plugin {name!r} implements SDK API major {plugin_major}, "
-            f"this core needs {sdk_major}"
-        )
+    def __init__(self, name: str, plugin_major: int | str | None, sdk_major: int | str) -> None:
+        said = f"implements SDK API major {plugin_major}, this core needs {sdk_major}"
+        if isinstance(plugin_major, str):
+            said = f"needs adapter API {plugin_major}, this core has {sdk_major}. Update the core"
+        super().__init__(f"adapter plugin {name!r} {said}")
         self.name = name
         self.plugin_major = plugin_major
         self.sdk_major = sdk_major

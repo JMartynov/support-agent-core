@@ -9,8 +9,13 @@
         [--effective-to <iso>] [--product-version <v>] [--staging-file <jsonl>]
     saf-cli kb reject --id <chunk id> --reason "<reason>" --tenant t1 --db agent.db
     saf-cli kb deprecate --id <chunk id> --tenant t1 --db agent.db
+    saf-cli kb held --tenant t1 --db agent.db
+    saf-cli kb clear --id <article id> --approver <staff id> --config saf.yaml
     saf-cli kb words [--id <article id> [--set "<words>" --reviewer lead_support]] \\
         --tenant t1 --db agent.db
+
+``kb held`` lists the articles from the helpdesk that look like an instruction to an AI. No search
+finds them until an approver has read the text in ``kb clear`` or it is corrected in the helpdesk.
 
 ``kb words`` shows or replaces the search words of any article, also of one from the helpdesk:
 terms between commas that customers use and the article does not. ``--set ""`` removes them.
@@ -51,6 +56,7 @@ from ..replies import approver_desk
 from ..replies.console import Console, UsageError
 from ..replies.models import ReplyRefused
 from . import approval_cli
+from .held_review import HeldArticles
 from .review_queue import (
     KbCandidate,
     ReviewQueue,
@@ -89,6 +95,11 @@ def _parser() -> argparse.ArgumentParser:
     approve.add_argument("--public", action="store_true", help="customers' replies may cite it")
     approve.add_argument("--approver", required=True, help="opaque staff id")
     approve.add_argument("--config", type=Path, help="saf.yaml (default: SAF_CONFIG)")
+    held = commands.add_parser("held", help="helpdesk articles that wait for a person")
+    clear = commands.add_parser("clear", help="use a held article (interactive, passphrase)")
+    clear.add_argument("--id", required=True, help="article id, from 'kb held'")
+    clear.add_argument("--approver", required=True, help="opaque staff id")
+    clear.add_argument("--config", type=Path, help="saf.yaml (default: SAF_CONFIG)")
     approver_desk.add_commands(commands)
     approve.add_argument("--reviewer", required=True, help="reviewer role label")
     approve.add_argument("--effective-from", required=True, type=_iso, help="ISO-8601 with zone")
@@ -104,8 +115,8 @@ def _parser() -> argparse.ArgumentParser:
     words.add_argument("--id", help="article id; without it: every article with search words")
     words.add_argument("--set", help='the new words, for example "no sound, cannot log in"')
     words.add_argument("--reviewer", help="role label of the person who sets them")
-    for command in (listing, show, approve, reject, deprecate, words):
-        needed = command is not approve  # its saf.yaml names both
+    for command in (listing, show, approve, reject, deprecate, words, held, clear):
+        needed = command not in (approve, clear)  # their saf.yaml names both
         command.add_argument("--tenant", required=needed, help="tenant id")
         command.add_argument("--db", required=needed, type=Path, help="SQLite database path")
     return parser
@@ -153,11 +164,13 @@ def main(argv: Sequence[str], console: Console | None = None) -> int:
     return _execute(args, _result)
 
 
-_FOR_PERSONS = approver_desk.COMMANDS | {"approve"}
+_FOR_PERSONS = approver_desk.COMMANDS | {"approve", "clear"}
 
 
 def _by_person(args: argparse.Namespace, console: Console) -> int:
     try:
+        if args.command == "clear":
+            return _execute(args, lambda given: approval_cli.clear(given, console), console.write)
         if args.command != "approve":
             return approval_cli.approver_command(args, console)
         return _execute(
@@ -172,6 +185,8 @@ def _by_person(args: argparse.Namespace, console: Console) -> int:
 
 def _result(args: argparse.Namespace) -> object:
     db = Database(Path(args.db))
+    if args.command == "held":
+        return [article.as_dict() for article in HeldArticles(db).waiting(str(args.tenant))]
     return _words(SearchWords(db), args) if args.command == "words" else _run(ReviewQueue(db), args)
 
 

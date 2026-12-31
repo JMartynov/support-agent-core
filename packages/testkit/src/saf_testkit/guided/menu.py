@@ -11,10 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import articles, cases, computer, overview, pictures, store, tickets
+from . import articles, cases, computer, overview, pictures, store, tickets, without_claude
 from .desk import (
     AI_ON,
     Approve,
+    AutomaticNote,
+    CopiedArticle,
     Decide,
     DemoError,
     Desk,
@@ -297,6 +299,8 @@ class Menu:
             Publish: self._publish,
             Overview: self._overview,
             NeedsPerson: self._needs_person,
+            AutomaticNote: self._automatic_note,
+            CopiedArticle: self._copied_article,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -468,6 +472,29 @@ class Menu:
         refused = cases.settle_as_person(self.desk, case)
         self.show(f"Not closed: {refused.replace('_', ' ')}." if refused else "The case is closed.")
         return not refused or self._goes_on(f"Next {KEYS}: ")
+
+    def _automatic_note(self, step: AutomaticNote) -> bool:
+        ticket = self.tickets[step.name]
+        self.show(f"\nAn automatic run without Claude writes a note on #{ticket.number} ...")
+        note = without_claude.automatic_note(self.desk, ticket, step.field)
+        self.show(wrapped(f"The note asks: {without_claude.asks_for(note) or 'for nothing'}"))
+        if without_claude.asks_rightly(note, step.field):
+            self.show(wrapped(f"It does not ask for '{step.field}': the customer filled that in."))
+        else:
+            self.show("WRONG: it asks for the wrong things. Please report this.")
+        self._check_at(ticket, "the new internal note")
+        return self._goes_on(f"\nNext {KEYS}: ")
+
+    def _copied_article(self, step: CopiedArticle) -> bool:
+        ticket = self.tickets[step.name]
+        passage, problems = without_claude.copied_article(self.desk, ticket)
+        self.show(f"\nSomebody copies an internal article into a reply on #{ticket.number}:")
+        self.show(wrapped(f'"{passage}"'))
+        if without_claude.COPIED in problems:
+            self.show(f"\nWHAT THE PROGRAM SAYS: refused ({', '.join(problems)}).")
+        else:
+            self.show("\nWRONG: it was not refused. Please report this.")
+        return self._goes_on(f"\nNext {KEYS}: ")
 
     def _overview(self, _: Overview) -> bool:
         self.show("\nWHAT THE PROGRAM SAYS (saf-cli health):")

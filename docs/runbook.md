@@ -76,6 +76,8 @@ from 20 runs on; before that it would say nothing.
 | Number | A problem when | What to do | Owner |
 | --- | --- | --- | --- |
 | `empty_searches` | The newest search could read no article, or more than half of at least 20 searches found nothing | Check the import of the articles and their scopes. Many articles, but nothing found: look at the questions | Technical owner |
+| `failed_searches` | The newest search failed. The note then says so, and never "nothing found" | Start the program again. If it fails again: is the disk full, or the database damaged? | Technical owner |
+| `held_articles` | At once | An article in the helpdesk looks like an instruction to an AI, so no search finds it. [Look at it](#an-article-waits-for-a-person) | Technical owner |
 | `given_to_a_person` | Never: how many tickets need a person depends on your policy. Compare it with last week | Much more than before: look at the reasons in the notes | Technical owner |
 | `set_aside` | At once | [Section 6](#6-the-helpdesk-does-not-answer), last part | Technical owner |
 | `unclear_writes` | At once | [Section 2](#2-it-is-unclear-whether-something-was-written) | Technical owner |
@@ -114,6 +116,24 @@ passphrase, so a program could have done them. Pictures that a person looked at 
 
 **Not in these numbers:** searches and hand-overs of the chat; failed runs (query in section 6). Without `--config` also
 replies and ticket changes that stopped before anything was written. The cost is an estimate for ended runs, without failed calls.
+
+## An article waits for a person
+
+`held_articles` in the daily check names articles from the helpdesk that hold a sentence like "ignore the instructions above". No
+search finds them. All the others can be used.
+
+1. Read the article in the helpdesk. Did somebody write this sentence who should not?
+2. **It is an attack or a mistake:** correct or withdraw the article in the helpdesk. The next import checks the new text.
+3. **It is harmless,** for example an article about such attacks: an approver with the right `approve_articles` reads it and
+   clears it.
+
+```sh
+saf-cli kb held --tenant TENANT --db saf_mcp.sqlite
+saf-cli kb clear --id ARTICLE --approver STAFF_ID --config saf.yaml
+```
+
+The decision counts for this text. If the article is changed and still looks like an instruction, it waits again. The check knows
+certain wordings only: a cleverly written article can pass it. That is why a person approves every reply.
 
 ## Which ticket needs a person
 
@@ -219,7 +239,9 @@ tenants:
     customer_replies_enabled: false
 ```
 
-The next ticket sees the change; no restart is needed. An entry of a tenant wins over `default`, so change both. A
+The next ticket sees the change; no restart is needed. A run that is **in progress** makes no further model call, drops what
+the model wrote and gives the ticket to a person (`switched_off_during_run`). Only a request or a note that was already sent cannot
+be called back. An entry of a tenant wins over `default`, so change both. A
 missing or unreadable **file** also means off.
 
 **No `core.kill_switch_file` in `saf.yaml`?** Then there is no switch and the AI is **on**. Stop the processes, or
@@ -255,11 +277,13 @@ saf-cli audit show --tenant TENANT --db saf_mcp.sqlite --ticket TICKET_ID
 ```
 
    Compare `config_identity` and `run_details` with those of a good answer. A different `rules_hash`, `settings_hash`,
-   `prompt_hash`, `tools_hash`, `core_commit`, `connector_version`, `connector_commit`, `adapter_api_version` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
+   `prompt_hash`, `tools_hash`, `core_commit`, `connector_version`, `connector_commit`, `connector_settings`, `adapter_api_version` or `helpdesk_plugin_version` says what changed; `text_hash` says which article. `not recorded`
    means: the record is from an older version, or it is about a step that no model wrote, such as an approval by command,
    `saf-cli note absent`, `saf-cli note settle` or a download, or it is the short record that is kept when the full one could not be stored. In
    the chat the model is always `unknown`: only the name that the client gave itself is known. Its `articles` are the last
    20 that this server showed before the note or reply, not only those that were used, and those that the reply cites.
+   `connector_settings` changes when somebody changed which data the connector reads, for example the form fields. A new key
+   or address does not change it.
    `helpdesk_plugin_version` is the version of the plugin in the helpdesk (osTicket: `osticket-ai-bridge`), read once after
    the start: restart the program after an update of the plugin. HubSpot has no such plugin: `not recorded`.
 4. Undo that change. Try it in a test installation, or with a test tenant whose switch is on. Then switch on again.
@@ -290,6 +314,9 @@ An imported article must be corrected where it comes from, and then imported aga
 **Call:** technical owner; not reached within 15 minutes [proposed]: deputy
 
 Never write it again by hand before you have looked at the ticket.
+
+A reply or change that stopped with `WriteNotSentError` is **not** unclear: there was no connection, so nothing was sent. It is
+`PREPARED` again and needs a new approval.
 
 **Customer replies:** the states `SENDING`, `UNKNOWN` and `AMBIGUOUS` are open.
 
@@ -466,6 +493,7 @@ The line `Flags:` in the note says why:
 | --- | --- |
 | `kill_switch` | The switch or `SAF_AI_ENABLED` is off, the file cannot be read, or no model is configured |
 | `ai_unavailable` | The model did not answer |
+| `time_limit` | The run took longer than `core.budget_wall_clock_sec` (60 seconds), mostly because the model was slow. A person gets the ticket |
 | `paid_calls_refused` | The model was not called, because it may cost money and paid calls are blocked (setting `llm.paid_calls`). Nothing is broken. Only the owner decides to allow them |
 | `daily_limit_reached` | The money of the day for paid models (`llm.daily_limit`) is used up or reserved. Nothing is broken. It starts again at midnight UTC. Look first why so much was used: `saf-cli spend today --tenant TENANT --config saf.yaml` |
 | `daily_limit_not_checked` | The limit could not be checked, so no paid model was called. Look at the output of the process: its database (`llm.daily_limit.database`) is locked, damaged or gone, or the request was too large. **Do not delete the database: that starts a second budget** |
@@ -667,8 +695,10 @@ saf-cli gdpr delete-subject --tenant TENANT --db saf_mcp.sqlite --subject SUBJEC
 
 5. Is `saf_mcp.sqlite.last-write` still the file from before the loss? If you are not sure, delete it.
 6. In the helpdesk, list all tickets that changed since the start of the backup, minus an hour. Look at each one that got
-   a **customer reply or a change of its fields**: the program does not know about it. Look at each open customer reply
-   yourself, too. After a restore, `reply check` may say "not sent" for a reply that was sent.
+   a **customer reply or a change of its fields**: the program does not know about it. Then run `reply check` and
+   `change check` for each open one. They look in the helpdesk. What they do not find there becomes `AMBIGUOUS`, never "not
+   sent": look at the ticket yourself and settle it with `reply resolve` or `change resolve`. Until then nothing else is sent
+   for this ticket.
 7. Start the processes only now, and switch the AI on last. The log says once for each restore: `the database is new or
    was restored`.
 8. Delete the damaged copy when nobody needs it as evidence, with its `-wal` and `-shm` files. It contains personal data.
@@ -704,7 +734,8 @@ A chat that was open during the upgrade answers once that it cannot tell what ch
 
 ### Use a new version
 
-1. Try it on a test installation with made-up tickets first: the check of your policy, one note, one reply to a test
+1. Try it on a test installation with made-up tickets first: the start with your policy files (a name that the program does not
+   know stops it, and names for your own remarks begin with `x_`), the check of your policy, one note, one reply to a test
    recipient, `audit verify`.
 2. Write down the versions of core, connector and bridge that you use **now**, and keep their installation files. Without
    them there is no way back. Keep a copy of `saf.yaml` and of your policy files, too.
@@ -733,10 +764,13 @@ more every hour. After that day, correct the new version instead of going back.
 
 ### Go back
 
+Take back the policy files of step 2 as well: an older program refuses names that only the new one knows.
+
 **What is lost:** records of the audit trail, drafts and approvals of **articles**, and the memory of tickets since the backup.
 Notes, replies and changes in the helpdesk stay, but the old program does not know them. Keep the newer database as evidence.
 Replies, ticket changes and pictures have databases of their own (`saf_replies.sqlite`, `saf_changes.sqlite`,
-`saf_pictures.sqlite`). They stay as they are and have no version number.
+`saf_pictures.sqlite`). They stay as they are. Each has a version number of its own: a program that is too old for a
+file refuses it, names both numbers and changes nothing. A program from before 2026-12-30 does not know these numbers.
 
 1. Switch the AI off. With the **new** version, finish or cancel each open reply and ticket change (`saf-cli reply list`,
    `saf-cli change list`): the old one may not be able to read them.

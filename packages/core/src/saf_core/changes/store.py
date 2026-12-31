@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from ..file_version import check_file_version
 from ..reliability.audit_trail import AuditTrailWriter
 from ..replies.models import ReplyRefused
 from .config import ChangesConfig
@@ -60,11 +61,16 @@ class Outcome:
     reason: str | None = None
 
 
+#: See ``check_file_version``.
+FILE_VERSION = 1
+
+
 class ChangeStore:
     def __init__(self, path: Path, retention_days: int = 30) -> None:
         self.path = path
         self.retention_days = retention_days
         with self._transaction() as conn:
+            check_file_version(conn, path, "ticket_changes", FILE_VERSION)
             for statement in _SCHEMA:
                 conn.execute(statement)
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(change_approvals)")}

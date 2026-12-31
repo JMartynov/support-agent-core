@@ -1,15 +1,17 @@
 name: connectors
 
-# Does a change of the core break a connector? Only for the parts that connectors use, because one
-# run takes much longer than the tests of the core. It uses no secret, so all four repositories
+# Does a change of the core break a connector? For every part that the connectors' tests use. It uses no secret, so all four repositories
 # must be public.
 
 on:
   pull_request:
     paths:
       - "packages/adapter-sdk/**"
+      - "packages/core/**"
       - "packages/storage-sqlite/**"
       - "packages/mcp-server/**"
+      - "packages/testkit/**"
+      - "packages/ticket-sim/**"
       - "scripts/check_connectors.py"
       - ".github/workflows/connectors.yml"
   workflow_dispatch:

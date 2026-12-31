@@ -21,12 +21,14 @@ def folder_of(database: Path) -> Path:
     return database.with_name(f"{database.stem}_view")
 
 
-def sweep(folder: Path, older_than_sec: float) -> None:
-    """What a program that ended early, or a viewer that held the file, has left."""
+def sweep(folder: Path, older_than_sec: float) -> int:
+    """What a program that ended early, or a viewer that held the file, has left. Returns how many
+    are still there."""
     for path in folder.glob(_PATTERN):
         with contextlib.suppress(OSError):
             if path.stat().st_mtime + older_than_sec <= time.time():
                 path.unlink()
+    return sum(1 for _ in folder.glob(_PATTERN))
 
 
 @contextmanager

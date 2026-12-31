@@ -1,6 +1,6 @@
 [project]
 name = "saf-adapter-sdk"
-version = "0.7.0"
+version = "0.8.0"
 description = "Adapter interface, canonical DTOs, plugin registry and Conformance Suite"
 requires-python = ">=3.11"
 license = { text = "MIT" }

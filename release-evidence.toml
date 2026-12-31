@@ -1,0 +1,11 @@
+# Results of the slow tests for the next release. The release job stops while one is missing or older
+# than the released code. How to run them: docs/maintaining.md.
+#
+# [[result]]
+# suite = "all tests"
+# commit = "the whole commit number that was tested"
+# result = "passed"
+# date = 2026-12-30
+# note = "optional: where the report is"
+
+required = ["all tests", "protections taken out", "connectors with this core"]

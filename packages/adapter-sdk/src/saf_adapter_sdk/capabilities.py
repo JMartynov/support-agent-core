@@ -84,3 +84,6 @@ class AdapterCapabilities(BaseModel):
     #: API 2.4: the version of the program inside the helpdesk that the connector talks to, if there
     #: is one. It is recorded with each answer; nothing depends on it.
     helpdesk_plugin_version: str | None = None
+    #: API 2.5: ``settings_hash`` of the settings that decide which data the tools see, for example
+    #: the form fields. Never of a key, an address or a time. ``None``: the connector does not tell.
+    settings_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")

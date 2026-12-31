@@ -229,6 +229,7 @@ class ReplySender:
             _require_confirmed(approval, found.doubts, may_confirm)
             if not self._allowed(approver, context):
                 raise ReplyRefused("not_a_test_target")
+            self.ledger.notice_restore()
         except BaseException:  # an approval that failed once is never tried again
             self.records.store.void(approval)
             raise
@@ -409,7 +410,7 @@ class ReplySender:
             return draft
         entry = self.ledger.get(self._key(draft))
         if entry is None:
-            return self._never_posted(draft)
+            return await self._without_record(draft)
         found: list[ReplyRef] = []
         if draft.state == S.NOT_SENT:
             await self._refresh(self._finder(draft, found), draft)
@@ -417,19 +418,30 @@ class ReplySender:
         entry = await self._settled_entry(draft, entry, found)
         return self._finish(draft, _outcome(entry, found), (*UNSETTLED, S.SENT))
 
-    def _never_posted(self, draft: Draft) -> Draft:
+    async def _without_record(self, draft: Draft) -> Draft:
         """The process ended, or is suspended, after the approval was used and before the ledger
-        step. The step is taken and closed here, so that a process that wakes up cannot send."""
+        step; or the step was lost, because an older database was restored. So the helpdesk is asked
+        first, and only a person may say "not sent" when a record can be missing. The step is taken
+        and closed here, so that a process that wakes up cannot send."""
         age = (self.records.now() - draft.updated_at).total_seconds()
-        if draft.state != S.SENDING or age <= self.ledger.lease_sec:
+        if draft.state == S.SENT or (draft.state == S.SENDING and age <= self.ledger.lease_sec):
             return draft
-        _, claimed = self.ledger.acquire(
-            self._key(draft), self._payload_hash(draft), draft.reply_id
-        )
+        found: list[ReplyRef] = []
+        await self._refresh(self._finder(draft, found), draft)
+        if draft.state == S.NOT_SENT and not found:
+            return draft
+        key = self._key(draft)
+        _, claimed = self.ledger.acquire(key, self._payload_hash(draft), draft.reply_id)
         if not claimed:  # it woke up in this moment: the ledger row decides now
             return draft
-        self.ledger.transition(self._key(draft), L.PARTIAL_FAILURE, {L.PENDING})
-        return self._finish(draft, Outcome(S.NOT_SENT, "interrupted_before_sending"), {S.SENDING})
+        if found:
+            return self._proven(draft, found)
+        # UNKNOWN and AMBIGUOUS come from a record, so it is gone
+        lost = draft.state != S.SENDING or self.ledger.was_restored_since(draft.updated_at)
+        to = L.AMBIGUOUS if lost else L.PARTIAL_FAILURE
+        return self._finish(
+            draft, _outcome(self.ledger.transition(key, to, {L.PENDING}), found), UNSETTLED
+        )
 
     async def _settled_entry(
         self, draft: Draft, entry: LedgerEntry, refs: list[ReplyRef]
@@ -598,7 +610,7 @@ def _outcome(entry: LedgerEntry, refs: list[ReplyRef]) -> Outcome:
     if entry.status == L.SUCCEEDED:
         state = S.DELIVERY_FAILED if delivery == "failed" else S.SENT
         return Outcome(state, _remark(refs), entry.external_result_ref, delivery)
-    if entry.status == L.PARTIAL_FAILURE:  # ``_never_posted`` was stopped between its two steps
+    if entry.status == L.PARTIAL_FAILURE:  # ``_without_record`` was stopped between its two steps
         return Outcome(S.NOT_SENT, "interrupted_before_sending")
     if entry.status == L.FAILED:
         return Outcome(S.NOT_SENT, "not_sent")

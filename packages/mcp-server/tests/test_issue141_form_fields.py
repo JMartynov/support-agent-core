@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from mcp_testkit import Harness, ticket
 from saf_adapter_sdk import estimate_tokens
-from saf_mcp_server.service import MAX_FIELD_CHARS, MAX_FORM_FIELDS
+from saf_core.form_fields import MAX_FIELD_CHARS, MAX_FORM_FIELDS
 from test_h07_reply_tools import ReplyHarness
 
 QUESTION = "How do I export a table?"

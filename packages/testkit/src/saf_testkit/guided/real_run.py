@@ -1,9 +1,9 @@
 """Whether what steers Claude was played with a real model as it is now.
 
 Every acceptance run leaves a small file next to its report: a hash of the skills, tool texts, rules
-and prompts, the model, the result, and the hash of the report. A run counts only if it passed as a
-whole tour and nothing of this has changed since. The files are local and can be edited: they point
-to the evidence, they do not prove it.
+and prompts, the model, the result, and the hash of the report. Only whole tours count, and only
+while nothing of this has changed. One that did not pass needs a written reason. The files are local
+and can be edited: they point to the evidence, they do not prove it.
 """
 
 from __future__ import annotations
@@ -78,20 +78,45 @@ def _stored(folder: Path) -> Iterator[RealRun]:
             yield RealRun(**data)
 
 
+def reason_file(report: Path) -> Path:
+    """Where a person writes why a run that did not pass says nothing against the present state."""
+    return report.with_suffix(".reason.txt")
+
+
+def _explained(folder: Path, run: RealRun) -> bool:
+    try:
+        text = reason_file(folder / run.report).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return False
+    return bool(text.strip())
+
+
 def checked(system: str, model: str, steering: str, folder: Path) -> tuple[bool, str]:
-    """Whether a passed run has the present state, and a line for the person."""
+    """Whether the present state passed, and a line for the person. Every complete run of this
+    state counts: one that passed says little if two others failed."""
     same = [
         run
         for run in _stored(folder)
         if (run.system, run.model, run.steering_sha256) == (system, model, steering)
     ]
-    for run in same:
-        if run.whole is True and run.exit_code == 0:
-            return True, f"Checked with a real model ({model}) on {run.date}: {run.report}"
+    whole = [run for run in same if run.whole is True]
+    passed = [run for run in whole if run.exit_code == 0]
+    open_ones = [run for run in whole if run.exit_code != 0 and not _explained(folder, run)]
+    count = f"{len(passed)} of {len(whole)} complete runs passed"
+    if passed and not open_ones:
+        newest = passed[0]
+        line = f"Checked with a real model ({model}): {count}, the last on {newest.date}: "
+        return True, line + newest.report
     if not same:
         why = "no run has the present skills, tool texts, rules and prompts"
-    elif same[0].whole is not True:
+    elif not whole:
         why = f"{same[0].report} played only a part"
+    elif open_ones:
+        first = open_ones[0]
+        why = (
+            f"{count}; {first.report} ended with code {first.exit_code}, not as passed. If that "
+            f"has another cause, write it into {reason_file(Path(first.report)).name} next to it"
+        )
     else:
-        why = f"{same[0].report} ended with code {same[0].exit_code}, not as passed"
+        why = count
     return False, f"{NOT_CHECKED} ({model}): {why}."

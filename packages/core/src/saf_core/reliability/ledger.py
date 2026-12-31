@@ -49,6 +49,7 @@ from saf_adapter_sdk import (
     SilentWriteFailureError,
     StaleContextError,
     ValidationAdapterError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from saf_storage_sqlite import (
@@ -79,7 +80,9 @@ SENT_UNKNOWN_OUTCOME: tuple[type[AdapterError], ...] = (
     WriteTimeoutUnknownOutcome,
 )
 #: Adapter errors raised *before* the POST that mean nothing was stored: the OCC version check,
-#: validation, auth, a missing ticket or capability, and rate limiting.
+#: validation, auth, a missing ticket or capability, rate limiting, and a connection that was never
+#: opened. It is about this attempt only: a step that is unclear already stays unclear, because it
+#: is not sent again.
 REFUSED_BEFORE_SEND: tuple[type[AdapterError], ...] = (
     StaleContextError,
     ValidationAdapterError,
@@ -87,6 +90,7 @@ REFUSED_BEFORE_SEND: tuple[type[AdapterError], ...] = (
     NotFoundError,
     CapabilityNotSupportedError,
     RateLimitError,
+    WriteNotSentError,
 )
 
 
@@ -501,6 +505,20 @@ class ExecutionLedger:
             return _result(done, already_existed=True)
         self._mark_write(attempt)
         return await self._send(attempt, reconcile_window_sec, refused)
+
+    def notice_restore(self) -> None:
+        """Before an approval is used: from then on a missing record of it means a restore."""
+        try:
+            self.restore.restored_at()
+        except (OSError, sqlite3.Error) as exc:
+            raise LastWriteNotRecordedError(type(exc).__name__) from None
+
+    def was_restored_since(self, moment: datetime) -> bool:
+        """A record from after this moment may be missing. Not known counts as yes."""
+        try:
+            return self.restore.restored_at() > moment
+        except (OSError, sqlite3.Error):
+            return True
 
     def _mark_write(self, attempt: _Attempt) -> None:
         """Before the POST: an older copy of the database can then be told from this one."""

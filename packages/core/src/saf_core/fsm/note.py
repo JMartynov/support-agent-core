@@ -11,9 +11,10 @@ from ..guardrails.grounding import describe_ungrounded
 from ..guardrails.note_text import DRAFT_HEADING, clean_note_text
 from ..guardrails.sla_math import sla_note_lines
 from ..policy.engine import TICKET_UNREADABLE
+from ..ticket_rules import NOTE_HEADER
 from .context import RunContext
 
-HEADER = "[Support Agent — internal note, not visible to the customer]"
+HEADER = NOTE_HEADER
 
 
 def _facts_lines(ctx: RunContext) -> list[str]:
@@ -47,9 +48,19 @@ def _dedup_lines(ctx: RunContext) -> list[str]:
 
 
 def _knowledge_lines(ctx: RunContext) -> list[str]:
-    if ctx.kb_readable is not None and not ctx.kb_hits:
+    found = [f"Knowledge: {hit.kb_id} — {clean_note_text(hit.title)}" for hit in ctx.kb_hits]
+    if ctx.kb_search_failed:  # what an earlier search found is still true
+        return [*found, f"Knowledge: {SEARCH_FAILED}"]
+    if ctx.kb_readable is not None and not found:
         return [f"Knowledge: nothing found. {searched_line(ctx.kb_readable)}"]
-    return [f"Knowledge: {hit.kb_id} — {clean_note_text(hit.title)}" for hit in ctx.kb_hits]
+    return found
+
+
+#: Never "nothing found": that would say that no article exists.
+SEARCH_FAILED = (
+    "the search in the articles failed. Nobody knows yet whether there is an article for this "
+    "question. Search in the helpdesk, and tell the technical owner."
+)
 
 
 def searched_line(readable: int) -> str:

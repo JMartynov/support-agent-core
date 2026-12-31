@@ -22,6 +22,7 @@ from .errors import (
     StaleContextError,
     TransientNetworkError,
     ValidationAdapterError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from .models import (
@@ -269,6 +270,8 @@ class FakeAdapter:
                 new_version=str(t.version),
             )
         self._check_version(t, expected_version)
+        if self._take_fault("write_not_sent"):
+            raise WriteNotSentError("no connection")
         self.post_calls += 1
         if self._take_fault("write_timeout_before_commit"):
             raise WriteTimeoutUnknownOutcome(correlation_id)
@@ -311,20 +314,16 @@ class FakeAdapter:
         expected_version: str | None = None,
         mode: Literal["dry_run", "apply"] = "dry_run",
     ) -> WriteResult:
+        if mode == "apply":  # it knows neither the old values nor the end of an approval
+            raise CapabilityNotSupportedError("changes need an approval: apply_metadata_change")
         t = self._ticket(ticket_id)
         self._check_version(t, expected_version)
-        if mode == "apply":
-            if patch.tags is not None:
-                raise CapabilityNotSupportedError("this helpdesk has no tags")
-            self.post_calls += 1
-            t.raw.update(patch.model_dump(exclude_none=True))
-            self._bump(t)
         return WriteResult(
             ok=True,
             ticket_id=ticket_id,
             correlation_id=correlation_id,
             new_version=str(t.version),
-            dry_run=mode == "dry_run",
+            dry_run=True,
         )
 
     async def aclose(self) -> None:

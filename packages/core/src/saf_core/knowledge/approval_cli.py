@@ -23,9 +23,10 @@ from ..replies.cli import same_settings, show
 from ..replies.console import Console, UsageError, identity
 from ..replies.models import ReplyRefused
 from ..replies.rights import APPROVE_ARTICLES
-from ..replies.screen import field_lines, framed
+from ..replies.screen import field_lines, framed, printable
 from .article_drafts import load_article_drafts_config
 from .article_text import with_codes
+from .held_review import HeldArticle, HeldArticles
 from .review_queue import (
     Approval,
     InvalidTransitionError,
@@ -35,6 +36,14 @@ from .review_queue import (
     check_approval,
 )
 
+HELD = (
+    "This article comes from the helpdesk and looks like an instruction to an AI. Before you",
+    "clear it:",
+    "- Is every sentence meant for people? Commands for a computer are fine.",
+    "- Is there a sentence that tells an assistant what to do or to say? Then stop here and",
+    "  have it corrected in the helpdesk. The corrected text is checked again.",
+    "- <U+...> stands for a character that nobody sees.",
+)
 DECISION_TYPE = "article_approver"
 NO_APPROVER = (
     "no approver is registered on this computer. Nothing was approved. A person registers once, in "
@@ -134,6 +143,47 @@ def approve(args: argparse.Namespace, console: Console) -> KbCandidate:
     if queue.show(tenant, args.id) != item:
         raise ReplyRefused("draft_changed")
     return queue.approve(tenant, args.id, _approval(args), approver)
+
+
+def clear(args: argparse.Namespace, console: Console) -> dict[str, object]:
+    """A person has read an article that the sync held back. Only this text becomes usable."""
+    config = load_config(args.config)
+    tenant, database = _database(args, config)
+    console.require_person()
+    desk = _desk(config, console)
+    if desk.approvers.is_empty():
+        raise ReviewValidationError(NO_APPROVER.replace("approve again", "clear it again"))
+    desk.require_stated(args.approver, [APPROVE_ARTICLES])
+    if not database.is_file():
+        raise UsageError("database not found")
+    held = HeldArticles(Database(database))
+    article = held.one(tenant, args.id)
+    show(console, _held_screen(article))
+    console.require_width()
+    approver = _approver(desk, args.approver)
+    same_settings(args.config, config)
+    held.clear(tenant, article, approver)
+    return {"chunk_id": article.chunk_id, "status": "active", "cleared_by": approver.approver_id}
+
+
+def _held_screen(article: HeldArticle) -> list[str]:
+    public = article.visibility == "public"
+    fields = (
+        ("TITLE", with_codes(article.title)),
+        ("SCOPE", article.acl_scope or "everybody"),
+        ("SINCE", article.since),
+    )
+    return [
+        f"Article {printable(article.chunk_id)} from the helpdesk",
+        *(line for name, value in fields for line in field_lines(name, value)),
+        f"It becomes {PUBLIC if public else INTERNAL}",
+        "",
+        "The text. Only lines that start with ARTICLE belong to it:",
+        *framed(with_codes(article.body), "ARTICLE"),
+        "End of the text.",
+        "",
+        *HELD,
+    ]
 
 
 def _draft(queue: ReviewQueue, tenant: str, args: argparse.Namespace) -> dict[str, object]:

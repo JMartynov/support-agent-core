@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 from saf_adapter_sdk import CanonicalKnowledgeItem
+from saf_core.gateway.errors import ArticleSearchFailedError
+from saf_core.gateway.gateway import _search_errors
 from saf_core.knowledge import engine
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.models import AuthContext
@@ -80,11 +82,17 @@ def test_articles_that_are_not_shown_do_not_change_the_order(
     assert found(db) == alone
 
 
+def _fails(db: Database) -> None:
+    """As every caller searches: through the gateway, which logs and reports the failure."""
+    with pytest.raises(ArticleSearchFailedError), _search_errors():
+        found(db)
+
+
 def test_a_search_that_fails_is_logged_without_the_question(
     db: Database, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(engine, "_OWN_INDEX_SQL", f"CREATE BROKEN '{QUERY}'")
-    assert found(db) == []
+    _fails(db)
     assert "knowledge search failed: SQLITE_ERROR" in caplog.text and QUERY not in caplog.text
 
 
@@ -95,5 +103,5 @@ def test_a_failure_without_an_error_name_is_no_crash(
         raise sqlite3.OperationalError(f"Could not decode {QUERY}")
 
     monkeypatch.setattr(engine, "_rank", broken)
-    assert found(db) == []
+    _fails(db)
     assert "knowledge search failed: unknown" in caplog.text and QUERY not in caplog.text

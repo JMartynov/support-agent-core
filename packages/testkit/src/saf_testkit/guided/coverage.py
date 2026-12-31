@@ -12,6 +12,8 @@ from saf_mcp_server import chat, server
 from .. import steps
 from .desk import (
     Approve,
+    AutomaticNote,
+    CopiedArticle,
     Happens,
     Mail,
     NeedsPerson,
@@ -65,6 +67,7 @@ def without_a_scene(scenes: Sequence[Scene]) -> list[str]:
     played = {type(step) for scene in scenes for step in scene.steps}
     # ``Decide`` belongs to the other sets of tickets: there the outcome is open.
     kinds = {Mail, Say, Approve, Reject, Refused, Release, Publish, Overview, NeedsPerson, Happens}
+    kinds |= {AutomaticNote, CopiedArticle}
     kinds -= played
     return sorted(wanted - shown) + sorted(kind.__name__ for kind in kinds)
 

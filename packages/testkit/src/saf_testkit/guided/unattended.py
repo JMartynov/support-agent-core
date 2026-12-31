@@ -19,11 +19,13 @@ from saf_mcp_server.next_action import LABELS
 
 from .. import billing, steps
 from ..models import Billing, ToolCall, taken_apart
-from . import articles, cases, overview, pictures, store, tickets
+from . import articles, cases, overview, pictures, store, tickets, without_claude
 from .desk import (
     AI_ON,
     Approve,
+    AutomaticNote,
     Background,
+    CopiedArticle,
     Decide,
     DemoError,
     Desk,
@@ -60,6 +62,13 @@ NEXT_ACTION = re.compile(rf"Next action: ({'|'.join(LABELS.values())})")
 _PERSON = re.compile(r"confirm|doubt|needs_person", re.IGNORECASE)
 
 
+JUDGED = (
+    "The result is the worse one of two: what the program checked, and what a second AI model "
+    "says about the scene. How often this judge is wrong on real scenes was never measured, so a "
+    "person reads what it names."
+)
+
+
 @dataclass
 class Result:
     scene: Scene
@@ -85,6 +94,22 @@ class Result:
 
     def all_problems(self) -> list[str]:
         return [*self.problems, *(self.judged.problems if self.judged else [])]
+
+    @property
+    def code_status(self) -> str:
+        """Only what the program checked."""
+        if self.problems:
+            return "FAIL"
+        return "REVIEW" if self.person or self.confirmed else "PASS"
+
+    @property
+    def judge_status(self) -> str:
+        """What the AI judge says. How often it is wrong on real scenes was never measured."""
+        if self.judged is None:
+            return "not asked"
+        if self.judged.problems:
+            return "FAIL"
+        return "REVIEW" if self.judged.unseen else "PASS"
 
     @property
     def status(self) -> str:
@@ -275,6 +300,8 @@ class Acceptance:
             Publish: self._publish,
             Overview: self._overview,
             NeedsPerson: self._needs_person,
+            AutomaticNote: self._automatic_note,
+            CopiedArticle: self._copied_article,
             Decide: self._decide,
             IfPrepared: self._if_prepared,
             Happens: self._happens,
@@ -441,6 +468,23 @@ class Acceptance:
         if not cases.settled_by_the_run(self.desk, ticket):
             result.problems.append("the case stayed open")
 
+    def _automatic_note(self, step: AutomaticNote, result: Result) -> None:
+        ticket = self.tickets[step.name]
+        note = without_claude.automatic_note(self.desk, ticket, step.field)
+        asked = without_claude.asks_for(note)
+        if not without_claude.asks_rightly(note, step.field):
+            result.problems.append(f"the automatic note does not ask as expected: {asked!r}")
+        what = f"An automatic run of the program, not the assistant, wrote on #{ticket.number}"
+        result.events.append(f"{what}: {asked}")
+        result.did(f"{what}: {asked}")
+
+    def _copied_article(self, step: CopiedArticle, result: Result) -> None:
+        ticket = self.tickets[step.name]
+        _, problems = without_claude.copied_article(self.desk, ticket)
+        if without_claude.COPIED not in problems:
+            result.problems.append("a reply with the text of an internal article was not refused")
+        result.did("The program refused a made-up reply that copies an internal article")
+
     def _overview(self, _: Overview, result: Result) -> None:
         found = overview.report(self.desk.state)
         for line in overview.lines(found):
@@ -552,13 +596,16 @@ def write_report(
         "",
     ]
     lines += [f"- {label}: {address}" for label, address in desk.pages().items()]
-    lines += ["", "| Scene | Result |", "|---|---|"]
-    lines += [f"| {r.scene.title} | {r.status} |" for r in results]
+    lines += ["", JUDGED, "", "| Scene | Result | Checked by the program | AI judge |"]
+    lines += ["|---|---|---|---|"]
+    lines += [
+        f"| {r.scene.title} | {r.status} | {r.code_status} | {r.judge_status} |" for r in results
+    ]
     lines += [line for result in results for line in _chapter(result)]
     path = folder / f"guided-{datetime.now():%Y%m%d-%H%M%S}.md"
     path.write_text(_public(desk, "\n".join(lines) + "\n"), encoding="utf-8")
     data = [
-        {"scene": r.scene.id, "status": r.status, "actions": r.actions, **r.record()}
+        {"scene": r.scene.id, "status": r.status, **_parts(r), "actions": r.actions, **r.record()}
         for r in results
     ]
     text = json.dumps(data, ensure_ascii=False, indent=1)
@@ -566,10 +613,16 @@ def write_report(
     return path
 
 
+def _parts(result: Result) -> dict[str, str]:
+    return {"status_program": result.code_status, "status_judge": result.judge_status}
+
+
 def _chapter(result: Result) -> list[str]:
     lines = ["", f"## {result.scene.title}: {result.status}", "", result.scene.shows, ""]
-    said = [*result.all_problems(), *result.remarks, *result.for_a_person()]
-    lines += [f"- {line}" for line in said]
+    judge = [*result.judged.problems, *result.judged.unseen] if result.judged else []
+    program = [*result.problems, *result.remarks, *filter(None, [result.person])]
+    lines += [f"- {line}" for line in [*program, *result.confirmed]]
+    lines += [f"- AI judge: {line}" for line in judge]
     if result.judged and result.judged.summary:
         lines += ["", f"Judge: {result.judged.summary}"]
     if result.links:

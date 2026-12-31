@@ -730,8 +730,29 @@ def test_a_run_counts_only_if_it_passed_with_the_present_state(
     _real_run(tmp_path, "now", **other)
     good, line = real_run.checked("Made Up", "m", "now", tmp_path)
     assert not good and line.startswith(real_run.NOT_CHECKED)
+    for path in tmp_path.glob("*.md"):
+        real_run.reason_file(path).write_text("The network was down.", encoding="utf-8")
     _real_run(tmp_path, "now")
     assert real_run.checked("Made Up", "m", "now", tmp_path)[0]
+
+
+@pytest.mark.parametrize("codes", [(0, 1, 1), (1, 1, 0), (1, 0)])
+def test_one_pass_among_failures_is_not_checked(tmp_path: Path, codes: tuple[int, ...]) -> None:
+    for code in codes:
+        _real_run(tmp_path, "now", exit_code=code)
+    good, line = real_run.checked("Made Up", "m", "now", tmp_path)
+    assert not good and f"1 of {len(codes)} complete runs passed" in line
+
+
+def test_a_written_reason_settles_a_failure_and_is_counted(tmp_path: Path) -> None:
+    _real_run(tmp_path, "now", exit_code=1)
+    [failed] = tmp_path.glob("*.md")
+    real_run.reason_file(failed).write_text("  ", encoding="utf-8")
+    _real_run(tmp_path, "now")
+    assert not real_run.checked("Made Up", "m", "now", tmp_path)[0]
+    real_run.reason_file(failed).write_text("The network was down.", encoding="utf-8")
+    good, line = real_run.checked("Made Up", "m", "now", tmp_path)
+    assert good and "1 of 2 complete runs passed" in line
 
 
 def test_a_broken_file_of_a_run_does_not_count(tmp_path: Path) -> None:

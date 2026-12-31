@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -65,19 +66,29 @@ class RunContext:
     #: The end of the audit trail when the run started (``EarlierCases.audit_seq``).
     audit_seq: int | None = None
     ai_enabled: bool = True
-    #: None, "kill_switch" (AI off for the tenant), "ai_unavailable" (every LLM upstream
+    #: Reads the switch again; the runner sets it. Asked before each model call and each note.
+    still_on: Callable[[], bool] = lambda: True
+    #: None, "kill_switch" (AI off for the tenant), "switched_off" (AI was switched off during the
+    #: run), "time_limit" (the time of the run is used up), "ai_unavailable" (every LLM upstream
     #: failed or is OPEN) or "prompt_guard" (per-ticket data in the static prompt prefix): the
     #: run continues with deterministic enrichment only.
     degraded_mode: str | None = None
     kb_hits: list[KnowledgeHit] = field(default_factory=list)
     #: How many articles the search looked through; ``None``: there was no search.
     kb_readable: int | None = None
+    #: The search itself failed, so nobody knows whether there is an article.
+    kb_search_failed: bool = False
+    #: Form fields of the customer: label and value, masked. Of other filled fields only the names.
+    form: tuple[tuple[str, str], ...] = ()
+    fields_left_out: list[str] = field(default_factory=list)
     #: Article id -> hash of the text that this run used.
     shown_articles: dict[str, str] = field(default_factory=dict)
     model_calls: ModelCalls = field(default_factory=ModelCalls)
     template_ids: list[str] = field(default_factory=list)
     evidence: list[str] = field(default_factory=list)
     triage: TriageProposal | None = None
+    #: The model's topic, or the riskier one that the configured words found.
+    agreed_topic: str | None = None
     draft: DraftReplyProposal | None = None
     handoff: HandoffCard | None = None
     grounding: GroundingVerdict | None = None
@@ -113,12 +124,19 @@ class RunContext:
 
     @property
     def topic(self) -> str | None:
-        return self.triage.topic if self.triage else self.guessed_topic
+        if self.triage is None:
+            return self.guessed_topic
+        return self.agreed_topic or self.triage.topic
 
     @property
     def ai_active(self) -> bool:
         """The model may be called: AI is on and the run has not degraded."""
         return self.ai_enabled and self.degraded_mode is None
+
+    @property
+    def has_model_text(self) -> bool:
+        """Something of what the model wrote or decided may be in the note."""
+        return self.ai_active and self.llm_calls > 0
 
     @property
     def escalated(self) -> bool:
@@ -136,7 +154,8 @@ class RunContext:
             (action == "HITL_PAUSE", "hitl_pause"),
             (self.prompt_injection, "taint_untrusted"),
             (self.handoff is not None, "handoff_card"),
-            (not self.ai_enabled, "kill_switch"),
+            (not self.ai_enabled or self.degraded_mode == "switched_off", "kill_switch"),
+            (self.degraded_mode == "time_limit", "time_limit"),
             (self.degraded_mode == "ai_unavailable", "ai_unavailable"),
             (self.degraded_mode == "paid_calls_refused", "paid_calls_refused"),
             (self.degraded_mode == "daily_limit_reached", "daily_limit_reached"),

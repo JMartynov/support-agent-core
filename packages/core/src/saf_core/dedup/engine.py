@@ -150,6 +150,11 @@ def _h(value: str, size: int = 16) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:size]
 
 
+def person_mark(subject_ref: str) -> str:
+    """How ``bucket`` begins for the tickets of this person."""
+    return f"{_h(subject_ref)}|"
+
+
 def _stem(word: str) -> str:
     word = _COMPOUND.sub(r"\1", word)
     for suffix in ("ing", "ed", "es", "s"):
@@ -318,7 +323,7 @@ class DedupEngine:
         subject = clean_subject(bundle.subject)
         text = f"{subject}\n{first_message}".strip()
         digest = f"{_h(text.lower())};{','.join(sorted(fingerprint(subject, first_message)))}"
-        bucket = f"{_h(bundle.requester_ref or '')}|{_h(bundle.organization_ref or '')}"
+        bucket = f"{person_mark(bundle.requester_ref or '')}{_h(bundle.organization_ref or '')}"
         params = {
             "tenant": tenant_id,
             "ticket": bundle.ticket_id,

@@ -19,6 +19,7 @@ from .errors import (
     RateLimitError,
     SilentWriteFailureError,
     StaleContextError,
+    WriteNotSentError,
     WriteTimeoutUnknownOutcome,
 )
 from .fake_adapter import _EPOCH, FakeAdapter, _Ticket, sample_knowledge, sample_tickets
@@ -148,6 +149,8 @@ class FakeReplyAdapter(FakeAdapter):
 
     def _store_reply(self, request: ReplyRequest) -> ReplyRef:
         """The single POST with its injected outcomes."""
+        if self._take_fault("write_not_sent"):
+            raise WriteNotSentError("no connection")
         self.reply_posts += 1
         if self._take_fault("reply_timeout_before_commit"):
             raise WriteTimeoutUnknownOutcome(request.correlation_id)

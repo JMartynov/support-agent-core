@@ -1,0 +1,61 @@
+# The most important protections of docs/threats.md. `python -m saf_testkit.protections` replaces
+# `find` by `replace` in a copy and expects `test` to fail. Only these: each entry has to follow the code.
+
+[[protection]]
+name = "the approval is for this text"
+file = "packages/core/src/saf_core/replies/sender.py"
+find = '''        if exact_hash(draft.text or "") != approval.text_hash:'''
+replace = '''        if False:'''
+test = "packages/core/tests/test_h07_replies.py::test_h07_tc_15_one_changed_character_cancels"
+
+[[protection]]
+name = "no real customer gets a reply"
+file = "packages/core/src/saf_core/replies/config.py"
+find = '''LIVE_CUSTOMERS_APPROVED: Final[bool] = False'''
+replace = '''LIVE_CUSTOMERS_APPROVED: Final[bool] = True'''
+test = "packages/core/tests/test_issue133_no_live_customers.py::test_the_core_does_not_start_with_real_recipients"
+
+[[protection]]
+# A second protection remains without it: a lease that is lost before the write.
+name = "a finished write is not started again"
+file = "packages/core/src/saf_core/reliability/ledger.py"
+find = '''
+        if not claimed:
+            return self._existing(entry, reconcile_window_sec)'''
+replace = '''
+        if False:
+            return self._existing(entry, reconcile_window_sec)'''
+test = "packages/core/tests/test_execution_ledger.py::test_tc_12_02_succeeded_same_payload_is_skipped_without_network"
+
+[[protection]]
+name = "a hidden ticket looks like a missing one"
+file = "packages/adapter-sdk/src/saf_adapter_sdk/search.py"
+find = '''    return acl_scope is None or acl_scope in acl_scopes'''
+replace = '''    return True'''
+test = "packages/mcp-server/tests/test_hidden_ticket_like_missing.py::test_every_tool_answers_alike"
+
+[[protection]]
+name = "no copied text of an internal article"
+file = "packages/core/src/saf_core/replies/checks.py"
+find = '''(is_copied(text, facts.articles, known), "internal_article_text")'''
+replace = '''(False, "internal_article_text")'''
+test = "packages/core/tests/test_internal_article_text.py::test_a_copied_internal_sentence_is_refused"
+
+[[protection]]
+# A second protection remains without it: the rights are signed with the same passphrase.
+name = "a wrong passphrase is refused at once"
+file = "packages/core/src/saf_core/replies/approvers.py"
+find = '''        if not hmac.compare_digest(check, entry["check"]):'''
+replace = '''        if False:'''
+test = "packages/core/tests/test_h07_cli.py::test_h07_tc_41_wrong_or_empty_passphrase"
+
+[[protection]]
+name = "the server never has the key for sending"
+file = "packages/mcp-server/src/saf_mcp_server/server.py"
+find = '''
+    refuse_sending_keys(adapter, os.environ)
+'''
+replace = '''
+    pass
+'''
+test = "packages/mcp-server/tests/test_issue112_sending_keys.py::test_the_server_refuses_to_start_with_the_key"

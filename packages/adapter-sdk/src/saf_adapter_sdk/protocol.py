@@ -93,7 +93,10 @@ class TicketSystemAdapter(Protocol):
         correlation_id: str,
         expected_version: str | None = None,
         mode: Literal["dry_run", "apply"] = "dry_run",
-    ) -> WriteResult: ...
+    ) -> WriteResult:
+        """Changes nothing. ``apply`` is deprecated and refused with
+        ``CapabilityNotSupportedError`` (CONF-29); it goes with version 3.0."""
+        ...
 
     async def aclose(self) -> None: ...
 

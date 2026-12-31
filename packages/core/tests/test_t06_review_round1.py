@@ -23,6 +23,7 @@ from saf_adapter_sdk import CanonicalKnowledgeItem
 from saf_core import TicketEvent
 from saf_core.gateway.gateway import (
     Budget,
+    NoteRequest,
     SessionScope,
     ToolBudgetExceededError,
     ToolGateway,
@@ -33,6 +34,7 @@ from saf_core.guardrails.pii_strip import strip_pii
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.llm_router.router import AnthropicClient, Endpoint, LLMError, OpenAICompatibleClient
 from saf_core.policy.engine import PolicyInput, PolicyRules, decide
+from saf_core.reliability import StepKey
 
 CASE = ticket("t_one", "SRV lookup fails", "querySrv ENOTFOUND when connecting.")
 OTHER = ticket("t_other", "Private matter", "Text of another customer.")
@@ -65,8 +67,9 @@ def test_gateway_refuses_other_tickets(tmp_path: Path, tool: str) -> None:
 def test_gateway_refuses_writing_to_other_tickets(tmp_path: Path) -> None:
     h = Harness(tmp_path, [CASE, OTHER])
     gw = ToolGateway(h.adapter, h.runner.knowledge, SessionScope(AUTH, "t_one", REF))
+    request = NoteRequest(StepKey(AUTH.tenant_id, "k"), "0" * 64, "t_other", "x", "saf-x", None)
     with pytest.raises(ToolNotAllowedError):
-        run_sync(gw.write_internal_note("t_other", "x", "saf-x", None))
+        run_sync(gw.write_note_with_ledger(request, h.runner.ledger, 60))
     assert h.adapter.post_calls == 0
 
 

@@ -21,11 +21,21 @@ from saf_adapter_sdk import (
     CanonicalTicketBundle,
     CapabilityNotSupportedError,
     ChangeBatch,
+    ChangedTicket,
     RateLimitError,
+    TransientNetworkError,
+    WriteNotSentError,
 )
 from saf_adapter_sdk.conformance import CHECK_IDS, ConformanceTarget, StoredNote, run_check
 from saf_adapter_sdk.fake_adapter import FakeAdapter, sample_knowledge, sample_tickets
-from test_api_1_2 import _GuessesNumber, _HidesReplacement, _IgnoresTeam, _LosesCursorWhenIdle
+from saf_adapter_sdk.fake_replies import FakeReplyAdapter
+from test_api_1_2 import (
+    ChangesWithoutApproval,
+    _GuessesNumber,
+    _HidesReplacement,
+    _IgnoresTeam,
+    _LosesCursorWhenIdle,
+)
 from test_api_1_2 import _target as target_1_2
 from test_api_1_3 import _ShowsHidden
 from test_api_1_3 import _target as target_1_3
@@ -203,6 +213,89 @@ class _DownloadNotWritten(FakeAdapter):
         raise AttributeError("files")
 
 
+# ------------------------------------------------------------------ CONF-29
+
+
+class _ChangesAndRefuses(ChangesWithoutApproval):
+    async def update_metadata(self, *args: Any, **kwargs: Any) -> Any:
+        await super().update_metadata(*args, **kwargs)
+        raise CapabilityNotSupportedError("too late")
+
+
+class _DryRunWrites(FakeAdapter):
+    async def update_metadata(self, ticket_id: str, *args: Any, **kwargs: Any) -> Any:
+        result = await super().update_metadata(ticket_id, *args, **kwargs)
+        self._bump(self._ticket(ticket_id))
+        return result
+
+
+# ------------------------------------------------------------------ CONF-30
+
+NOT_SENT = {"fault_injection": ["write_not_sent"]}
+
+
+class _SendsAgain(FakeAdapter):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await super().add_internal_note(*args, **kwargs)
+        except WriteNotSentError:
+            return await super().add_internal_note(*args, **kwargs)
+
+
+class _KnowsNoDifference(FakeAdapter):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await super().add_internal_note(*args, **kwargs)
+        except WriteNotSentError:
+            raise TransientNetworkError("no connection") from None
+
+
+class _NotSentButStored(_SendsAgain):
+    async def add_internal_note(self, *args: Any, **kwargs: Any) -> Any:
+        await super().add_internal_note(*args, **kwargs)
+        raise WriteNotSentError("wrong")
+
+
+class _ReplyNotSentButStored(FakeReplyAdapter):
+    async def send_customer_reply(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            await super().send_customer_reply(*args, **kwargs)
+        except WriteNotSentError:
+            await super().send_customer_reply(*args, **kwargs)
+        raise WriteNotSentError("wrong")
+
+
+# ------------------------------------------------------------------ CONF-31
+
+
+class _CountsPositions(FakeAdapter):
+    """The next page starts at a position, so a ticket that moves to the end hides another one."""
+
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        start = int(cursor or 0)
+        order = sorted(self._tickets.items(), key=lambda kv: (kv[1].updated_at, kv[0]))
+        items = [
+            ChangedTicket(ticket_id=k, updated_at=t.updated_at, version_token=str(t.version))
+            for k, t in order[start : start + 1]
+        ]
+        more = start + 1 < len(order)
+        return ChangeBatch(items=items, has_more=more, next_cursor=str(start + 1) if more else "0")
+
+
+class _StopsAtTheStart(FakeAdapter):
+    """Lists what it knew at the first page, and never the change."""
+
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        batch = await super().pull_changes(cursor)
+        old = [item.model_copy(update={"version_token": "1"}) for item in batch.items]
+        return batch.model_copy(update={"items": old})
+
+
+class _OnePage(FakeAdapter):
+    async def pull_changes(self, cursor: str | None) -> ChangeBatch:
+        return (await super().pull_changes(cursor)).model_copy(update={"has_more": False})
+
+
 # ------------------------------------------------------------------ all checks
 
 
@@ -272,6 +365,24 @@ WRONG: list[tuple[str, ConformanceTarget, str]] = [
         reply_target(with_changed_entries(lambda e: {"message_ref": f"other-{e.entry_id}"})),
         "message_ref",
     ),
+    ("CONF-29", _with_connector(ChangesWithoutApproval), "without an approval"),
+    ("CONF-29", _with_connector(_ChangesAndRefuses), "refused status_ref and changed"),
+    ("CONF-29", _with_connector(_DryRunWrites), "a dry run of update_metadata changed"),
+    ("CONF-30", _with_connector(_SendsAgain, not_sent_config=NOT_SENT), "by a second attempt"),
+    (
+        "CONF-30",
+        _with_connector(_KnowsNoDifference, not_sent_config=NOT_SENT),
+        "a note without a connection raised TransientNetworkError",
+    ),
+    ("CONF-30", _with_connector(_NotSentButStored, not_sent_config=NOT_SENT), "and is stored"),
+    (
+        "CONF-30",
+        _with_connector(_ReplyNotSentButStored, not_sent_config=NOT_SENT, reply_ticket_id="t1"),
+        "a reply was reported as not sent and is stored",
+    ),
+    ("CONF-31", _with_connector(_CountsPositions, changes_config={}), "hid the tickets"),
+    ("CONF-31", _with_connector(_StopsAtTheStart, changes_config={}), "pages is missing"),
+    ("CONF-31", _with_connector(_OnePage, changes_config={}), "gives no page after"),
 ]
 
 

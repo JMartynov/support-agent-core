@@ -2,6 +2,7 @@
 
 - **Status:** Accepted for the test portal only.
 - **Date:** 2026-12-23 (proposed 2026-12-22)
+- **Decide again:** before the first reply to a real customer.
 - **What the owner decided** (2026-12-23): approved customer replies may be used
   on the HubSpot **test portal only**. They stay off by default and `test_targets_only` stays `true`. **Replies to real
   customers are not approved**; they need a separate decision, after the review findings M2 to M5 are fixed.

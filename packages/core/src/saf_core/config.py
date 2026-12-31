@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,6 +28,8 @@ from .policy.engine import PolicyRules
 from .reliability.audit_trail import LABEL_PATTERN, label_violation
 
 CONFIG_ENV = "SAF_CONFIG"
+#: Names in the policy file that the program does not read.
+OWN_NAME = "x_"
 # Spelled in parts: the repository boundary scanner treats "saf" + "adapter" + "<word>" as a
 # plugin package name. The variable name itself is fixed by docs/adapter-plugins.md.
 PLUGIN_ENV = "_".join(("SAF", "ADAPTER", "PLUGIN"))
@@ -88,18 +91,38 @@ def load_configured_adapter(config: SafConfig) -> TicketSystemAdapter:
 # ------------------------------------------------------------------ core settings
 
 
-class ClusterRules(BaseModel):
+class _PolicyPart(BaseModel):
+    """A misspelled rule would be a rule that is switched off, so an unknown name stops the start.
+    Names that begin with ``x_`` are for the owner's own remarks."""
+
     model_config = ConfigDict(frozen=True, extra="ignore")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _no_unknown_names(cls, data: Any) -> Any:
+        if not isinstance(data, Mapping):
+            return data
+        known = list(cls.model_fields)
+        unknown = [str(n) for n in data if n not in known and not str(n).startswith(OWN_NAME)]
+        if unknown:
+            raise ValueError("; ".join(_unknown_name(name, known) for name in unknown))
+        return data
+
+
+def _unknown_name(name: str, known: list[str]) -> str:
+    similar = get_close_matches(name, known, n=1)
+    hint = f"did you mean {similar[0]!r}?" if similar else f"known are {', '.join(known)}"
+    return f"unknown key {name!r}: {hint}"
+
+
+class ClusterRules(_PolicyPart):
     min_tickets: int = Field(default=3, ge=2)
     window_min: int = Field(default=120, gt=0)
     distinct_companies: bool = True
     duplicate_window_hours: int = Field(default=24, gt=0)
 
 
-class TopicRule(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
+class TopicRule(_PolicyPart):
     risk: RiskLevel = "MEDIUM"
 
 
@@ -118,12 +141,11 @@ def _label_problem(name: str, max_len: int = 64) -> str | None:
     return None
 
 
-class PolicyFile(BaseModel):
-    """Merged content of ``core.policy_files`` (unknown keys are ignored). Topic names and flags
-    end up in audit records as labels, so they must be labels."""
+class PolicyFile(_PolicyPart):
+    """Merged content of ``core.policy_files``. Topic names and flags end up in audit records as
+    labels, so they must be labels."""
 
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
+    version: int = Field(default=1, exclude=True)  # of the file, for its owner
     topics: dict[str, TopicRule] = Field(default_factory=dict)
     stop_topics_high: list[str] = Field(
         default_factory=lambda: [
@@ -285,12 +307,19 @@ def _merge_policy_files(base: Path, files: list[str]) -> PolicyFile:
     ``topics``); for the same scalar or list key the later file wins."""
     merged: dict[str, Any] = {}
     for name in files:
-        merged = deep_merge(merged, _read_yaml(_resolve(base, name)))
+        content = _read_yaml(_resolve(base, name))
+        _check_policy(name, content)
+        merged = deep_merge(merged, content)
+    return _check_policy(", ".join(files), merged)
+
+
+def _check_policy(where: str, content: Mapping[str, Any]) -> PolicyFile:
     try:
-        return PolicyFile.model_validate(merged)
+        return PolicyFile.model_validate(content)
     except ValidationError as exc:
-        details = "; ".join(str(e["msg"]) for e in exc.errors())
-        raise AdapterConfigError(f"invalid policy files: {details}") from None
+        found = ((".".join(map(str, e["loc"])), str(e["msg"])) for e in exc.errors())
+        details = "; ".join(f"{place}: {msg}" if place else msg for place, msg in found)
+        raise AdapterConfigError(f"invalid policy files: {where}: {details}") from None
 
 
 def deep_merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:

@@ -11,9 +11,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 from saf_adapter_sdk import CanonicalTicketBundle, CanonicalTimelineEntry
+from saf_core.ticket_rules import is_own_note
 
 from .models import Owner, StaffActivity, WrittenBy
-from .service import McpBackend, is_own_note
+from .service import McpBackend
 
 #: The helpdesk itself, for example its note about a new owner.
 SYSTEM = "system"

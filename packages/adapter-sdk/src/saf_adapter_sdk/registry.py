@@ -12,6 +12,8 @@ version it implements). A missing or different value is refused with ``Incompati
 from __future__ import annotations
 
 import importlib
+import re
+import sys
 from collections.abc import Callable, Mapping
 from importlib.metadata import EntryPoint, entry_points
 from typing import Any, cast
@@ -20,11 +22,14 @@ from pydantic import BaseModel, ConfigDict
 
 from .errors import AdapterConfigError, AdapterNotInstalledError, IncompatibleAdapterError
 from .protocol import SimBackend, TicketSystemAdapter
-from .version import SDK_API_MAJOR
+from .version import SDK_API_MAJOR, SDK_API_VERSION
 
 ADAPTERS_GROUP = "saf.adapters"
 SIM_BACKENDS_GROUP = "saf.sim_backends"
 PLUGIN_MAJOR_ATTRIBUTE = "SAF_SDK_API_MAJOR"
+#: Optional: the lowest interface that the plugin needs, such as "2.4".
+PLUGIN_MIN_ATTRIBUTE = "SAF_SDK_API_MIN"
+_API_NUMBER = re.compile(r"(\d{1,3})\.(\d{1,3})(?:\.\d{1,3})?")
 
 
 class AdapterInfo(BaseModel):
@@ -54,6 +59,21 @@ def _plugin_major(ep: EntryPoint) -> int | None:
         ) from exc
     value = getattr(module, PLUGIN_MAJOR_ATTRIBUTE, None)
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _require_api(ep: EntryPoint) -> None:
+    """A plugin that uses something new must not run on a core that does not have it yet."""
+    needs = getattr(sys.modules[ep.value.split(":", 1)[0]], PLUGIN_MIN_ATTRIBUTE, None)
+    if needs is None:
+        return
+    found = _API_NUMBER.fullmatch(needs) if isinstance(needs, str) else None
+    if found is None:
+        raise AdapterConfigError(
+            f"plugin {ep.name!r}: {PLUGIN_MIN_ATTRIBUTE} is no version like 2.4"
+        )
+    has = tuple(int(part) for part in SDK_API_VERSION.split("."))[:2]
+    if (int(found[1]), int(found[2])) > has:
+        raise IncompatibleAdapterError(ep.name, needs, SDK_API_VERSION)
 
 
 def _info(ep: EntryPoint) -> AdapterInfo:
@@ -91,6 +111,7 @@ def _load_factory(group: str, name: str) -> Callable[[Mapping[str, Any]], Any]:
     major = _plugin_major(ep)
     if major != SDK_API_MAJOR:
         raise IncompatibleAdapterError(name, major, SDK_API_MAJOR)
+    _require_api(ep)
     try:
         factory = ep.load()
     except Exception as exc:  # noqa: BLE001

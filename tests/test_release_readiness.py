@@ -115,7 +115,10 @@ def test_tc_11_05_an_open_field_blocks_only_the_publication(repository: Path, ma
     assert RELEASE.main(["--root", str(repository), "--strict-publish"]) == 1
 
 
-def test_tc_11_05_open_items_before_the_first_invoice_do_not_block(repository: Path) -> None:
+def test_tc_11_05_open_items_before_the_first_invoice_do_not_block(
+    repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(RELEASE.release_evidence, "problems", lambda root: [])
     checklist = repository / RELEASE.CHECKLIST
     checklist.parent.mkdir(parents=True)
     later = "## 4. Before the first paid invoice\n\n- [ ] OWNER_REQUIRED: VAT\n"

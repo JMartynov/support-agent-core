@@ -280,7 +280,8 @@ Common refusals: `conversation_changed`, `new_message`, `ticket_version_changed`
 helpdesk answered with another ticket, for example after a merge): read the ticket again and prepare a new reply; `approval_expired`, `review_expired` (start again); `doubt_not_confirmed` (a marked passage was not confirmed: approve
 again, edit or reject); `too_many_doubts` (more than 3 marked passages, or one wording in more than 3
 places: change the text); `rules_changed` (the program was
-updated: approve again); `not_a_test_target` (see
+updated: approve again); `internal_article_text` (a passage is copied
+from an internal article: say it in other words, or make the article public); `not_a_test_target` (see
 `test_targets_only`); `approver_file_unreadable`; `approver_file_from_newer_version` or
 `approval_from_newer_version` (a newer version of the program wrote it: update this one, never delete the version);
 `approver_may_not:…` (this right is missing: ask one of the persons that the window names); `cannot_give:…` (you do not have it

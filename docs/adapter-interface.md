@@ -1,4 +1,4 @@
-# Adapter interface reference (adapter API 2.4)
+# Adapter interface reference (adapter API 2.5)
 
 _Status: implemented (`saf-adapter-sdk` 0.1.0, adapter API 1.0.0), 2026-12-21, under ADR-012
 ([adapter-plugins.md](adapter-plugins.md)). All [proposed] fields below were implemented as written and are
@@ -54,6 +54,15 @@ read. It is optional; without it the tools show a general sentence for a ticket 
 _API 2.4 adds `helpdesk_plugin_version` to the capabilities (§ 3). It is optional. Name, version and commit of the adapter
 itself need no field: the core finds them by the entry point of the package._
 
+_API 2.5 (2026-12-30) deprecates `update_metadata(mode="apply")`: every adapter refuses it with
+`CapabilityNotSupportedError` (§ 4.13, CONF-29). It goes with version 3.0. An older adapter still loads, but one that
+applies the change no longer passes the conformance suite. It also adds the optional error `WriteNotSentError` (§ 5,
+CONF-30): the adapter is certain that no byte of a write left. CONF-31 changes a ticket while
+the list of changes is read (§ 4.1)._
+
+_API 2.5 also adds `settings_sha256` to the capabilities (§ 3): a hash of the settings that decide which data the core
+sees. It is optional._
+
 This is the **only** contract between `support-agent-core` and a helpdesk. The core talks to every helpdesk through
 these types and nothing else; an adapter plugin implements them. Everything here lives in
 `support-agent-core/packages/adapter-sdk` (`saf_adapter_sdk`).
@@ -82,11 +91,10 @@ these types and nothing else; an adapter plugin implements them. Everything here
    The core masks the whole text and shows as much of its beginning as the cut text had. Without `untrimmed`
    it leaves out the last 500 characters before the marker, because they can end in half a card number. A text cut
    without the marker is not recognised as cut.
-4. **No destructive operations.** V1 has no `delete_ticket`, no `update_permissions`, no status/assignee change
-   outside `update_metadata` **[spec]** and, for changes a person approved, `apply_metadata_change` (§ 4.13). A status
-   that deletes a ticket is refused by both. **A field that an adapter cannot change is refused** with
-   `CapabilityNotSupportedError`, never ignored: `ok=True` with `mode="apply"` means that every given field was
-   changed (CONF-24).
+4. **No destructive operations.** V1 has no `delete_ticket`, no `update_permissions` and no change of a field except
+   `apply_metadata_change` (§ 4.13), which carries out what a person approved. A status that deletes a ticket is refused
+   there. **`update_metadata` changes nothing:** `mode="apply"` is deprecated and refused with
+   `CapabilityNotSupportedError` before any request (CONF-29), because it knows no approval. The dry run stays.
 5. **No blind retry of writes.** A write whose outcome is unknown raises `WriteTimeoutUnknownOutcome`; the core
    reconciles via `find_note_by_correlation_id`. **[spec]**
    Errors in `add_internal_note` are classified by phase (ADR-005): once the POST was sent,
@@ -94,6 +102,9 @@ these types and nothing else; an adapter plugin implements them. Everything here
    `WriteTimeoutUnknownOutcome`, and the core reconciles. `StaleContextError`, `ValidationAdapterError`,
    `AuthError`, `NotFoundError`, `CapabilityNotSupportedError` and `RateLimitError` from `add_internal_note` mean
    "refused before sending, nothing stored", and the core records `FAILED` (OCC: `STALE_CONTEXT_ABORT`).
+   `WriteNotSentError` (API 2.5) means the same for the connection: it could not be opened, none was free, or a read
+   before the write failed. An error while sending is **never** this one, because a part of the request may have
+   arrived: it is `WriteTimeoutUnknownOutcome`. The rule holds for notes, customer replies and approved changes.
 6. **Echo suppression.** Everything the bot wrote is flagged `is_agent_action=True` (recognised by `bot_actor_ref`
    or `correlation_id`). **[spec]**
 7. **Opaque IDs.** All IDs crossing the interface are strings (`TicketId = str`, etc.), even when the helpdesk uses
@@ -135,6 +146,7 @@ What the adapter can do. The core reads this once at start-up and switches behav
 | `supports_ticket_search` | `bool`, default `False` | The adapter implements `TicketSearch` (§ 4.15, API 1.3) |
 | `ticket_list_updated` | `any_change` (default) or `last_contact` | What "updated" means in the ticket search (§ 4.15, rule 9) [proposed] |
 | `helpdesk_plugin_version` | `str \| None`, default `None` | API 2.4: the version of the program inside the helpdesk that the adapter talks to, for example a plugin. Recorded with each answer, at most 40 characters of it. `None`: there is none, or it is not known |
+| `settings_sha256` | `str \| None`, default `None` | API 2.5: `settings_hash(...)` of the settings that decide what is read or shown, such as the list of form fields. Recorded with each answer, so that a change of these settings can be seen later. Never include a key, an address or a time |
 
 **Not used** means: every connector must state the value, but no program reads it, so it has no effect
 (`UNUSED_CAPABILITIES` in `capabilities.py`). State it truthfully. These five fields are to be removed with the next major
@@ -161,7 +173,7 @@ version of the interface (3.0); removing them earlier would break connectors.
 | `download_attachment_stream(attachment_id)` | `AsyncIterator[bytes] \| None` | read, optional | A coroutine (`async def` with `return`, not an async generator) that returns a stream. `NotFoundError` for a missing file, `None` when the adapter cannot download. The adapter keeps the credential and the hosts under control; the caller limits size and time |
 | `get_customer_context(ticket: CanonicalTicketBundle)` | `CanonicalCustomerContext \| None` | read, optional | Only if `supports_customer_context` |
 | `add_internal_note(ticket_id, body, correlation_id, expected_version=None)` | `WriteResult` | write | Never retried blindly |
-| `update_metadata(ticket_id, patch, correlation_id, expected_version=None, mode="dry_run")` | `WriteResult` | write | `mode: Literal["dry_run", "apply"]` |
+| `update_metadata(ticket_id, patch, correlation_id, expected_version=None, mode="dry_run")` | `WriteResult` | read | `mode: Literal["dry_run", "apply"]`. Checks the version and changes nothing. `apply` is **deprecated** since API 2.5 and refused with `CapabilityNotSupportedError`; it goes with version 3.0 |
 
 Python signature sketch (illustrative, not final code):
 
@@ -206,7 +218,8 @@ class TicketSystemAdapter(Protocol):
 
 ### 4.1 `ChangeBatch` and `ChangedTicket` [proposed — spec defines behaviour, not fields]
 
-No program calls `pull_changes` yet, whatever `supports_webhooks` says; only the conformance suite does (CONF-04, CONF-22).
+No program calls `pull_changes` yet, whatever `supports_webhooks` says; only the conformance suite does (CONF-04, CONF-22,
+CONF-31).
 The method stays required, because it is meant for an automatic mode that looks for changed tickets by itself.
 
 | Field | Type | Meaning |
@@ -221,6 +234,10 @@ The cursor of the last page stays usable: a later call with it returns everythin
 gap (CONF-22, API 1.2). `has_more=False` means "nothing more now"; `next_cursor=None` is read as "no cursor kept", and
 the next call starts from the beginning. A ticket may be reported more than once, never too few times. A deleted ticket
 is not reported; it shows as `NotFoundError` when it is read.
+
+A ticket can change while the pages are read. It moves to the end of the list then, and all others move up. So a cursor
+must not be a position: continue after the last time and ticket ID (CONF-31, API 2.5). If the index of the helpdesk shows
+changes late, let two calls overlap by more than that delay. The caller ignores what it already knows.
 
 ### 4.2 `CanonicalTicketBundle`
 
@@ -455,7 +472,7 @@ through this port.
 - `still_allowed` (API 2.1) raises if the core no longer allows the change, for example after the emergency switch was
   used. Call it after every read and wait, let its error pass unchanged, and send nothing then.
 - Why not `update_metadata`: it does not get the old values or the end of the approval, so it cannot check that the
-  approved change is the one it makes. Its meaning is unchanged.
+  approved change is the one it makes. Since API 2.5 every adapter refuses its mode `apply` (CONF-29).
 
 **How the core uses it** (off by default, [ticket-changes.md](ticket-changes.md)). `write_note` with the kind
 `second_level` stores a proposal; a person approves it with `saf-cli change approve` in another process, and only that
@@ -556,6 +573,7 @@ All inherit from `AdapterError`. Adapters must map helpdesk failures to exactly 
 | Error | Raised when | Core reaction |
 | --- | --- | --- |
 | `TransientNetworkError` | Connection reset, 5xx on a read | Retry reads with backoff |
+| `WriteNotSentError` | API 2.5, optional, a kind of `TransientNetworkError`: no byte of this write left, so nothing was stored (CONF-30) | A core that does not know it treats the outcome as unknown, as before. Test for this type, never for `TransientNetworkError`: that one, for example a 5xx answer to a write, leaves the outcome open |
 | `WriteTimeoutUnknownOutcome` | Write timed out, may or may not have been stored | **No retry.** Reconcile with `find_note_by_correlation_id` within `reconcile_window_sec` |
 | `RateLimitError(retry_after_sec)` | 429 or quota exhausted | Wait `retry_after_sec` |
 | `StaleContextError(expected, actual)` | `expected_version` no longer matches | Re-read and re-plan |

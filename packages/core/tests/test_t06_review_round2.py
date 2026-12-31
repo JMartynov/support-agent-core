@@ -19,6 +19,7 @@ from core_testkit import (
 from saf_adapter_sdk import AdapterError, WriteResult
 from saf_core.config import SafConfig, load_core_settings
 from saf_core.gateway.gateway import (
+    NoteRequest,
     SessionScope,
     ToolGateway,
     ToolNotAllowedError,
@@ -26,6 +27,7 @@ from saf_core.gateway.gateway import (
 )
 from saf_core.guardrails.normalize import normalize
 from saf_core.guardrails.sla_math import DEFAULT_FIELD_PATTERNS, SlaRules, missing_fields
+from saf_core.reliability import LedgerStatus, StepKey
 
 CASE = ticket("t_one", "SRV lookup fails", "querySrv ENOTFOUND when connecting.")
 OTHER = ticket("t_other", "Private matter", "Text of another customer.")
@@ -112,10 +114,16 @@ def test_note_write_after_a_slow_investigation_is_allowed(tmp_path: Path) -> Non
     gw = ToolGateway(
         h.adapter, h.runner.knowledge, SessionScope(AUTH, "t_one", REF, clock=lambda: next(ticks))
     )
-    result = run_sync(gw.write_internal_note("t_one", "Escalation note.", "saf-cid-1", None))
-    assert result.ok and h.adapter.post_calls == 1
+
+    def note(number: int) -> NoteRequest:
+        key = StepKey(AUTH.tenant_id, f"k{number}")
+        return NoteRequest(key, "0" * 64, "t_one", "Escalation note.", f"saf-cid-{number}", None)
+
+    first = run_sync(gw.write_note_with_ledger(note(1), h.runner.ledger, 60))
+    assert first.status == LedgerStatus.SUCCEEDED and h.adapter.post_calls == 1
     with pytest.raises(Exception, match="note writes"):
-        run_sync(gw.write_internal_note("t_one", "Second.", "saf-cid-2", None))
+        run_sync(gw.write_note_with_ledger(note(2), h.runner.ledger, 60))
+    assert h.adapter.post_calls == 1
 
 
 # 6 ---------------------------------------------------- unconfirmed write results

@@ -59,6 +59,8 @@ After a change of the adapter interface run all their tests: `uv run python scri
 GitHub proposes newer versions of the pinned actions once a month. Such a proposal is only a hint: the maintainer reads what
 changed, makes the change in an own commit and closes the proposal.
 
+How to release: [docs/maintaining.md](docs/maintaining.md).
+
 **Look for newer versions by hand before each release**, because nothing reports them: the gitleaks image in the workflows,
 the version of `uv` in `audit.yml`, the hooks in `.pre-commit-config.yaml`. Known holes in Python packages are found by the
 weekly audit.

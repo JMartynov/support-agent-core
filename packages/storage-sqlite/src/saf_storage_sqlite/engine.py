@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 Profile = Literal["default", "ledger"]
 NETWORK_FS = frozenset({"nfs", "nfs4", "cifs", "smbfs", "smb3", "afs", "9p", "fuse.sshfs"})
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 MIGRATIONS = (
     "001_initial_11_tables.sql",
     "002_generic_names.sql",
@@ -31,6 +31,7 @@ MIGRATIONS = (
     "004_restore_state.sql",
     "005_summary_taint.sql",
     "006_search_words.sql",
+    "007_held_articles.sql",
 )
 #: Tables whose rows a clean-up by tenant may delete. ``model_spend`` is not among them:
 #: deleting its rows would give the money of the day back. ``restore_state`` belongs to the file.

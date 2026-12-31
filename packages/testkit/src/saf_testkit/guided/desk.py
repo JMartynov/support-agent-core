@@ -123,6 +123,23 @@ class NeedsPerson:
 
 
 @dataclass(frozen=True)
+class AutomaticNote:
+    """An automatic run without Claude writes its note on the ticket of this message. ``field``: the
+    label of a filled form field. The note must not ask for it again."""
+
+    name: str
+    field: str
+
+
+@dataclass(frozen=True)
+class CopiedArticle:
+    """The program checks a reply that copies an internal article. Without Claude; nothing is
+    stored."""
+
+    name: str
+
+
+@dataclass(frozen=True)
 class IfPrepared:
     """``then`` needs a waiting reply. Without one Claude has left the ticket to a person, which is
     allowed, and the scene ends there."""
@@ -166,6 +183,8 @@ Step = (
     | Publish
     | Overview
     | NeedsPerson
+    | AutomaticNote
+    | CopiedArticle
     | Decide
     | IfPrepared
     | Happens

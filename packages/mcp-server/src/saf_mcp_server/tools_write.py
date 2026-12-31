@@ -29,6 +29,7 @@ from saf_adapter_sdk import (
     storable,
 )
 from saf_core.fsm.note import HEADER
+from saf_core.gateway.errors import SwitchedOffError
 from saf_core.gateway.gateway import GatewayError, NoteRequest
 from saf_core.gateway.own_notes import OwnNoteUnclearError
 from saf_core.guardrails.grounding import extract_entities, ungrounded, verify
@@ -242,6 +243,8 @@ class WriteRun:
     human_review_reason: str | None = None
     #: The end of the audit trail before the ticket was read.
     audit_seq: int | None = None
+    #: The switch is asked again directly before the note is sent.
+    stops_when_off: bool = True
 
     def __post_init__(self) -> None:
         b = self.backend
@@ -380,10 +383,14 @@ async def write_note(run: WriteRun, body: str, expected_version: str | None) -> 
         own_note=own_note_search(
             run.view.bundle, run.marker, run.marker.removeprefix(run.view.correlation_id), body
         ),
+        still_allowed=backend.ai_enabled if run.stops_when_off else None,
     )
     async with backend.marker_lock(key.idempotency_key):
         try:
             return await _ledger_write(run, request)
+        except SwitchedOffError:
+            _remember_status(run, key)
+            raise  # nothing was sent: the caller says so, or writes without the model's text
         except (GatewayError, AdapterError, LedgerError, IdempotencyPayloadMismatchError) as exc:
             return _refused(run, key, exc)  # refused or the lookup failed: nothing was sent
         except Exception:  # noqa: BLE001 - decided by the ledger row, never a guess
@@ -558,6 +565,9 @@ async def guarded(run: WriteRun, work: Awaitable[WriteOutcome]) -> WriteOutcome:
         outcome = await work
         finished = True
         return outcome
+    except SwitchedOffError:
+        finished = True
+        return run.finish("BLOCKED", reasons=["kill_switch"])
     except (ToolError, AdapterError, GatewayError) as exc:
         finished = True
         return run.finish("FAILED", reasons=[_failure_code(exc)])

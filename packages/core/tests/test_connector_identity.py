@@ -108,7 +108,7 @@ def test_the_version_of_the_plugin_is_text_from_outside(
     tmp_path: Path, given: str | None, kept: str
 ) -> None:
     h = Harness(tmp_path, [])
-    caps = SimpleNamespace(helpdesk_plugin_version=given)
+    caps = SimpleNamespace(helpdesk_plugin_version=given, settings_sha256=None)
     h.runner.connector.noted(caps)  # type: ignore[arg-type]
     assert h.runner.connector.as_dict()["helpdesk_plugin_version"] == kept
 

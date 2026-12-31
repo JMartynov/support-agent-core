@@ -127,11 +127,6 @@ RULES: dict[str, Rule] = {
         _found(re.compile(r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b")),
         _found(_KINDS["error_code"]),
     ),
-    "amounts": (
-        ("1", "23", ",", ",", ".", ".5", " ", "$", "EUR", "USD", "euros", "x"),
-        _found(_OLD_AMOUNT),
-        _found(_KINDS["amount"]),
-    ),
     "field error_id": (
         _CODE,
         _first(r"(?-i:\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b)"),
@@ -192,6 +187,31 @@ def test_same_result_as_the_former_expression(name: str) -> None:
         assert present(text) == expected, repr(text)
         hits += expected not in (text, [], None, False)
     assert hits > 100, "the fragments hardly ever form a match: the comparison says nothing"
+
+
+def test_every_amount_of_the_former_expression_is_still_found() -> None:
+    """Amounts are read whole now, and "5 $" is one too, so the texts differ. None may be lost."""
+    fragments = ("1", "23", ",", ",", ".", ".5", " ", "$", "EUR", "USD", "euros", "x")
+    found = 0
+    for text in _texts(fragments, "amounts"):
+        present = [m.span() for m in _KINDS["amount"].finditer(text)]
+        for former in _OLD_AMOUNT.finditer(text):
+            found += 1
+            assert any(a < former.end() and former.start() < b for a, b in present), repr(text)
+    assert found > 100
+
+
+@pytest.mark.parametrize(
+    ("text", "amounts"),
+    [
+        ("It costs 1,234.50 EUR.", ["1,234.50 EUR"]),
+        ("It costs $1,234, not less.", ["$1,234"]),
+        ("5 $ or 1.234,50 euros", ["5 $", "1.234,50 euros"]),
+        ("GBP 12 and 7 dollars", ["GBP 12", "7 dollars"]),
+    ],
+)
+def test_an_amount_is_read_whole(text: str, amounts: list[str]) -> None:
+    assert _found(_KINDS["amount"])(text) == amounts
 
 
 def test_audit_refuses_credentials_in_any_scheme() -> None:
