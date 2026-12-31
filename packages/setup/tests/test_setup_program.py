@@ -15,7 +15,7 @@ import yaml
 from fake_setup import KEY, VARIABLE, FakeSetup
 from keyring.backend import KeyringBackend
 from keyring.errors import KeyringLocked, NoKeyringError, PasswordDeleteError
-from saf_adapter_sdk.setup import Finding, HelpdeskError
+from saf_adapter_sdk.setup import Access, Finding, HelpdeskError
 from saf_core.config import load_config, load_core_settings
 from saf_setup import cli, dialog, doctor, settings, workspace
 from saf_setup import home as home_module
@@ -235,6 +235,82 @@ def test_a_helpdesk_that_stops_answering_stores_nothing(
     assert "FAKE too slow." in output.out
     assert f"the {what} cannot be read; nothing was stored" in output.err
     assert store.kept == {} and not Home.of("fake").is_set_up
+
+
+def test_a_stopped_setup_does_not_ask_for_rules_that_are_there(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = set_up(monkeypatch)
+    home_module.write_json(home.record, home.read_record() | {"finished": False})
+    monkeypatch.setattr(FakeSetup, "rules", lambda *_: pytest.fail("asked again"))
+    type_in(monkeypatch, "", KEY, "2")
+
+    assert cli.main(["setup", "--without-claude"]) == 0
+
+
+def test_rules_of_another_connection_are_named(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = set_up(monkeypatch)
+    config = settings.read_config(home)
+    config["adapter"]["settings"]["desk"] = "desk-0"
+    settings.write_settings(home, config, {})
+    type_in(monkeypatch, "y", "1")
+
+    assert cli.main(["setup", "--without-claude"]) == 0
+
+    assert "another one than before" in capsys.readouterr().out
+    assert settings.read_config(home)["adapter"]["settings"]["desk"] == "desk-1"
+
+
+def test_a_lost_setting_is_found(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """For example the number of the test account, which keeps real customers out."""
+    home = set_up(monkeypatch)
+    config = settings.read_config(home)
+    del config["adapter"]["settings"]["desk"]
+    settings.write_settings(home, config, {})
+
+    assert cli.main(["doctor"]) == 1
+    assert "lacks a setting that the setup wrote: desk" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("shows_again", [False, True])
+def test_a_refused_key_is_stored_only_if_it_was_shown_once(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, shows_again: bool
+) -> None:
+    set_up(monkeypatch)
+    [entry] = store.kept
+    store.kept[entry] = "FAKE_old"
+
+    class Desk(FakeSetup):
+        shows_keys_again = shows_again
+
+        def examine(self, access: Access) -> list[Finding]:
+            code = access.keys[VARIABLE]
+            return [Finding("problem", "wrong_key", code, "Next.", repairable=code == "FAKE_old")]
+
+        def repair(self, dialog: Any, access: Access, code: str) -> Access | None:
+            return replace(access, keys={VARIABLE: "FAKE_refused"})
+
+    monkeypatch.setattr(EntryPoint, "load", lambda _: Desk)
+
+    assert cli.main(["doctor", "--fix"]) == 1
+    assert store.kept[entry] == ("FAKE_old" if shows_again else "FAKE_refused")
+
+
+def test_with_two_helpdesks_each_command_names_the_one(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "installed", lambda: {"fake": EntryPoint(), "other": EntryPoint()})
+    assert cli.main(["doctor"]) == 1
+    assert "Installed: fake, other" in capsys.readouterr().err
+
+    type_in(monkeypatch, "", KEY, "2")
+    assert cli.main(["setup", "--without-claude", "--helpdesk", "fake"]) == 0
+
+    assert "support-agent start --helpdesk fake" in capsys.readouterr().out
 
 
 def test_a_second_setup_does_not_ask_for_the_rules_again(
@@ -484,6 +560,8 @@ def test_each_problem_of_the_server_for_claude_says_what_to_do(
 
     shown = capsys.readouterr().out
     text, advice = doctor.SERVER_PROBLEMS[code]
+    for words in ("setup", "doctor"):
+        advice = advice.replace(f"{{{words}}}", f"support-agent {words}")
     assert f"  X   {text} It says: FAKE reason\n      -> {advice}\n" in shown
 
 

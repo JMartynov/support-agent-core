@@ -26,7 +26,7 @@ from saf_adapter_sdk.setup import SETUPS_GROUP, Access, HelpdeskError, HelpdeskS
 from . import guide, settings, workspace
 from .dialog import NoAnswer, Terminal
 from .doctor import Doctor, known_access, solve_access
-from .home import Home, command, write_json
+from .home import HELPDESK_VARIABLE, Home, command, write_json
 from .keys import SERVICE, KeyStore
 from .log import LOGGER, close_log, log_error, open_log
 from .steps import SetupError, Step
@@ -41,7 +41,10 @@ def installed() -> dict[str, Any]:
 
 def chosen_name(wanted: str | None) -> str:
     names = sorted(installed())
+    os.environ.pop(HELPDESK_VARIABLE, None)
     if wanted in names:
+        if len(names) > 1:  # so that each command that is shown can be copied
+            os.environ[HELPDESK_VARIABLE] = str(wanted)
         return str(wanted)
     if wanted is None and len(names) == 1:
         return names[0]
@@ -148,8 +151,9 @@ class App:
             return None
         for finding in findings:
             self.terminal.show(finding)
-        keep = self.terminal.confirm("  Keep this connection?", default=True)
-        return access if keep else None
+        if not self.terminal.confirm("  Keep this connection?", default=True):
+            return None
+        return self.helpdesk.settled(access)  # also if somebody took the binding out of the file
 
     def _new_access(self) -> Access:
         while True:
@@ -184,10 +188,23 @@ class App:
 
     def _rules(self, access: Access) -> dict[str, Any]:
         """The person's own rules are never written again, so nothing is asked for them."""
-        if self.home.is_set_up and self.home.policy.exists():
+        if self.home.policy.exists():
             self.terminal.say("  Your rules stay as they are.")
-            return dict(self.record().get("rules") or {})
+            if self._is_other_connection(access):
+                self.terminal.say(
+                    "  !   The connection is another one than before.\n"
+                    f"      -> Check that the statuses in {self.home.policy} still fit. To begin\n"
+                    "         with new rules, delete this file and run the setup again."
+                )
+            return dict(self.home.read_record().get("rules") or {})
         return dict(self.helpdesk.rules(self.terminal, access))
+
+    def _is_other_connection(self, access: Access) -> bool:
+        try:
+            before = settings.read_config(self.home)["adapter"].get("settings")
+        except (OSError, ValueError, yaml.YAMLError):
+            return False
+        return bool(before != dict(access.settings))
 
     def _tickets(self, access: Access) -> list[str]:
         """The agent opens only these, whatever anybody asks it."""
@@ -205,7 +222,12 @@ class App:
         config = settings.config_of(
             self.home, access.settings, self.helpdesk.acl_scopes, list(tickets)
         )
-        record = {"key_variables": sorted(access.keys), "rules": rules, "finished": True}
+        record = {
+            "key_variables": sorted(access.keys),
+            "settings": sorted(access.settings),
+            "rules": rules,
+            "finished": True,
+        }
         # First: from now on "undo" finds everything, also after a stop.
         write_json(self.home.record, record | {"finished": False})
         steps = (
