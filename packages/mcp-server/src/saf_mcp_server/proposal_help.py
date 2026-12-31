@@ -47,7 +47,7 @@ def proposal_description(topics: str) -> str:
         _text(TicketTriage, "reason") + " (*)",
         '"information": "complete", "missing" or "not_known" (*)',
         _list(TicketTriage, "missing", "short texts, with the missing_fields"),
-        '"after_that": the step after it. (*) required with next_action',
+        '"after_that": optional, another next_action. (*) required with next_action',
     ]
     draft = [
         _text(DraftReplyProposal, "text") + ", required",

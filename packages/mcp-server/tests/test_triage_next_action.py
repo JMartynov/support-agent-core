@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from mcp_testkit import CLEAN, REFUND, Harness, entry, settings, ticket
 from saf_mcp_server.next_action import LABELS
+from saf_mcp_server.proposal_help import proposal_description
 
 ROOT = Path(__file__).resolve().parents[3]
 SKILL = (ROOT / "skills" / "ticket-triage" / "SKILL.md").read_text(encoding="utf-8")
@@ -119,6 +120,14 @@ def test_a_triage_without_the_new_fields_still_works(h: Harness) -> None:
 )
 def test_contradictions_are_refused(h: Harness, fields: dict[str, Any], said: str) -> None:
     assert re.search(said, refused(h, **fields))
+
+
+def test_the_tool_says_which_values_the_step_after_takes(h: Harness) -> None:
+    """Told only "the step after it", the model wrote a sentence and lost its first call."""
+    said = re.search(r'"after_that": ([^;}]*)', proposal_description(""))
+    assert said and "another next_action" in said[1]
+    triage(h, **ASK, after_that="Then reply with the solution.")
+    assert h.notes("t_clean") == []
 
 
 def test_complete_is_refused_while_the_ticket_lacks_a_mandatory_field(tmp_path: Path) -> None:
