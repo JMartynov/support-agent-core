@@ -11,6 +11,7 @@ from ..guardrails.decoding import rule_text, shown
 from ..guardrails.folding import fold
 from ..guardrails.pii_strip import Redaction, mask
 from ..guardrails.speaker_marks import has_marks, without_marks
+from ..policy.draft_promises import PROMISE, makes_a_promise
 from ..policy.topics import detect_stop_topics
 from ..ticket_rules import without_own_notes
 
@@ -57,9 +58,13 @@ def shown_form(form: tuple[tuple[str, str], ...]) -> list[str]:
 
 def draft_stop_topics(draft: str, customer: str, policy: PolicyFile) -> list[str]:
     """What a draft brings in, together with what the customer asked for. Each reading on its own,
-    as for a reply (``ReplyGate``)."""
-    found = [
+    as for a reply (``ReplyGate``). A promise counts even if no topic is found."""
+    if not draft:
+        return []
+    found: list[tuple[str, ...]] = [
         detect_stop_topics(customer, policy.topic_keywords, policy.stop_topics_high, reading)
         for reading in dict.fromkeys((draft, fold(draft)))
     ]
+    if makes_a_promise(draft):
+        found.append((PROMISE,))
     return list(dict.fromkeys(topic for topics in found for topic in topics))

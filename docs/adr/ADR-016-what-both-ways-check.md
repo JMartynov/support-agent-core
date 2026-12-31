@@ -53,7 +53,9 @@ a check that should have stopped them, and a run that had started did not notice
     An error code or an amount of the customer may still be repeated. A hand-over to the second level may also name
     the customer's links, because a colleague reads it.
 18. **The draft of an automatic run is searched for risky topics, too** [proposed]. The reason is `draft_topic:` and the topic, so
-    that nobody looks for the request in the ticket.
+    that nobody looks for the request in the ticket. Promises about money, guarantees and liability count as well
+    (`draft_topic:promise`), because the topics are found by what customers ask for. Times do not count: the rules for
+    replies ask a person about "on Monday", and here that would take many ordinary drafts out of the note.
 19. **Without internal notes a person is asked instead** [proposed], but only above low risk. A case for every ordinary
     ticket would hide the important ones.
 20. **Only the program marks who wrote what** [proposed]. The same mark in a message gets round brackets.
