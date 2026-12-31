@@ -12,11 +12,12 @@ import pytest
 from core_testkit import Harness, When, entry, scripted, ticket
 from saf_adapter_sdk.fake_adapter import FakeAdapter
 from saf_core.fsm.runner import NO_NOTES_REASON
-from saf_core.guardrails.grounding import unsourced
+from saf_core.guardrails.grounding import unsourced, verify
 from saf_core.guardrails.speaker_marks import has_marks, without_marks
 from saf_core.human_cases.queue import StoredHumanQueue
 from saf_core.human_cases.store import CaseStore
 from saf_core.llm_router.contracts import LLMRequest
+from saf_core.models import DraftReplyProposal
 from saf_core.reliability import HumanReviewRequest
 
 EXPORT = "The JSON export hangs at 40 percent."
@@ -175,6 +176,7 @@ LINK = "https://docs.example.com/x"
 )  # fmt: skip
 def test_a_link_is_known_however_our_side_wrote_it(source: str) -> None:
     assert unsourced(f"Please see {LINK} for help. Or '{LINK}'!", [], source) == []
+    assert verify(DraftReplyProposal(text=f"See {LINK}"), source, sources=source).passed
     assert unsourced("See docs: www.example.com/x", [], "https://www.example.com/x") == []
 
 
@@ -183,7 +185,11 @@ def test_a_longer_link_than_ours_is_not_known(more: str) -> None:
     assert unsourced(f"See {LINK}{more} now", [], f'Open "{LINK}" now') != []
 
 
-@pytest.mark.parametrize("text", ["Remove the update KB5005565.", "It has 512 KB 2024.", "a KB."])
+@pytest.mark.parametrize(
+    "text",
+    ["Remove the update KB5005565.", "It has 512 KB 2024.", "a KB.", "Set max_kb_per_file.",
+     "LOG_KB_LIMIT", "tmp_tpl_dir", "cache_kb-1"],
+)  # fmt: skip
 def test_updates_and_sizes_are_no_articles(text: str) -> None:
     assert unsourced(text, [], "") == []
 

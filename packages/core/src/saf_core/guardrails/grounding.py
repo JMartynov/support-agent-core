@@ -106,10 +106,11 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
 
 #: Links and the ids of articles and templates send the reader somewhere. "KB5005565" without a dash
 #: is none: updates of Windows are named like that.
-#: "_" of Markdown may stand in front, and nothing has to stand in front of "https://".
-_START = r"(?<![^\W_])"
+#: "_" of Markdown may stand in front, but "max_kb_per_file" names no article. Nothing has to stand
+#: in front of "https://".
 _SOURCED = re.compile(
-    rf"(?:(?:https?|ftp)://|{_START}www\.)[^\s)>\]]+|{_START}(?:(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
+    r"(?:https?|ftp)://[^\s)>\]]+"
+    r"|(?<!\w)_{0,3}(www\.[^\s)>\]]+|(?:kb|tpl)_[a-z0-9_]+|KB-[A-Z0-9][A-Z0-9-]*)",
     re.I,
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
@@ -123,7 +124,7 @@ def _sourced(text: str) -> dict[str, str]:
     found: dict[str, str] = {}
     for reading in (text, _DASHES.sub("-", fold(text))):
         for match in _SOURCED.finditer(reading):
-            value = match[0].rstrip(_AFTER)
+            value = (match[1] or match[0]).rstrip(_AFTER)
             found.setdefault(re.sub(r"^https?://", "", value.lower()), value)
     return found
 
@@ -162,6 +163,9 @@ def verify(
     repeat what the customer named."""
     missing = ungrounded(extract_entities(proposal_text(proposal)), evidence)
     if isinstance(proposal, DraftReplyProposal):
+        if sources is not None:  # the evidence knows a link only as it was typed
+            known = _known(sources)
+            missing = [e for e in missing if not (keys := _sourced(e)) or keys.keys() - known]
         cited = [*proposal.cited_kb_ids, *proposal.cited_template_ids]
         missing += [c for c in ungrounded(cited, evidence) if c not in missing]
         if sources is not None:
