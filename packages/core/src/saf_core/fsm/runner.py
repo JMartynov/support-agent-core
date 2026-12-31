@@ -59,7 +59,7 @@ from ..gateway.gateway import (
 from ..gateway.rate_limiter import RateLimiter
 from ..guardrails.cut_text import PLAIN, RULES, TYPED, Reader, kinds_in, read_body, read_subject
 from ..guardrails.decoding import left_out, rule_text, shown
-from ..guardrails.pii_strip import mask, strip_pii
+from ..guardrails.pii_strip import Redaction, mask, strip_pii
 from ..guardrails.quoted import quoted_text
 from ..guardrails.rule_text import FieldSignals, field_signals, for_rules
 from ..guardrails.sla_math import (
@@ -68,6 +68,7 @@ from ..guardrails.sla_math import (
     extract_facts,
     text_rules_complete,
 )
+from ..guardrails.speaker_marks import has_marks, without_marks
 from ..guardrails.text_rules import TEXT_RULE_LIMIT
 from ..identity import (
     CONFIG_IDENTITY,
@@ -101,6 +102,7 @@ from ..reliability import (
 )
 from ..reliability.reconciler import SleepFn
 from ..reliability.sent_replies import with_own_replies_marked
+from ..replies.text_shape import fold
 from ..telemetry.otel import SpanRecorder, pseudonymous_ref
 from ..ticket_rules import agreed_topic, has_hidden_instructions, without_own_notes
 from .context import RunContext
@@ -140,6 +142,7 @@ S = FsmState
 Step = Awaitable[None] | None
 T = TypeVar("T")
 DEAD_LETTER_REASON = "DEAD_LETTER"
+NO_NOTES_REASON = "NO_INTERNAL_NOTES"
 
 
 def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
@@ -160,7 +163,21 @@ def _all_lines(bundle: CanonicalTicketBundle) -> list[tuple[str, str]]:
 
 
 def _thread(subject: str, lines: list[tuple[str, str]]) -> str:
+    """The marks of the program stand only here: see ``speaker_marks``."""
     return "\n".join([f"Subject: {subject}", *(f"[{k}] {t}" for k, t in lines)])
+
+
+def _shown_thread(subject: str, lines: list[tuple[str, str]]) -> Redaction:
+    """What the model may see. ``shown`` may choose a decoded text, and a mark can be hidden in the
+    encoding; then each message is decoded alone, so that its marks can be told from ours."""
+    subject, lines = without_marks(subject), [(k, without_marks(t)) for k, t in lines]
+    if not any(has_marks(rule_text(text)) for text in (subject, *(t for _, t in lines))):
+        return shown(_thread(subject, lines))
+    parts = [shown(text) for text in (subject, *(t for _, t in lines))]
+    first, *rest = (without_marks(part.text) for part in parts)
+    kinds = dict.fromkeys(kind for part in parts for kind in part.kinds)
+    text = _thread(first, [(k, t) for (k, _), t in zip(lines, rest, strict=True)])
+    return Redaction(text, tuple(kinds))
 
 
 class AgentRunner:
@@ -549,15 +566,17 @@ class AgentRunner:
             rule_lines = _entry_lines(bundle, RULES)
             # The rules read everything there is, also the end of a cut text.
             whole_lines = rule_lines if whole is bundle and gap is None else _all_lines(whole)
-        visible = shown(_thread(read_subject(bundle, SUBJECT), typed))
+        visible = _shown_thread(read_subject(bundle, SUBJECT), typed)
         rules_read = strip_pii(_thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
         ctx.form = form_fields(bundle)
         ctx.fields_left_out = fields_left_out(bundle)
-        ctx.text = "\n".join([visible.text, *form_lines(ctx.form)])
+        form = tuple((without_marks(label), without_marks(value)) for label, value in ctx.form)
+        ctx.text = "\n".join([visible.text, *form_lines(form)])
         ctx.rule_text = rules_read.text
         cut = kinds_in(ctx.text)  # masked before the cut
         ctx.redactions = tuple(dict.fromkeys([*visible.kinds, *rules_read.kinds, *cut]))
         client = [t for k, t in lines if k == "client"]
+        ctx.our_text = strip_pii("\n".join(t for k, t in lines if k != "client")).text
         ctx.first_message = strip_pii(client[0]).text if client else ""
         fields = field_signals(bundle)
         self._signals(ctx, whole, whole_lines)
@@ -722,6 +741,21 @@ class AgentRunner:
             if not ok:
                 ctx.error_code = ctx.error_code or "UNGROUNDED_ENTITIES"
 
+    def _draft_stop_topics(self, ctx: RunContext) -> tuple[str, ...]:
+        """What the draft promises or does, although the customer did not ask for it. Each reading
+        on its own, as for a reply (``ReplyGate``)."""
+        if ctx.draft is None:
+            return ()
+        policy, draft = self.settings.policy, ctx.draft.text
+        found = [
+            topic
+            for reading in dict.fromkeys((draft, fold(draft)))
+            for topic in detect_stop_topics(
+                ctx.client_text, policy.topic_keywords, policy.stop_topics_high, reading
+            )
+        ]
+        return tuple(t for t in dict.fromkeys(found) if t not in ctx.stop_topic_hits)
+
     async def _policy(self, ctx: RunContext) -> None:
         assert ctx.bundle is not None
         caps = await self._capabilities()
@@ -730,6 +764,7 @@ class AgentRunner:
         data = PolicyInput(
             topic=ctx.topic,
             detected_stop_topics=ctx.stop_topic_hits,
+            draft_stop_topics=self._draft_stop_topics(ctx),
             prompt_injection=ctx.prompt_injection,
             legal_or_billing_hold=ctx.bundle.is_legal_or_billing_hold,
             acl_scope_mismatch=acl_mismatch,
@@ -761,6 +796,9 @@ class AgentRunner:
         assert ctx.decision is not None
         if ctx.decision.action == "BLOCK":
             ctx.outcome = "SKIPPED"
+            if ctx.decision.risk_level != "LOW":  # no note can warn anybody
+                ctx.human_review_reason = NO_NOTES_REASON
+                await self._queue_event(ctx, "no_notes", NO_NOTES_REASON)
             return
         assert ctx.bundle is not None
         ledger_write = await self._ledger_write()

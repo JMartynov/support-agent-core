@@ -103,6 +103,20 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
     return [e for e in entities if not is_known(e)]
 
 
+def _needs_a_source(entity: str) -> bool:
+    """Links and the ids of articles and templates send the reader somewhere."""
+    kind = entity_kind(entity)
+    return kind in {"url", "knowledge_id", "template_id"} or entity[:3].upper() == "KB-"
+
+
+def unsourced(text: str, cited: Iterable[str], sources: str) -> list[str]:
+    """What a text for the customer may name only if our side did: a customer can make up a link or
+    an article, so the ticket alone does not prove it. ``sources``: articles, templates and
+    what our own people wrote."""
+    named = [e for e in extract_entities(text) if _needs_a_source(e)]
+    return ungrounded(dict.fromkeys([*named, *cited]), sources)
+
+
 def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:
     if isinstance(proposal, DraftReplyProposal):
         cited = " ".join([*proposal.cited_kb_ids, *proposal.cited_template_ids])
@@ -111,10 +125,18 @@ def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:
 
 
 def verify(
-    proposal: DraftReplyProposal | HandoffCard, evidence: str, *, retried: bool = False
+    proposal: DraftReplyProposal | HandoffCard,
+    evidence: str,
+    *,
+    retried: bool = False,
+    sources: str | None = None,
 ) -> GroundingVerdict:
+    """``sources``: also ask ``unsourced`` about a draft. A hand-over is for colleagues and may
+    repeat what the customer named."""
     missing = ungrounded(extract_entities(proposal_text(proposal)), evidence)
     if isinstance(proposal, DraftReplyProposal):
         cited = [*proposal.cited_kb_ids, *proposal.cited_template_ids]
         missing += [c for c in ungrounded(cited, evidence) if c not in missing]
+        if sources is not None:
+            missing += [e for e in unsourced(proposal.text, cited, sources) if e not in missing]
     return GroundingVerdict(passed=not missing, ungrounded_entities=missing, retried=retried)

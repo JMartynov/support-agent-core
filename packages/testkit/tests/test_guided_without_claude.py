@@ -45,7 +45,11 @@ def desk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     }
     switch = {"tenants": {"demo": {"ai_enabled": True, "customer_replies_enabled": True}}}
     (tmp_path / "switch.yaml").write_text(yaml.safe_dump(switch), encoding="utf-8")
-    policy = {"stop_topics_high": ["refund"], "topic_keywords": {"refund": ["refund"]}}
+    policy: dict[str, Any] = {
+        "topics": {"general": {}},
+        "stop_topics_high": ["refund"],
+        "topic_keywords": {"refund": ["refund"]},
+    }
     (tmp_path / "policy.yaml").write_text(yaml.safe_dump(policy), encoding="utf-8")
     (tmp_path / "saf.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     now = datetime.now(UTC) - timedelta(hours=1)
@@ -86,6 +90,13 @@ def test_a_field_that_is_not_filled_in_is_a_problem(desk: Any) -> None:
     assert _play(desk, unattended.Acceptance._automatic_note, step).problems
 
 
+def test_a_shown_promise_is_a_problem(desk: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(without_claude, "promise_withheld", lambda _: False)
+    step = AutomaticNote("a", "Product")
+    problems = _play(desk, unattended.Acceptance._automatic_note, step).problems
+    assert problems == ["the automatic note does not withhold a promise of a refund"]
+
+
 def test_the_copied_article_is_refused_and_nothing_is_stored(desk: Any) -> None:
     desk.fill(_article("kb_in", f"# Limits\n{INSIDE}", "internal"))
     result = _play(desk, unattended.Acceptance._copied_article, CopiedArticle("a"))
@@ -118,7 +129,8 @@ def _shown(desk: Any, method: Any, step: Any) -> str:
 def test_the_person_sees_what_really_happened(desk: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     desk.fill(_article("kb_in", INSIDE, "internal"))
     note, copied = menu.Menu._automatic_note, menu.Menu._copied_article
-    assert "does not ask for 'Product'" in _shown(desk, note, AutomaticNote("a", "Product"))
+    said = _shown(desk, note, AutomaticNote("a", "Product"))
+    assert "does not ask for 'Product'" in said and "leaves that out and calls" in said
     assert "refused (internal_article_text" in _shown(desk, copied, CopiedArticle("a"))
     monkeypatch.setattr(without_claude, "asks_rightly", lambda *_: False)
     monkeypatch.setattr(without_claude, "automatic_note", lambda *_: "")

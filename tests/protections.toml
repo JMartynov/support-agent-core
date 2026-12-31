@@ -59,3 +59,11 @@ replace = '''
     pass
 '''
 test = "packages/mcp-server/tests/test_issue112_sending_keys.py::test_the_server_refuses_to_start_with_the_key"
+
+[[protection]]
+name = "a risky draft of a run needs a person"
+file = "packages/core/src/saf_core/fsm/runner.py"
+find = '''            draft_stop_topics=self._draft_stop_topics(ctx),
+'''
+replace = ""
+test = "packages/core/tests/test_automatic_run_gaps.py::test_a_draft_that_brings_in_a_stop_topic_needs_a_person"

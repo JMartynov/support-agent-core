@@ -13,7 +13,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
-from saf_core.guardrails.grounding import describe_ungrounded, extract_entities, ungrounded
+from saf_core.guardrails.grounding import (
+    describe_ungrounded,
+    extract_entities,
+    ungrounded,
+    unsourced,
+)
 from saf_core.guardrails.prompt_boundary import detect_prompt_injection
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s++|\n++")
@@ -74,9 +79,11 @@ def withheld_line(part: GroundedText) -> str:
     )
 
 
-def draft_passes(draft: HitlDraft, evidence: str, ticket_injection: bool) -> bool:
-    """A draft is shown whole or not at all, and never for a ticket with hidden instructions."""
+def draft_passes(draft: HitlDraft, evidence: str, sources: str, ticket_injection: bool) -> bool:
+    """A draft is shown whole or not at all, and never for a ticket with hidden instructions.
+    ``sources``: see ``unsourced``."""
     text = draft.draft_reply or ""
     if ticket_injection or detect_prompt_injection(text):
         return False
-    return not ungrounded([*extract_entities(text), *draft.cited_kb_ids], evidence)
+    missing = ungrounded([*extract_entities(text), *draft.cited_kb_ids], evidence)
+    return not missing and not unsourced(text, draft.cited_kb_ids, sources)

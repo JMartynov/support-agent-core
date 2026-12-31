@@ -48,6 +48,7 @@ from .tools_write import (
     WriteRun,
     _clean,
     _unique,
+    draft_sources,
     finish_write,
     guarded,
     open_for_write,
@@ -191,7 +192,8 @@ async def _draft_lines(run: WriteRun, draft: HitlDraft, evidence: str) -> list[s
     fit = True if run.backend.handover_draft else await _person_may_send(run, draft)
     if fit is None:
         return [DRAFT_IN_CHAT]
-    if not (fit and draft_passes(draft, evidence, run.view.prompt_injection)):
+    sources = await draft_sources(run)
+    if not (fit and draft_passes(draft, evidence, sources, run.view.prompt_injection)):
         return [DRAFT_FAILED]
     return [f"{DRAFT_HEADER}\n{_clean(draft.draft_reply)}"]
 

@@ -611,21 +611,34 @@ async def open_for_write(call: WriteCall) -> tuple[WriteRun, WriteOutcome | None
     return run, None
 
 
+async def _template_lines(run: WriteRun) -> list[str]:
+    templates = await run.backend.read(run.view.gateway, "list_templates")
+    return [clean_text(f"template {t.template_id}: {t.title}") for t in templates]
+
+
+async def draft_sources(run: WriteRun) -> str:
+    """Where a draft may take its links and articles from: never from the customer's own words."""
+    session = run.backend.evidence.sources(run.ticket_id)
+    return "\n".join([session, run.view.our_text, *await _template_lines(run)])
+
+
 async def session_evidence(run: WriteRun) -> str:
     """Facts collected in this session for the ticket, the fresh ticket and the templates."""
-    templates = await run.backend.read(run.view.gateway, "list_templates")
-    lines = [clean_text(f"template {t.template_id}: {t.title}") for t in templates]
+    lines = await _template_lines(run)
     session = run.backend.evidence.for_note(run.ticket_id)
     return "\n".join([session, run.view.evidence_text, *lines])
 
 
 def ground(
-    parts: Sequence[DraftReplyProposal | HandoffCard | None], extra: str, evidence: str
+    parts: Sequence[DraftReplyProposal | HandoffCard | None],
+    extra: str,
+    evidence: str,
+    sources: str | None = None,
 ) -> list[str]:
     missing: list[str] = []
     for part in parts:
         if part is not None:
-            missing += [e for e in verify(part, evidence).ungrounded_entities if e not in missing]
+            missing += verify(part, evidence, sources=sources).ungrounded_entities
     missing += ungrounded(extract_entities(extra), evidence)
     return _unique(missing)
 
@@ -804,7 +817,9 @@ async def _propose(
         return await _unreadable_warning(run, call)
     evidence = await session_evidence(run)
     written_by_model = proposal.triage.text() if proposal.triage else ""
-    run.ungrounded = ground((proposal.draft, proposal.handoff), written_by_model, evidence)
+    sources = await draft_sources(run) if proposal.draft else None
+    parts = (proposal.draft, proposal.handoff)
+    run.ungrounded = ground(parts, written_by_model, evidence, sources)
     proposed = proposal.triage.topic if proposal.triage else None
     if run.ungrounded:
         text = _proposal_text(proposal)

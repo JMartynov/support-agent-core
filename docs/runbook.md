@@ -182,6 +182,8 @@ saf-cli case close --config saf.yaml --case CASE_ID --by STAFF_ID
 - `list` shows each case with its command. A case ends by itself when you used that command and `update` runs again.
 - `take` records who looks at it. `close` is for cases whose id begins with `ask-`, and for a run without an end that is too
   old for `health`. Both need a person at the terminal and are in the audit trail.
+- `no_internal_notes`: the helpdesk has no internal notes, so the run could not write its warning. Look at the ticket. With
+  such a helpdesk switch `human_cases` on; otherwise the log is the only place that names the ticket.
 - Cases with `ask-` appear only if the program that starts the automatic runs sets
   `AgentRunner.human_queue = StoredHumanQueue(...)`. They are stored at once, so `new` does not count them.
 

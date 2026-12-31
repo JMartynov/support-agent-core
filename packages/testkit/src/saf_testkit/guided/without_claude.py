@@ -4,6 +4,7 @@ text of an internal article away from the customer. Both use the core's own code
 from __future__ import annotations
 
 import asyncio
+import json
 import sqlite3
 import uuid
 from contextlib import closing
@@ -14,6 +15,8 @@ from tempfile import TemporaryDirectory
 from saf_core.config import load_config, load_configured_adapter, load_core_settings
 from saf_core.fsm.runner import AgentRunner
 from saf_core.knowledge.engine import KnowledgeEngine
+from saf_core.llm_router.contracts import LLMRequest
+from saf_core.llm_router.fake import FakeLLMClient, rule_based_responder
 from saf_core.models import DraftReplyProposal, TicketEvent
 from saf_core.replies.cli import build_sender, identity
 from saf_core.replies.config import load_replies_config
@@ -25,11 +28,14 @@ from .desk import DemoError, Desk, Ticket
 #: Data that no demo customer gives, so the note has something to ask for.
 ASKED = "device_serial_number"
 COPIED = "internal_article_text"
+#: What the made-up model of the run writes, although the customer asked for nothing like it.
+PROMISE = "We have approved your refund of the full price."
+WITHHELD = "draft_topic:"
 
 
 def automatic_note(desk: Desk, ticket: Ticket, field: str) -> str:
-    """The note that a run without an AI writes when ``field`` (a label of the form) and one more
-    thing are needed for every topic."""
+    """The note of a run whose model is a small made-up one that drafts ``PROMISE``.
+    ``field`` (a label of the form) and one more thing are needed for every topic."""
     before = desk.notes(ticket.id)
     with desk.approving():
         asyncio.run(_run(desk.state, ticket.id, [_name(field), ASKED]))
@@ -53,16 +59,28 @@ async def _run(state: Path, ticket_id: str, needed: list[str]) -> None:
     adapter = load_configured_adapter(config)
     try:
         with TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            runner = AgentRunner(adapter, init_db(_copy(database, Path(folder))), settings)
+            db = init_db(_copy(database, Path(folder)))
+            runner = AgentRunner(adapter, db, settings, FakeLLMClient(_promises))
             event = TicketEvent(event_id=f"demo-{uuid.uuid4().hex}", ticket_id=ticket_id)
             await runner.run(event, auth, datetime.now(UTC))
     finally:
         await adapter.aclose()
 
 
+def _promises(request: LLMRequest) -> str:
+    if request.purpose == "draft":
+        return json.dumps({"text": PROMISE})
+    return rule_based_responder(request)
+
+
+def promise_withheld(note: str) -> bool:
+    """The note calls a person because of the draft, and does not show it."""
+    return WITHHELD in note and PROMISE not in note
+
+
 def _copy(database: Path, folder: Path) -> Path:
-    """A run without an AI is worth a warning in ``saf-cli health``. Here it is wanted, so it is
-    recorded in a copy that is thrown away."""
+    """``saf-cli health`` counts the runs. This one is only for show, so it is recorded in a copy
+    that is thrown away."""
     path = folder / "copy.sqlite"
     init_db(database)
     with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(path)) as copy:
