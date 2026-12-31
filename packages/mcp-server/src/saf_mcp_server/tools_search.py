@@ -193,6 +193,10 @@ def _record(backend: McpBackend, tool: str, flags: list[str], **outcome: object)
     AuditTrailWriter(backend.db).append(backend.auth.tenant_id, "ticket_search", fields)
 
 
+def _code(error: ToolError) -> str:
+    return str(error).partition(":")[0]
+
+
 @asynccontextmanager
 async def _failures_recorded(
     backend: McpBackend, tool: str, flags: list[str]
@@ -201,7 +205,7 @@ async def _failures_recorded(
     try:
         yield
     except Exception as exc:
-        code = str(exc).partition(":")[0] if isinstance(exc, ToolError) else "INTERNAL_ERROR"
+        code = _code(exc) if isinstance(exc, ToolError) else "INTERNAL_ERROR"
         _record(backend, tool, flags, status="FAILED", error_code=code)
         raise
 
@@ -421,17 +425,28 @@ async def _page(session: _Session, query: TicketQuery) -> TicketPage:
 
 async def _test_page(session: _Session, query: TicketQuery) -> TicketPage:
     """Only tickets of the test. The pages are read here and no cursor is given: the number of
-    pages would tell how many other tickets match, so also which words they contain."""
-    items: list[TicketListItem] = []
+    pages would tell how many other tickets match, so also which words they contain. So would the
+    error of a later page: it ends the search with what was found."""
     asked = query.model_copy(update={"limit": MAX_SEARCH_LIMIT})
-    for _ in range(TEST_PAGES):
-        page = await _visible_page(session, asked)
-        items += [item for item in page.items if session.backend.in_test_list(item.ticket_id)]
-        if page.next_cursor is None or len(items) >= query.limit:
+    first = page = await _visible_page(session, asked)
+    found = _of_the_test(session, first)
+    for _ in range(TEST_PAGES - 1):
+        if page.next_cursor is None or len(found) >= query.limit:
             break
         asked = asked.model_copy(update={"cursor": page.next_cursor})
-    only = {"items": items[: query.limit], "next_cursor": None, "total": None}
-    return page.model_copy(update=only)
+        try:
+            page = await _visible_page(session, asked)
+        except ToolError as exc:
+            log.warning("a later page of a test run's search failed: %s", _code(exc))
+            break
+        # A ticket that changes meanwhile can be on two pages.
+        found |= {i: t for i, t in _of_the_test(session, page).items() if i not in found}
+    only = {"items": list(found.values())[: query.limit], "next_cursor": None, "total": None}
+    return first.model_copy(update=only)
+
+
+def _of_the_test(session: _Session, page: TicketPage) -> dict[str, TicketListItem]:
+    return {t.ticket_id: t for t in page.items if session.backend.in_test_list(t.ticket_id)}
 
 
 async def _visible_page(session: _Session, query: TicketQuery) -> TicketPage:

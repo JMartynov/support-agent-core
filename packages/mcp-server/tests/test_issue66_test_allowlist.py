@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from mcp_testkit import entry, list_tools, run_sync, text_of, ticket
-from saf_adapter_sdk import RelatedTicket
+from saf_adapter_sdk import RateLimitError, RelatedTicket, ValidationAdapterError
 from saf_core import SafConfig
 from saf_core.attachments import AttachmentStore
 from saf_mcp_server import attachments, server, tools_search
@@ -283,6 +283,44 @@ def test_a_ticket_of_the_test_is_found_behind_others(
     assert shared.ids() == [] and asked == [1, 1]
 
 
+@pytest.mark.parametrize("error", [RateLimitError, ValidationAdapterError])
+def test_a_failed_later_page_tells_nothing_of_other_tickets(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """Only a search with many matches has later pages."""
+    _counting(shared, monkeypatch, 1)
+    whole = shared.adapter.search_tickets
+
+    async def failing(query: Any) -> Any:
+        if query.cursor is not None:
+            raise error("Lighthouse")
+        return await whole(query)
+
+    monkeypatch.setattr(shared.adapter, "search_tickets", failing)
+    shared.backend.test_ticket_allowlist = frozenset({MINE})
+    many, none = (shared.find(text=text) for text in ("Lighthouse", "qqqq"))
+    assert many == none and none["tickets"] == []
+
+
+def test_a_ticket_on_two_pages_is_listed_once(
+    shared: SearchHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It moves when it changes while the pages are read."""
+    _counting(shared, monkeypatch, 1)
+    whole = shared.adapter.search_tickets
+    order = shared.ids(limit=10)
+    first: list[Any] = []
+
+    async def moved(query: Any) -> Any:
+        page = await whole(query)
+        first.extend(page.items if query.cursor is None else [])
+        return page.model_copy(update={"items": [*first, *page.items]})
+
+    monkeypatch.setattr(shared.adapter, "search_tickets", moved)
+    shared.backend.test_ticket_allowlist = frozenset(order)
+    assert shared.ids(limit=10) == order
+
+
 @pytest.fixture
 def merged(shared: SearchHarness, monkeypatch: pytest.MonkeyPatch) -> SearchHarness:
     """The helpdesk answers with the ticket into which the other was merged."""
@@ -313,7 +351,7 @@ def test_a_merged_ticket_does_not_show_the_other_one(merged: SearchHarness) -> N
 
 def test_a_ticket_that_was_merged_meanwhile_stays_in_the_work_list(merged: SearchHarness) -> None:
     listed = merged.ok("find_tickets:next", {"sort": "next"})["tickets"]
-    assert {t["ticket_id"] for t in listed} == {OTHER, "103"}
+    assert sorted(t["ticket_id"] for t in listed) == [OTHER, "103"]
 
 
 def test_only_merged_tickets_of_the_test_are_named(
