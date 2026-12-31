@@ -99,7 +99,10 @@ RULE_MODULES = (
 def _version() -> str:
     folder = files(__package__ or "saf_core.replies")
     sources = [folder.joinpath(f"{name}.py").read_bytes() for name in RULE_MODULES]
-    sources.append(files("saf_core.guardrails").joinpath("german_spelling.py").read_bytes())
+    shared = files("saf_core.guardrails")
+    sources += [
+        shared.joinpath(f"{name}.py").read_bytes() for name in ("folding", "german_spelling")
+    ]
     return hashlib.sha256(b"\0".join(sources)).hexdigest()[:16]
 
 

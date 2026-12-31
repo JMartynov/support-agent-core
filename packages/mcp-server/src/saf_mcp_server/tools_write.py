@@ -32,7 +32,6 @@ from saf_core.fsm.note import HEADER
 from saf_core.gateway.errors import SwitchedOffError
 from saf_core.gateway.gateway import GatewayError, NoteRequest
 from saf_core.gateway.own_notes import OwnNoteUnclearError
-from saf_core.guardrails.grounding import extract_entities, ungrounded, verify
 from saf_core.guardrails.note_text import DRAFT_HEADING, clean_note_text
 from saf_core.guardrails.sla_math import sla_note_lines
 from saf_core.models import (
@@ -56,6 +55,7 @@ from saf_core.reliability import (
 from saf_core.reliability.ledger import Finder
 
 from . import customer_memory, next_action, tools_changes
+from .evidence import draft_sources, ground, session_evidence
 from .models import PlanChange, WriteOutcome, WriteStatus
 from .names import Names
 from .next_action import TicketTriage
@@ -64,7 +64,6 @@ from .service import (
     WARNING_SUFFIX,
     McpBackend,
     TicketView,
-    clean_text,
     note_payload_hash,
     own_note_search,
     sha256,
@@ -609,38 +608,6 @@ async def open_for_write(call: WriteCall) -> tuple[WriteRun, WriteOutcome | None
     if call.kill_switch_applies and not backend.ai_enabled():
         return run, run.finish("BLOCKED", reasons=["kill_switch"])
     return run, None
-
-
-async def _template_lines(run: WriteRun) -> list[str]:
-    templates = await run.backend.read(run.view.gateway, "list_templates")
-    return [clean_text(f"template {t.template_id}: {t.title}") for t in templates]
-
-
-async def draft_sources(run: WriteRun) -> str:
-    """Where a draft may take its links and articles from: never from the customer's own words."""
-    session = run.backend.evidence.sources(run.ticket_id)
-    return "\n".join([session, run.view.our_text, *await _template_lines(run)])
-
-
-async def session_evidence(run: WriteRun) -> str:
-    """Facts collected in this session for the ticket, the fresh ticket and the templates."""
-    lines = await _template_lines(run)
-    session = run.backend.evidence.for_note(run.ticket_id)
-    return "\n".join([session, run.view.evidence_text, *lines])
-
-
-def ground(
-    parts: Sequence[DraftReplyProposal | HandoffCard | None],
-    extra: str,
-    evidence: str,
-    sources: str | None = None,
-) -> list[str]:
-    missing: list[str] = []
-    for part in parts:
-        if part is not None:
-            missing += verify(part, evidence, sources=sources).ungrounded_entities
-    missing += ungrounded(extract_entities(extra), evidence)
-    return _unique(missing)
 
 
 async def reject_ungrounded(

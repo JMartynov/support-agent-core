@@ -26,6 +26,7 @@ from saf_core.reliability.ledger import LedgerEntry
 from saf_core.replies import ReplyDesk, ReplyRefused
 
 from . import customer_memory
+from .evidence import draft_sources, session_evidence
 from .handover import (
     DRAFT_FAILED,
     DRAFT_HEADER,
@@ -48,11 +49,9 @@ from .tools_write import (
     WriteRun,
     _clean,
     _unique,
-    draft_sources,
     finish_write,
     guarded,
     open_for_write,
-    session_evidence,
     write_note,
 )
 

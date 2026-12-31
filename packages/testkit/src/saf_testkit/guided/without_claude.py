@@ -16,7 +16,8 @@ from saf_core.config import load_config, load_configured_adapter, load_core_sett
 from saf_core.fsm.runner import AgentRunner
 from saf_core.knowledge.engine import KnowledgeEngine
 from saf_core.llm_router.contracts import LLMRequest
-from saf_core.llm_router.fake import FakeLLMClient, rule_based_responder
+from saf_core.llm_router.fake import rule_based_responder
+from saf_core.llm_router.router import FakeLLMClient
 from saf_core.models import DraftReplyProposal, TicketEvent
 from saf_core.replies.cli import build_sender, identity
 from saf_core.replies.config import load_replies_config

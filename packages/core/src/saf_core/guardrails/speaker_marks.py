@@ -8,22 +8,27 @@ words stay, but the line no longer looks like a message of somebody else.
 from __future__ import annotations
 
 import re
-import unicodedata
 
-from ..replies.text_shape import fold
+from .folding import fold
 
-_OPEN = "[\uff3b\u3010\u3014\u27e6\u2772"
-_CLOSE = "]\uff3d\u3011\u3015\u27e7\u2773"
-_IN_BRACKETS = re.compile(
-    rf"[{re.escape(_OPEN)}]([^\n{re.escape(_OPEN + _CLOSE)}]{{1,60}})[{re.escape(_CLOSE)}]"
+_PAIRS = (
+    "[]\uff3b\uff3d\ufe47\ufe48\u3010\u3011\u3014\u3015\u3016\u3017"
+    "\u301a\u301b\u27e6\u27e7\u2772\u2773\u2045\u2046"
 )
-#: Letters only: "[Internal note]" and "[internal_note]" are the same mark.
-_MARKS = frozenset({"client", "staff", "internalnote", "formfield"})
+_OPEN, _CLOSE = re.escape(_PAIRS[::2]), re.escape(_PAIRS[1::2])
+#: The model sees a character reference as it was typed, and can read it.
+_OPEN_TYPED = r"&#0{0,9}91;|&#x0{0,9}5b;|&lsqb;|&lbrack;"
+_CLOSE_TYPED = r"&#0{0,9}93;|&#x0{0,9}5d;|&rsqb;|&rbrack;"
+_IN_BRACKETS = re.compile(
+    rf"(?:[{_OPEN}]|{_OPEN_TYPED})([^&{_OPEN}{_CLOSE}]{{1,60}})(?:[{_CLOSE}]|{_CLOSE_TYPED})", re.I
+)
+_BETWEEN = re.compile(r"[\W_]+")
+#: "[Internal note]" and "[internal_note]" are the same mark. "[client 10.0.0.1]" of a log is none.
+_MARKS = frozenset({"client", "staff", "internalnote", "internalnotes", "formfield"})
 
 
 def _is_mark(inner: str) -> bool:
-    letters = (c for c in fold(inner) if unicodedata.category(c)[0] == "L")
-    return "".join(letters).lower() in _MARKS
+    return _BETWEEN.sub("", fold(inner)).lower() in _MARKS
 
 
 def without_marks(text: str) -> str:

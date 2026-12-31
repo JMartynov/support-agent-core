@@ -27,11 +27,12 @@ from saf_core.knowledge.article_drafts import (
 from saf_core.knowledge.article_text import unseen, with_line_breaks
 
 from . import other_tickets
+from .evidence import session_evidence
 from .models import ArticleDraft, WriteOutcome
 from .proposal_help import schema_errors
 from .service import McpBackend, TicketView, sha256
 from .tools_read import json_tokens
-from .tools_write import Strict, WriteCall, WriteRun, guarded, open_for_write, session_evidence
+from .tools_write import Strict, WriteCall, WriteRun, guarded, open_for_write
 
 ACTION = "propose_article"
 SUFFIX = ".article"

@@ -282,7 +282,7 @@ def audit_decision_type(ctx: RunContext) -> str:
 def ledger_audit_fields(ctx: RunContext) -> dict[str, object]:
     result = ctx.ledger_result
     return {
-        "idempotency_key": result.key.idempotency_key if result else None,
+        "idempotency_key": result.key.idempotency_key if result else ctx.asked_key,
         "ledger_status": str(result.status) if result else None,
         "human_review_reason": ctx.human_review_reason,
     }

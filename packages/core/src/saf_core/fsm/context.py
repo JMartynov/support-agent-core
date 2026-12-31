@@ -101,6 +101,7 @@ class RunContext:
     decision: PolicyDecision | None = None
     write: WriteResult | None = None
     ledger_result: ExecutionResult | None = None  # Execution ledger step of the note
+    asked_key: str | None = None  # a person was asked about this message instead of a note
     human_review_reason: str | None = None  # AMBIGUOUS_WRITE_OUTCOME / PARTIAL_FAILURE
     outcome: LedgerOutcome = "FAILED"
     error_code: str | None = None

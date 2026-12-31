@@ -204,5 +204,7 @@ def _shown(backend: McpBackend, asked: Asked, answer: SourceAnswer) -> InternalA
     backend.other_tickets.remember({"extract": answer.from_file}, asked.ticket_id)
     backend.other_tickets.remember_internal(text)
     if not result.prompt_injection_suspected:
-        backend.evidence.add_internal(asked.ticket_id, mask(f"{result.extract or ''}\n{text}"))
+        if result.extract:  # the customer's file: it proves no link and no article
+            backend.evidence.add(asked.ticket_id, mask(result.extract))
+        backend.evidence.add_internal(asked.ticket_id, mask(text))
     return result

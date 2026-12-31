@@ -28,6 +28,7 @@ from saf_core.reliability import LedgerStatus
 from saf_core.reliability.ledger import LedgerEntry
 
 from . import other_tickets
+from .evidence import session_evidence
 from .models import WriteOutcome
 from .note_slots import OPEN, any_still_open, ledger_entries, saved_markers
 from .service import ENGINEER_SLOT, WARNING_SUFFIX, sha256
@@ -41,7 +42,6 @@ from .tools_write import (
     gate,
     guarded,
     open_for_write,
-    session_evidence,
     warning_note,
     write_note,
 )

@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from ..models import DraftReplyProposal, GroundingVerdict, HandoffCard
 from . import amounts
 from .amounts import AMOUNT
+from .folding import fold
 
 #: 10 or more parts joined by "-", at least one with a letter (see ``error_code``).
 LONG_CODE = (
@@ -103,18 +104,34 @@ def ungrounded(entities: Iterable[str], evidence: str) -> list[str]:
     return [e for e in entities if not is_known(e)]
 
 
-def _needs_a_source(entity: str) -> bool:
-    """Links and the ids of articles and templates send the reader somewhere."""
-    kind = entity_kind(entity)
-    return kind in {"url", "knowledge_id", "template_id"} or entity[:3].upper() == "KB-"
+#: Links and the ids of articles and templates send the reader somewhere. ``fold`` leaves a dash of
+#: another kind, and "KB 12" means "KB-12".
+_SOURCED = re.compile(
+    r"\b(?:(?:https?|ftp)://|www\.)[^\s)>\]]+|\b(?:kb|tpl)_[a-z0-9_]+|\bKB-[A-Z0-9][A-Z0-9-]*"
+    r"|(?<!\d )\bKB ?\d[A-Z0-9-]*",
+    re.I,
+)
+_DASHES = re.compile("[\u2010-\u2015\u2212]")
+
+
+def _sourced(text: str) -> dict[str, str]:
+    """How each link and id is compared, and how it was written."""
+    found: dict[str, str] = {}
+    for reading in (text, _DASHES.sub("-", fold(text))):
+        for match in _SOURCED.finditer(reading):
+            value = match[0].rstrip(".,;:")
+            key = value.lower()
+            found.setdefault(re.sub(r"^kb[ -]?(?=\d)", "kb-", key), value)
+    return found
 
 
 def unsourced(text: str, cited: Iterable[str], sources: str) -> list[str]:
     """What a text for the customer may name only if our side did: a customer can make up a link or
     an article, so the ticket alone does not prove it. ``sources``: articles, templates and
     what our own people wrote."""
-    named = [e for e in extract_entities(text) if _needs_a_source(e)]
-    return ungrounded(dict.fromkeys([*named, *cited]), sources)
+    known = _sourced(sources)
+    named = [value for key, value in _sourced(text).items() if key not in known]
+    return list(dict.fromkeys([*named, *ungrounded(cited, sources)]))
 
 
 def proposal_text(proposal: DraftReplyProposal | HandoffCard) -> str:

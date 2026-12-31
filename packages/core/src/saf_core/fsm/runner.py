@@ -57,9 +57,9 @@ from ..gateway.gateway import (
     ToolGateway,
 )
 from ..gateway.rate_limiter import RateLimiter
-from ..guardrails.cut_text import PLAIN, RULES, TYPED, Reader, kinds_in, read_body, read_subject
-from ..guardrails.decoding import left_out, rule_text, shown
-from ..guardrails.pii_strip import Redaction, mask, strip_pii
+from ..guardrails.cut_text import PLAIN, RULES, TYPED, kinds_in, read_subject
+from ..guardrails.decoding import left_out, rule_text
+from ..guardrails.pii_strip import mask, strip_pii
 from ..guardrails.quoted import quoted_text
 from ..guardrails.rule_text import FieldSignals, field_signals, for_rules
 from ..guardrails.sla_math import (
@@ -68,7 +68,6 @@ from ..guardrails.sla_math import (
     extract_facts,
     text_rules_complete,
 )
-from ..guardrails.speaker_marks import has_marks, without_marks
 from ..guardrails.text_rules import TEXT_RULE_LIMIT
 from ..identity import (
     CONFIG_IDENTITY,
@@ -102,7 +101,6 @@ from ..reliability import (
 )
 from ..reliability.reconciler import SleepFn
 from ..reliability.sent_replies import with_own_replies_marked
-from ..replies.text_shape import fold
 from ..telemetry.otel import SpanRecorder, pseudonymous_ref
 from ..ticket_rules import agreed_topic, has_hidden_instructions, without_own_notes
 from .context import RunContext
@@ -133,6 +131,15 @@ from .persistence import RunStore, sha256
 from .proposer import Proposer
 from .remember import remember
 from .states import FsmState
+from .ticket_text import (
+    all_lines,
+    draft_stop_topics,
+    entry_lines,
+    our_text,
+    shown_form,
+    shown_thread,
+    thread,
+)
 
 log = logging.getLogger(__name__)
 
@@ -143,41 +150,14 @@ Step = Awaitable[None] | None
 T = TypeVar("T")
 DEAD_LETTER_REASON = "DEAD_LETTER"
 NO_NOTES_REASON = "NO_INTERNAL_NOTES"
+#: The step that stands for the question to a person; it is never in the ledger.
+ASK_ACTION = "ask_person"
 
 
 def correlation_id_for(auth: AuthContext, event: TicketEvent) -> str:
     """Marks the external note; stable for a repeated event."""
     digest = hashlib.sha256(f"{auth.tenant_id}:{event.ticket_id}:{event.event_id}".encode())
     return f"saf-{digest.hexdigest()[:24]}"
-
-
-def _entry_lines(bundle: CanonicalTicketBundle, reader: Reader) -> list[tuple[str, str]]:
-    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
-    entries = [e for e in bundle.entries if e.entry_id in people]
-    return [(e.kind, read_body(bundle, e, reader)) for e in entries]
-
-
-def _all_lines(bundle: CanonicalTicketBundle) -> list[tuple[str, str]]:
-    people = {entry_id for entry_id, _ in without_own_notes(bundle)}
-    return [(e.kind, rule_text(e.body)) for e in bundle.entries if e.entry_id in people]
-
-
-def _thread(subject: str, lines: list[tuple[str, str]]) -> str:
-    """The marks of the program stand only here: see ``speaker_marks``."""
-    return "\n".join([f"Subject: {subject}", *(f"[{k}] {t}" for k, t in lines)])
-
-
-def _shown_thread(subject: str, lines: list[tuple[str, str]]) -> Redaction:
-    """What the model may see. ``shown`` may choose a decoded text, and a mark can be hidden in the
-    encoding; then each message is decoded alone, so that its marks can be told from ours."""
-    subject, lines = without_marks(subject), [(k, without_marks(t)) for k, t in lines]
-    if not any(has_marks(rule_text(text)) for text in (subject, *(t for _, t in lines))):
-        return shown(_thread(subject, lines))
-    parts = [shown(text) for text in (subject, *(t for _, t in lines))]
-    first, *rest = (without_marks(part.text) for part in parts)
-    kinds = dict.fromkeys(kind for part in parts for kind in part.kinds)
-    text = _thread(first, [(k, t) for (k, _), t in zip(lines, rest, strict=True)])
-    return Redaction(text, tuple(kinds))
 
 
 class AgentRunner:
@@ -264,7 +244,7 @@ class AgentRunner:
         bundle = await self._guarded(
             auth.tenant_id, lambda: self.adapter.get_ticket_bundle(ticket_id)
         )
-        lines = _entry_lines(bundle, PLAIN)
+        lines = entry_lines(bundle, PLAIN)
         first = next((t for k, t in lines if k == "client"), "")
         self.dedup.record(auth.tenant_id, bundle, strip_pii(first).text)
 
@@ -406,7 +386,12 @@ class AgentRunner:
         anchor = "\n".join((kind, tenant) if tenant_wide else (kind, tenant, ctx.ticket_id))
         key = StepKey(tenant, hashlib.sha256(anchor.encode()).hexdigest(), 0)
         if self.human_queue is None:
-            log.error("no human queue configured: %s for run %s", reason, ctx.run_id)
+            log.error(
+                "no human queue configured: %s for run %s ticket=%s",
+                reason,
+                ctx.run_id,
+                ctx.ticket_id,
+            )
             return
         ticket = None if tenant_wide else ctx.ticket_id
         request = HumanReviewRequest(key, ctx.correlation_id, reason, ticket)
@@ -561,22 +546,21 @@ class AgentRunner:
         # Only the text normalisation of the ticket's own entries counts for the DLQ;
         # errors in our PII/injection/topic/SLA code below are defects (INTERNAL_ERROR).
         with parsing_ticket_data():
-            lines = _entry_lines(bundle, PLAIN)
-            typed = _entry_lines(bundle, TYPED)
-            rule_lines = _entry_lines(bundle, RULES)
+            lines = entry_lines(bundle, PLAIN)
+            typed = entry_lines(bundle, TYPED)
+            rule_lines = entry_lines(bundle, RULES)
             # The rules read everything there is, also the end of a cut text.
-            whole_lines = rule_lines if whole is bundle and gap is None else _all_lines(whole)
-        visible = _shown_thread(read_subject(bundle, SUBJECT), typed)
-        rules_read = strip_pii(_thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
+            whole_lines = rule_lines if whole is bundle and gap is None else all_lines(whole)
+        visible = shown_thread(read_subject(bundle, SUBJECT), typed)
+        rules_read = strip_pii(thread(read_subject(bundle, RULE_SUBJECT), rule_lines))
         ctx.form = form_fields(bundle)
         ctx.fields_left_out = fields_left_out(bundle)
-        form = tuple((without_marks(label), without_marks(value)) for label, value in ctx.form)
-        ctx.text = "\n".join([visible.text, *form_lines(form)])
+        ctx.text = "\n".join([visible.text, *shown_form(ctx.form)])
         ctx.rule_text = rules_read.text
         cut = kinds_in(ctx.text)  # masked before the cut
         ctx.redactions = tuple(dict.fromkeys([*visible.kinds, *rules_read.kinds, *cut]))
         client = [t for k, t in lines if k == "client"]
-        ctx.our_text = strip_pii("\n".join(t for k, t in lines if k != "client")).text
+        ctx.our_text = our_text(typed, rule_lines)
         ctx.first_message = strip_pii(client[0]).text if client else ""
         fields = field_signals(bundle)
         self._signals(ctx, whole, whole_lines)
@@ -741,30 +725,17 @@ class AgentRunner:
             if not ok:
                 ctx.error_code = ctx.error_code or "UNGROUNDED_ENTITIES"
 
-    def _draft_stop_topics(self, ctx: RunContext) -> tuple[str, ...]:
-        """What the draft promises or does, although the customer did not ask for it. Each reading
-        on its own, as for a reply (``ReplyGate``)."""
-        if ctx.draft is None:
-            return ()
-        policy, draft = self.settings.policy, ctx.draft.text
-        found = [
-            topic
-            for reading in dict.fromkeys((draft, fold(draft)))
-            for topic in detect_stop_topics(
-                ctx.client_text, policy.topic_keywords, policy.stop_topics_high, reading
-            )
-        ]
-        return tuple(t for t in dict.fromkeys(found) if t not in ctx.stop_topic_hits)
-
     async def _policy(self, ctx: RunContext) -> None:
         assert ctx.bundle is not None
         caps = await self._capabilities()
         scope = ctx.bundle.acl_scope
         acl_mismatch = scope is not None and scope not in ctx.auth.acl_scopes
+        policy, draft = self.settings.policy, ctx.draft.text if ctx.draft else ""
+        brought = draft_stop_topics(draft, ctx.client_text, policy) if draft else []
         data = PolicyInput(
             topic=ctx.topic,
             detected_stop_topics=ctx.stop_topic_hits,
-            draft_stop_topics=self._draft_stop_topics(ctx),
+            draft_stop_topics=tuple(t for t in brought if t not in ctx.stop_topic_hits),
             prompt_injection=ctx.prompt_injection,
             legal_or_billing_hold=ctx.bundle.is_legal_or_billing_hold,
             acl_scope_mismatch=acl_mismatch,
@@ -797,8 +768,7 @@ class AgentRunner:
         if ctx.decision.action == "BLOCK":
             ctx.outcome = "SKIPPED"
             if ctx.decision.risk_level != "LOW":  # no note can warn anybody
-                ctx.human_review_reason = NO_NOTES_REASON
-                await self._queue_event(ctx, "no_notes", NO_NOTES_REASON)
+                await self._ask_without_notes(ctx)
             return
         assert ctx.bundle is not None
         ledger_write = await self._ledger_write()
@@ -812,6 +782,16 @@ class AgentRunner:
             self._compute_sla(ctx)
             await self._policy(ctx)
             await ledger_write.execute(ctx, render_note(ctx))
+
+    async def _ask_without_notes(self, ctx: RunContext) -> None:
+        """Once for each message, as one note is written for each: a case that a person has closed
+        must not come back because of another event."""
+        key = step_key(ctx, ASK_ACTION)
+        ctx.human_review_reason = NO_NOTES_REASON
+        ctx.asked_key = key.idempotency_key if key else None
+        if key and self.store.asked_before(ctx.auth.tenant_id, ctx.ticket_id, key.idempotency_key):
+            return
+        await self._queue_event(ctx, "no_notes", NO_NOTES_REASON)
 
     async def _reconcile(self, ctx: RunContext) -> None:
         await (await self._ledger_write()).reconcile(ctx)

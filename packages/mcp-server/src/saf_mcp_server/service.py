@@ -407,7 +407,8 @@ class SessionEvidence:
         return "\n".join([self.for_ticket(ticket_id), *self.internal.get(ticket_id, ())])
 
     def sources(self, ticket_id: str) -> str:
-        """Without the ticket: only what articles and internal sources said."""
+        """Without the ticket: only what articles and internal sources said. A source may repeat a
+        text of the customer; nobody can tell that from its answer."""
         return "\n".join([*self.knowledge, *self.internal.get(ticket_id, ())])
 
     def for_ticket(self, ticket_id: str) -> str:

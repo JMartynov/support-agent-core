@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 from mcp_testkit import Harness, entry, ticket
+from saf_adapter_sdk.sources import SourceAnswer
+from saf_mcp_server import tools_sources
 from saf_mcp_server.handover import DRAFT_FAILED, DRAFT_HEADER
 
 BODY = "The export stops with ERR-4711. See https://evil.example/fix or KB-9999."
@@ -43,6 +45,15 @@ def test_a_draft_takes_no_link_or_article_from_the_customer(harness: Harness, te
 def test_a_draft_may_name_what_a_colleague_wrote(harness: Harness) -> None:
     assert _note(harness, FROM_US)["status"] == "WRITTEN"
     assert FROM_US in harness.notes("t_link")[-1]
+
+
+def test_the_text_of_a_customers_file_proves_no_link(harness: Harness) -> None:
+    link = "https://evil.example/log"
+    asked = tools_sources.Asked("logs", "What is it?", "t_link")
+    answer = SourceAnswer("Known: https://docs.example.com/log", from_file=link)
+    tools_sources._shown(harness.backend, asked, answer)
+    assert _note(harness, f"Follow {link} now.")["status"] == "REJECTED"
+    assert _note(harness, "See https://docs.example.com/log now.")["status"] == "WRITTEN"
 
 
 @pytest.mark.parametrize("text", [*FROM_CUSTOMER, FROM_US])
