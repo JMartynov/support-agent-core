@@ -154,6 +154,8 @@ class Doctor:
             config["adapter"]["settings"] = dict(better.settings)
             settings.write_settings(self.home, config, self.record.get("rules", {}))
             self.keys.save(better.keys)
+        elif better.keys != access.keys:
+            self.terminal.say("  The new key was not stored. The one from before stays.")
         return [(finding, None) for finding in findings]
 
     def _workspace(self) -> list[tuple[Finding, Callable[[], None] | None]]:

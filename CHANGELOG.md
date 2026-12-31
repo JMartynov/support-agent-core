@@ -14,7 +14,7 @@ The first public version.
 - A repeated `support-agent setup` no longer asks for rules that it would not store, and explains when the helpdesk stops
   answering in the middle; nothing is stored then. With several helpdesks installed, each command that is shown names the one
   meant. `doctor` finds a setting that was deleted from `saf.yaml`, and stores no refused key if the helpdesk shows its keys
-  again (`shows_keys_again`).
+  again (`shows_keys_again`). It warns when the rules may come from another account (`account_setting`).
 - **Set up with one program:** `support-agent setup` connects a helpdesk with Claude Code in a terminal, VS Code or a JetBrains
   IDE, `doctor --fix` finds and repairs problems, `undo` removes everything ([guide](packages/setup/README.md)). A connector
   joins with an optional setup class.

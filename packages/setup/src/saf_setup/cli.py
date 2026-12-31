@@ -190,21 +190,23 @@ class App:
         """The person's own rules are never written again, so nothing is asked for them."""
         if self.home.policy.exists():
             self.terminal.say("  Your rules stay as they are.")
-            if self._is_other_connection(access):
+            if self._may_be_other_account(access):
                 self.terminal.say(
-                    "  !   The connection is another one than before.\n"
-                    f"      -> Check that the statuses in {self.home.policy} still fit. To begin\n"
-                    "         with new rules, delete this file and run the setup again."
+                    "  !   Your rules may come from another account.\n"
+                    f"      -> Check that the statuses in {self.home.policy} fit. To begin with\n"
+                    "         new rules, delete this file and run the setup again."
                 )
             return dict(self.home.read_record().get("rules") or {})
         return dict(self.helpdesk.rules(self.terminal, access))
 
-    def _is_other_connection(self, access: Access) -> bool:
+    def _may_be_other_account(self, access: Access) -> bool:
+        """Also true if nobody can tell any more which account it was before."""
+        name = getattr(self.helpdesk, "account_setting", "")
         try:
-            before = settings.read_config(self.home)["adapter"].get("settings")
+            before = settings.read_config(self.home)["adapter"].get("settings") or {}
         except (OSError, ValueError, yaml.YAMLError):
-            return False
-        return bool(before != dict(access.settings))
+            before = {}
+        return bool(name) and before.get(name) != access.settings.get(name)
 
     def _tickets(self, access: Access) -> list[str]:
         """The agent opens only these, whatever anybody asks it."""

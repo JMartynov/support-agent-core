@@ -259,7 +259,7 @@ def test_rules_of_another_connection_are_named(
 
     assert cli.main(["setup", "--without-claude"]) == 0
 
-    assert "another one than before" in capsys.readouterr().out
+    assert "may come from another account" in capsys.readouterr().out
     assert settings.read_config(home)["adapter"]["settings"]["desk"] == "desk-1"
 
 
@@ -278,7 +278,10 @@ def test_a_lost_setting_is_found(
 
 @pytest.mark.parametrize("shows_again", [False, True])
 def test_a_refused_key_is_stored_only_if_it_was_shown_once(
-    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, shows_again: bool
+    store: MemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    shows_again: bool,
 ) -> None:
     set_up(monkeypatch)
     [entry] = store.kept
@@ -298,6 +301,7 @@ def test_a_refused_key_is_stored_only_if_it_was_shown_once(
 
     assert cli.main(["doctor", "--fix"]) == 1
     assert store.kept[entry] == ("FAKE_old" if shows_again else "FAKE_refused")
+    assert ("new key was not stored" in capsys.readouterr().out) is shows_again
 
 
 def test_with_two_helpdesks_each_command_names_the_one(

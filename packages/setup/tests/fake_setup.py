@@ -19,6 +19,7 @@ class FakeSetup:
     acl_scopes: Sequence[str] = ("support",)
     #: Settings of the address that work.
     good = "https://desk.example.test"
+    account_setting = "desk"
 
     def access(self, dialog: Dialog) -> Access:
         address = dialog.ask("Address", self.good)
