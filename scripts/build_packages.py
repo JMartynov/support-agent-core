@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 #: What an installation needs. ticket-sim, evals and testkit are for development.
-PACKAGES = ("adapter-sdk", "storage-sqlite", "core", "mcp-server")
+PACKAGES = ("adapter-sdk", "storage-sqlite", "core", "mcp-server", "setup")
 LIST, SUMS = "saf-packages.txt", "SHA256SUMS"
 
 

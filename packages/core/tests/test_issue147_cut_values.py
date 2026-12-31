@@ -6,6 +6,7 @@ the masked whole text, so nothing of a value can be left. All values are made up
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -228,7 +229,9 @@ def test_the_model_and_the_note_get_no_part_of_a_cut_value(
         notes = str([e.body for e in run_sync(load("t1")).entries if e.kind != "client"])
         assert "4111" not in sent + notes + caplog.text, cut
         stored = b"".join(f.read_bytes() for f in (tmp_path / f"{cut}").iterdir())
-        assert b"SUCCEEDED" in stored and b"4111" not in stored, cut
+        # Hashes and ids are random and can hold these four digits by chance.
+        readable = re.sub(rb"[0-9a-f-]{32,}", b"", stored)
+        assert b"SUCCEEDED" in stored and b"4111" not in readable, cut
         assert "[TRUNCATED: " in sent
 
 

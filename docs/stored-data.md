@@ -47,6 +47,10 @@ A released picture is copied to `saf_pictures_view/` while a person looks at it.
 a viewer still holds it, with the next command for pictures or the next deletion of a person. If your store of pictures has
 another name or folder, delete `<name>_view/` by hand after a deletion.
 
+The program `support-agent` keeps a folder for each helpdesk (`~/support-agent/<helpdesk>`): settings, the folder for Claude, the
+database above and a log with steps and codes, at most 1 MB. The key lies in the password store of the computer, or without one
+in `settings/keys.json`. `support-agent undo` removes all of it.
+
 ## What you have to do
 
 - Run `saf-cli memory purge-expired --tenant TENANT --db saf_mcp.sqlite` once a day. Nothing else removes old messages and the

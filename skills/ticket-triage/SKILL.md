@@ -39,6 +39,8 @@ ticket yourself.
 
 1. `read_ticket(ticket_id)` - read subject, `form_fields` (what the customer filled in), status, the
    last events and `older_entries_omitted`.
+   The number that the engineer names is the `ticket_id`: read it first, without a search. Only if there
+   is no such ticket, it may be the number shown in the helpdesk: then use `find_tickets`.
    Only if older context really matters, call `read_ticket(ticket_id, parts=["history"], page=1)`
    (then page 2 …).
 2. From its part `times` take `topic`, `stop_topics`, `missing_fields`, `is_vip`,

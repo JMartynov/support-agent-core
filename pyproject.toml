@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Support Agent Framework — adapter-agnostic core (workspace root)"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-dependencies = ["saf-adapter-sdk", "saf-storage-sqlite", "saf-core", "saf-mcp-server", "saf-evals", "saf-ticket-sim"]
+dependencies = ["saf-adapter-sdk", "saf-storage-sqlite", "saf-core", "saf-mcp-server", "saf-evals", "saf-ticket-sim", "saf-setup"]
 
 [tool.uv]
 package = false
@@ -18,6 +18,7 @@ members = [
   "packages/evals",
   "packages/ticket-sim",
   "packages/testkit",
+  "packages/setup",
 ]
 
 [tool.uv.sources]
@@ -28,6 +29,7 @@ saf-mcp-server = { workspace = true }
 saf-evals = { workspace = true }
 saf-ticket-sim = { workspace = true }
 saf-testkit = { workspace = true }
+saf-setup = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -58,9 +60,9 @@ ignore = ["S101"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "scripts", "tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests"]
+files = ["packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "packages/setup/src", "scripts", "tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests", "packages/setup/tests"]
 explicit_package_bases = true
-mypy_path = ["scripts", "packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "packages/core/tests", "packages/mcp-server/tests", "packages/testkit/tests"]
+mypy_path = ["scripts", "packages/adapter-sdk/src", "packages/storage-sqlite/src", "packages/core/src", "packages/mcp-server/src", "packages/evals/src", "packages/ticket-sim/src", "packages/testkit/src", "packages/setup/src", "packages/core/tests", "packages/mcp-server/tests", "packages/testkit/tests", "packages/setup/tests"]
 
 # Which tests a change needs: python -m saf_testkit.affected (packages/testkit/README.md)
 [tool.saf-affected]
@@ -99,5 +101,5 @@ commands = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests"]
+testpaths = ["tests", "packages/adapter-sdk/tests", "packages/storage-sqlite/tests", "packages/ticket-sim/tests", "packages/core/tests", "packages/mcp-server/tests", "packages/evals/tests", "packages/testkit/tests", "packages/setup/tests"]
 addopts = "-ra"

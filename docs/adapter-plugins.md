@@ -230,6 +230,24 @@ uv run ticket-sim all --adapter hubspot --backend emulator --fixtures fixtures/g
 uv run ticket-sim all --adapter hubspot --backend live --allow-live-sandbox --config <private-config>/hubspot_sandbox.yaml
 ```
 
+## Setup program (optional)
+
+A connector can offer a class for the program `support-agent` (package `saf-setup`,
+[ADR-017](adr/ADR-017-setup-program.md)):
+
+```toml
+[project.entry-points."saf.setups"]
+myhelpdesk = "saf_adapter_myhelpdesk.setup:Setup"
+```
+
+The class fulfils `HelpdeskSetup` in `saf_adapter_sdk/setup.py`. The rules:
+
+- No method writes to the helpdesk.
+- `examine` returns findings and raises no error for an expected problem, such as a wrong key or no connection.
+- A finding's `code` goes to the log, so it is a fixed word. `text` and `advice` are for the person and hold no key.
+- A key leaves the computer only to an address with HTTPS, or to the computer itself.
+- `settled` binds the access to exactly the helpdesk that was examined.
+
 ## Versioning and installation
 
 - `saf-adapter-sdk` is versioned with semantic versioning; plugins pin a range, now `>=0.7,<2`.
