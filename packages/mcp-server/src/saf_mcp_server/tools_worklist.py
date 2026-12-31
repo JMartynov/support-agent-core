@@ -81,6 +81,11 @@ def _facts(session: _Session, bundle: CanonicalTicketBundle) -> Facts:
     )
 
 
+def _is_listed(session: _Session, bundle: CanonicalTicketBundle) -> bool:
+    in_test = session.backend.in_test_list(bundle.ticket_id)
+    return in_test and session.visible(bundle) and bundle.state in (None, "open")
+
+
 async def _read(
     session: _Session, items: list[TicketListItem]
 ) -> tuple[dict[str, CanonicalTicketBundle], int]:
@@ -99,10 +104,7 @@ async def _read(
     read = {
         bundle.ticket_id: bundle
         for bundle in answers
-        if isinstance(bundle, CanonicalTicketBundle)
-        and session.visible(bundle)
-        and session.backend.in_test_list(bundle.ticket_id)
-        and bundle.state in (None, "open")
+        if isinstance(bundle, CanonicalTicketBundle) and _is_listed(session, bundle)
     }
     return read, len(failures)
 
