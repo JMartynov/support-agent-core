@@ -732,8 +732,8 @@ class AgentRunner:
         caps = await self._capabilities()
         scope = ctx.bundle.acl_scope
         acl_mismatch = scope is not None and scope not in ctx.auth.acl_scopes
-        policy, draft = self.settings.policy, ctx.draft.text if ctx.draft else ""
-        brought = draft_stop_topics(draft, ctx.client_text, policy) if draft else []
+        draft = ctx.draft.text if ctx.draft else ""
+        brought = draft_stop_topics(draft, ctx.client_text, self.settings.policy)
         data = PolicyInput(
             topic=ctx.topic,
             detected_stop_topics=ctx.stop_topic_hits,

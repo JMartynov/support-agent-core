@@ -18,6 +18,7 @@ from saf_core.human_cases.queue import StoredHumanQueue
 from saf_core.human_cases.store import CaseStore
 from saf_core.llm_router.contracts import LLMRequest
 from saf_core.models import DraftReplyProposal
+from saf_core.policy.draft_promises import makes_a_promise
 from saf_core.reliability import HumanReviewRequest
 
 EXPORT = "The JSON export hangs at 40 percent."
@@ -210,15 +211,114 @@ def test_a_draft_that_brings_in_a_stop_topic_needs_a_person(tmp_path: Path, refu
     outcome = harness.run("t1")
     assert outcome.decision is not None
     assert (outcome.decision.action, outcome.decision.risk_level) == ("HITL_PAUSE", "HIGH")
-    assert outcome.decision.reasons == ["draft_topic:billing_refund"]
+    assert "draft_topic:billing_refund" in outcome.decision.reasons
     assert draft not in harness.notes("t1")[-1]
+
+
+PROMISES = [
+    "We will pay the full price back.",
+    "We have approved your refund of the full price.",
+    "We guarantee that it works.",
+    "You will get your money back.",
+    "We extend your licence for free.",
+    "We will return the full amount to your card.",
+    "You will not be charged for this month.",
+    "We will cancel the invoice, so you do not have to pay.",
+    "We will cover the costs.",
+    "You will get two months free.",
+    "We have extended your licence by a year.",
+    "We will send the money to your account.",
+    "We take full responsibility for the damage.",
+    "We will pay you 49.90 EUR back.",
+    "Which version? We will reimburse you.",
+    "Wir erstatten Ihnen den vollen Preis.",
+    "Sie bekommen Ihr Geld zur\u00fcck.",
+    "Wir garantieren, dass es l\u00e4uft.",
+    "Wir \u00fcbernehmen die Kosten.",
+    "Sie m\u00fcssen die Rechnung nicht bezahlen.",
+    "Wir stornieren die Rechnung.",
+    "Wir verl\u00e4ngern Ihre Lizenz kostenlos.",
+    "Sie erhalten einen Preisnachlass.",
+    "Wir schreiben Ihnen den Betrag gut.",
+    "We will credit 50 euros to your account.",
+    "We will credit $50 to your account.",
+    "Sie bekommen den vollen Betrag zur\u00fcck.",
+    "We will give you two extra months at no charge.",
+    "You get 20 percent off your next order.",
+    "We cannot fix it, but we will refund you.",
+    "We cannot fix it today and will refund the price.",
+    "We will pay\nthe full price back.",
+]
+ORDINARY = [
+    "Did this start on Monday after the update?",
+    "You wrote that you need the export by Friday. Which version do you use?",
+    "The export should finish in about 5 minutes.",
+    "The file will be available in your download folder.",
+    "Please try it again tomorrow, because the server is in maintenance now.",
+    "Der Export sollte in etwa 5 Minuten fertig sein.",
+    "Die kostenlose Version kann das auch.",
+    "Please note that the log file is deleted within 30 days.",
+    "We are looking into this and will reply when we know more.",
+    "Please send the file back to us.",
+    "Please send us the invoice number so that we can find your licence.",
+    "The index guarantees that the values are unique.",
+    "This does not guarantee the order of the rows.",
+    "The column discount_rate is missing in your export.",
+    "Setze die Summe auf 0 und starte den Import wieder.",
+    "After that the amount of memory goes back to normal.",
+    "You can try the edition for free for 14 days.",
+    "We cannot guarantee that.",
+    "Wir k\u00f6nnen das nicht garantieren.",
+    "Bitte erstatten Sie uns Bericht.",
+    "We cannot cancel the invoice here.",
+    "We cannot extend your licence.",
+    "I cannot send the money.",
+    "Wir k\u00f6nnen die Kosten nicht \u00fcbernehmen.",
+    "We see that the invoice was cancelled.",
+    "We need your invoice number to see why the payment was cancelled.",
+    "Hello,\nWe cannot guarantee that.",
+]
+
+
+@pytest.mark.parametrize("draft", PROMISES)
+def test_a_promise_is_found(draft: str) -> None:
+    assert makes_a_promise(draft)
+
+
+@pytest.mark.parametrize("draft", ORDINARY)
+def test_an_ordinary_sentence_is_no_promise(draft: str) -> None:
+    assert not makes_a_promise(draft)
+
+
+def test_a_question_about_money_is_no_promise() -> None:
+    assert not makes_a_promise("Did you ask for a refund?")
+    assert makes_a_promise("Did you ask for it?\nWe pay it back")
+
+
+@pytest.mark.parametrize("draft", PROMISES[:4])
+def test_a_promise_is_found_without_keywords_of_the_policy(tmp_path: Path, draft: str) -> None:
+    harness = _harness(tmp_path, EXPORT, draft)
+    settings = harness.runner.settings
+    bare = settings.policy.model_copy(update={"topic_keywords": {}})
+    harness.runner.settings = settings.model_copy(update={"policy": bare})
+    outcome = harness.run("t1")
+    assert outcome.decision is not None and outcome.decision.action == "HITL_PAUSE"
+    assert "draft_topic:promise" in outcome.decision.reasons
+    assert draft not in harness.notes("t1")[-1]
+
+
+@pytest.mark.parametrize("draft", ORDINARY[::6])
+def test_an_ordinary_draft_is_no_promise(tmp_path: Path, draft: str) -> None:
+    outcome = _harness(tmp_path, EXPORT, draft).run("t1")
+    assert outcome.decision is not None and outcome.decision.action == "AUTO_INTERNAL_NOTE"
 
 
 def test_a_topic_of_the_customer_is_named_once(tmp_path: Path) -> None:
     harness = _harness(tmp_path, "I want a refund.", "A colleague will look at your refund.")
     outcome = harness.run("t1")
     assert outcome.decision is not None
-    assert outcome.decision.reasons == ["stop_topic:billing_refund"]
+    assert "stop_topic:billing_refund" in outcome.decision.reasons
+    assert "draft_topic:billing_refund" not in outcome.decision.reasons
 
 
 # ---------------------------------------------------------------- a helpdesk without notes
