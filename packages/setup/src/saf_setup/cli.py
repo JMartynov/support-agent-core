@@ -286,6 +286,8 @@ class App:
                 f"Unlock the password store of this computer, then run: {command('undo')}",
             )
         LOGGER.info("removed: keys")
+        # If a file cannot be deleted now, the next "undo" does not search for the key again.
+        write_json(self.home.record, record | {"key_variables": []})
         if self.keys.may_be_in_store:
             self.terminal.say(
                 "  !   The password store of this computer is locked, so it was not searched.\n"

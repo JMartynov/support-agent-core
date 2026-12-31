@@ -526,6 +526,40 @@ def test_undo_ends_where_only_the_file_holds_the_key(
     assert "Unlock it and delete what is named 'support-agent'" in capsys.readouterr().out
 
 
+def test_a_stopped_undo_can_be_repeated_with_a_locked_store(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    locked = RefusingStore()
+    keyring.set_keyring(locked)
+    home = set_up(monkeypatch)
+    delete = cli.App._delete_files
+
+    def in_use(_: cli.App) -> None:
+        raise PermissionError("FAKE in use")
+
+    monkeypatch.setattr(cli.App, "_delete_files", in_use)
+    type_in(monkeypatch, "y", "y")
+    assert cli.main(["undo"]) == 1
+    monkeypatch.setattr(cli.App, "_delete_files", delete)
+
+    assert cli.main(["undo"]) == 0
+
+    assert not home.folder.exists()
+
+
+class RefusingStore(MemoryStore):
+    """Like Windows without a signed-in person: its error belongs to no common kind."""
+
+    def get_password(self, service: str, username: str) -> str | None:
+        raise Exception("FAKE pywintypes.error")  # noqa: TRY002
+
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self.get_password(service, username)
+
+    def delete_password(self, service: str, username: str) -> None:
+        self.get_password(service, username)
+
+
 def test_a_repair_that_does_not_work_keeps_the_stored_address(
     store: MemoryStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
