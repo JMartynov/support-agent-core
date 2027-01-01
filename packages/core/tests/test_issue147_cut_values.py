@@ -227,7 +227,9 @@ def test_the_model_and_the_note_get_no_part_of_a_cut_value(
         assert harness.llm is not None
         sent = str(harness.llm.requests)
         notes = str([e.body for e in run_sync(load("t1")).entries if e.kind != "client"])
-        assert "4111" not in sent + notes + caplog.text, cut
+        # The random ids of runs and notes can hold any digits.
+        seen = re.sub(r"\b(?:run_|saf-)[0-9a-f]{24,}\b", "", sent + notes + caplog.text)
+        assert "4111" not in seen, cut
         stored = b"".join(f.read_bytes() for f in (tmp_path / f"{cut}").iterdir())
         # Hashes and ids are random and can hold these four digits by chance.
         readable = re.sub(rb"[0-9a-f-]{32,}", b"", stored)

@@ -170,7 +170,8 @@ def test_h4_pattern_growth(name: str) -> None:
 def test_a_quadratic_pattern_still_fails() -> None:
     quadratic = re.compile(r"a+b")
     with pytest.raises(AssertionError):
-        assert_linear(quadratic.search, ("a",))
+        # Several times: on a fast computer a single search is shorter than the limit for noise.
+        assert_linear(lambda text: [quadratic.search(text) for _ in range(5)], ("a",))
 
 
 @pytest.mark.parametrize(("disturbed", "fails"), [(1, False), (2, False), (3, True)])

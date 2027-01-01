@@ -1060,6 +1060,7 @@ def test_claude_is_opened_without_keys_and_a_paid_way(
 ) -> None:
     started: list[Any] = []
     monkeypatch.setattr(sys, "platform", system)
+    monkeypatch.setattr(computer, "_of_the_person", lambda _: "")  # the registry of Windows
     monkeypatch.setattr(computer, "find_program", lambda name, *_: f"/bin/{name}")
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append((a, k)))
     for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "HELPDESK_ACCESS_TOKEN"):
