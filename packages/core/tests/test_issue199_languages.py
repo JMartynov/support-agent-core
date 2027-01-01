@@ -80,7 +80,7 @@ def test_a_foreign_sentence_is_marked_whatever_is_switched_on(
         "Please open Tools → Options → Editor and restart.",
         "Bitte prüfen Sie diese Meldung.\nquerySrv ENOTFOUND _mongodb._tcp.db.example.test",
         "Please run this.\ndb.orders.find({status: 1}).limit(5)",
-        "Best regards\nAcme Data Studio Ultimate",
+        "Best regards\nAcme Design Team",
         "Neustart hilft meistens.",
         "Connection refused by server.",
     ],

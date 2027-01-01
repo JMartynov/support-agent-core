@@ -18,7 +18,23 @@ Demo video (60 to 90 seconds): will be added with the first release.
 **Tested systems:** Windows with Python 3.13, by hand. Checks for Linux with Python 3.11, Windows with Python 3.11 and Linux
 with Python 3.15 are ready, but have not run yet.
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Try it first with made-up tickets, without a helpdesk:
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Try it first with made-up tickets, without a helpdesk.
+
+> **There is no release yet.** Until then, run it from the source. Here for osTicket; for HubSpot use `saf-adapter-hs` and
+> [its guide](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/claude-mcp-quickstart.md):
+>
+> ```bash
+> git clone https://github.com/JMartynov/support-agent-core
+> git clone https://github.com/JMartynov/adapter-osticket
+> cd adapter-osticket
+> uv sync
+> uv run python -m saf_adapter_osticket.emulator seed
+> ```
+>
+> Then continue with step 2 of the
+> [osTicket guide](https://github.com/JMartynov/adapter-osticket/blob/main/docs/quick-start.md).
+
+With the files of a release:
 
 1. Download into **one new folder**: all files of the newest [release](https://github.com/JMartynov/support-agent-core/releases)
    of this repository, and the `.whl` file of the adapter for your helpdesk,
