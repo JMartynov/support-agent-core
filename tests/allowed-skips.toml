@@ -10,10 +10,6 @@ reason = "opt-in: set SAF_MCP_E2E_SIM_BACKEND"
 why = "It needs an installed connector; the connectors' own checks cover it"
 
 [[skip]]
-reason = "not part of the public copy"
-why = "The release checklist of the owner is not in this repository"
-
-[[skip]]
 reason = "Windows starts scripts by their ending"
 why = "The rule exists only on Windows; the job other-systems runs it there"
 on = ["linux"]
