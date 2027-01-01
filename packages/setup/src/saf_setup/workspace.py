@@ -1,7 +1,8 @@
 """The folder that is opened with Claude: in a terminal, in VS Code or in a JetBrains IDE.
 
-It holds the connection to the MCP server and takes from Claude every tool that could run commands,
-change files or use the internet. Nothing is written into the person's own Claude settings.
+It holds the connection to the MCP server and leaves Claude only the support tools: nothing that
+runs commands, changes files, uses the internet or sends a message. Nothing is written into the
+person's own Claude settings.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import Any
 
 from saf_core.programs import find_program
 
+from . import guard
 from .home import (
     HOME_VARIABLE,
     Home,
@@ -59,9 +61,22 @@ def expected_files(home: Home) -> dict[Path, Any]:
         home.workspace / ".mcp.json": {"mcpServers": {SERVER: server_entry(home)}},
         home.workspace / ".claude" / "settings.json": {
             "enabledMcpjsonServers": [SERVER],
+            "hooks": only_tools_of(SERVER),
             "permissions": {"deny": list(NO_TOOLS), "allow": allowed},
         },
     }
+
+
+def only_tools_of(server: str) -> dict[str, Any]:
+    """The rule that Claude Code asks before each tool (``guard.py``), in every program that opens
+    the folder. Without a shell; if it cannot run, the tool is refused."""
+    run = {
+        "type": "command",
+        "command": sys.executable,
+        "args": ["-I", str(Path(guard.__file__).resolve()), f"mcp__{server}__"],
+        "onFailure": "block",
+    }
+    return {"PreToolUse": [{"matcher": "*", "hooks": [run]}]}
 
 
 def write_workspace(home: Home, ticket: str) -> None:
@@ -106,5 +121,6 @@ def claude_command(home: Home, program: str) -> list[str]:
     connection, settings = expected_files(home)
     return [
         *(program, "--strict-mcp-config", "--mcp-config", str(connection)),
+        *("--tools", ",".join(guard.HARMLESS)),
         *("--settings", str(settings)),
     ]

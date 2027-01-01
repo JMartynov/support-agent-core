@@ -15,6 +15,9 @@ The first public version.
   answering in the middle; nothing is stored then. With several helpdesks installed, each command that is shown names the one
   meant. `doctor` finds a setting that was deleted from `saf.yaml`, and stores no refused key if the helpdesk shows its keys
   again (`shows_keys_again`). It warns when the rules may come from another account (`account_setting`).
+- **Only the support tools:** in the folder that `support-agent setup` makes, Claude Code may use nothing else, also no tool that
+  a later version brings. Before, tools that send a message or start a run were not on the list of forbidden ones, so only
+  Claude Code's own question stood before them. `support-agent doctor --fix` updates an existing folder.
 - **Set up with one program:** `support-agent setup` connects a helpdesk with Claude Code in a terminal, VS Code or a JetBrains
   IDE, `doctor --fix` finds and repairs problems, `undo` removes everything ([guide](packages/setup/README.md)). A connector
   joins with an optional setup class.

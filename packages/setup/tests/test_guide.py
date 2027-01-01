@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from fake_setup import KEY, FakeSetup
-from saf_setup import cli, guide, workspace
+from saf_setup import cli, guard, guide, workspace
 from saf_setup.dialog import NoAnswer, Terminal
 from saf_setup.doctor import Doctor
 from saf_setup.home import Home
@@ -99,6 +99,38 @@ def test_claude_gets_only_the_three_tools(
     assert "--strict-mcp-config" in words
     assert set(workspace.NO_TOOLS) <= set(rules["permissions"]["deny"])
     assert rules["permissions"]["allow"] == ["mcp__support-agent-setup__setup_status"]
+    assert words[words.index("--tools") + 1].split(",") == list(guard.HARMLESS)
+    assert asked(rules, "mcp__support-agent-setup__repair_setup") == 0
+    assert asked(rules, "mcp__support-agent__write_note") == guard.REFUSED
+
+
+def asked(rules: dict[str, Any], tool: object) -> int:
+    """What the rule in the settings answers, started as Claude Code starts it."""
+    [entry] = rules["hooks"]["PreToolUse"]
+    [hook] = entry["hooks"]
+    assert (entry["matcher"], hook["onFailure"]) == ("*", "block")
+    question = json.dumps({"tool_name": tool}) if tool != "broken" else "{"
+    done = subprocess.run(  # noqa: S603 - the program of this project
+        [hook["command"], *hook["args"]], input=question.encode(), capture_output=True, check=False
+    )
+    return done.returncode
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        *("Bash", "Read", "WebFetch", "SendMessage", "RemoteTrigger", "PublishPlugin", "Workflow"),
+        *("CronCreate", "PushNotification", "ShareOnboardingGuide", "ToolOfNextYear"),
+        *("mcp__mail__send", "mcp__support-agent-other__x", "broken", None),
+    ],
+)
+def test_every_other_tool_is_refused_also_a_new_one(tool: object) -> None:
+    rules = workspace.expected_files(Home.of("fake"))
+    [settings] = [content for file, content in rules.items() if file.name == "settings.json"]
+
+    assert asked(settings, tool) == guard.REFUSED
+    assert asked(settings, "mcp__support-agent__write_note") == 0
+    assert asked(settings, "Skill") == 0
 
 
 def test_the_first_status_explains_how_to_get_access(store: MemoryStore) -> None:
