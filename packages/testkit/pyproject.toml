@@ -3,7 +3,8 @@ name = "saf-testkit"
 version = "0.1.0"
 description = "Development tools: drive a real Claude session against the MCP server, with billing guards"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 # A development package: no product package may depend on it (scripts/check_repo_boundaries.py).
 # claude-agent-sdk: only for the Claude Code CLI bundled with it (one fixed CLI version);
 # saf-mcp-server: the server a session starts.
@@ -14,7 +15,7 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

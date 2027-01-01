@@ -14,6 +14,12 @@ Thank you for looking at this project. It is maintained by one person, so an ans
 
 **Never commit** secrets, real customer data, `.env` files or database files. Tests use made-up data only.
 
+## Licence of contributions
+
+By opening a pull request you offer your contribution under the licence of this repository. Sign off each commit
+(`git commit -s`) to confirm the [Developer Certificate of Origin](https://developercertificate.org/): you may submit this code,
+and your employer or others with rights to it agree. Check generated code for copied parts before you submit it.
+
 ## Setup and checks
 
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).

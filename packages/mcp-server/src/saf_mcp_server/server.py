@@ -138,7 +138,7 @@ HANDOVER_REPLY_LINE = (
 )
 DEFAULT_PORT = 8765
 BANNER = (
-    "Support Agent Framework MCP server (Free, Mode B): your model is the brain; this server "
+    "Support Agent Framework MCP server (Mode B): your model is the brain; this server "
     "makes no LLM calls and writes internal notes only. Logs go to stderr. "
     "No warranty, see 'Disclaimer' in the README."
 )

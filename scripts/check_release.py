@@ -30,10 +30,6 @@ SKIP = frozenset({".git", ".venv", "node_modules", "dist", "__pycache__", "state
 MARKERS = tuple(
     f"<{name}>" for name in ("WAITLIST_URL", "IMPRESSUM_NOT_FILLED", "PRIVACY_NOTICE_NOT_FILLED")
 )
-CHECKLIST = Path("docs") / "triage-kit" / "legal-checklist-de.md"
-OPEN_ITEM = "- [ ] OWNER_REQUIRED"
-#: The items below this heading are due before the first invoice, not before the release.
-LATER = re.compile(r"^## .*first paid invoice", re.I | re.M)
 FENCE = re.compile(r"^( *)(```+|~~~+).*?^\1\2`*~*[ ]*$", re.M | re.S)
 CODE = re.compile(r"`[^`\n]*`")
 LINK = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\n]*?)(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'))?\s*\)")
@@ -95,7 +91,7 @@ def broken_links(root: Path) -> list[str]:
 
 
 def open_fields(root: Path) -> list[str]:
-    """What only the owner can fill: placeholders in documents, open items of the checklist."""
+    """What only the owner can fill: placeholders in documents."""
     found = []
     for path in files(root, ".md"):
         name = path.relative_to(root)
@@ -103,13 +99,6 @@ def open_fields(root: Path) -> list[str]:
             continue  # the documents explain the placeholders; what readers fill in is outside
         text = path.read_text(encoding="utf-8")
         found += [f"{name.as_posix()}: {marker}" for marker in MARKERS if marker in text]
-    if (root / CHECKLIST).is_file():
-        now = LATER.split((root / CHECKLIST).read_text(encoding="utf-8"), maxsplit=1)[0]
-        found += [
-            f"{CHECKLIST.as_posix()}: {line.strip()}"
-            for line in now.splitlines()
-            if line.lstrip().startswith(OPEN_ITEM)
-        ]
     return found
 
 

@@ -137,11 +137,14 @@ by these companies, nor affiliated with them.
 
 ## Disclaimer
 
-This is a free, non-commercial open-source project, provided "as is", without warranty. To the extent permitted by law, the
-authors are not liable for damages arising from its use. You are responsible for checking AI-generated content and for
-protecting your customers' data.
+This software is given away free of charge, as is and without warranty. The [licence](LICENSE) applies; this text does not limit
+the rights that it grants. No support, updates or availability are promised.
 
-Anyone may use, change and share it under the MIT licence, privately or in a company, free of charge.
+The software uses AI. Results can be wrong, incomplete or unsafe and need review by a person before use. It is not designed
+for emergencies or for medical, legal, financial or other high-risk decisions. You choose which data goes to an AI provider.
+You are responsible for data protection, your accounts and the terms of the connected services.
+
+Anyone may use, change and share it under the MIT licence, privately or in a company.
 
 ## Licence
 

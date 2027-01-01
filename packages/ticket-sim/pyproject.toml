@@ -3,7 +3,8 @@ name = "saf-ticket-sim"
 version = "0.1.0"
 description = "Generic ticket simulator harness over adapter plugins"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["saf-adapter-sdk", "saf-storage-sqlite"]
 
 [project.optional-dependencies]
@@ -15,7 +16,7 @@ agent = ["saf-core"]
 ticket-sim = "saf_ticket_sim.cli:main"
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
