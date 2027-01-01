@@ -90,6 +90,7 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryStore:
     store = MemoryStore()
     keyring.set_keyring(store)
     monkeypatch.setattr(workspace, "claude_program", lambda: "claude")
+    monkeypatch.setattr(workspace, "is_new_enough", lambda _: True)
     return store
 
 

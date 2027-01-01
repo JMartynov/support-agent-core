@@ -19,7 +19,7 @@ from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from saf_adapter_sdk.setup import Finding
 
-from . import settings, workspace
+from . import guard, settings, workspace
 from .dialog import NoAnswer, Terminal
 from .home import Home, command, write_json
 from .log import LOGGER
@@ -164,13 +164,16 @@ def claude_command(home: Home, program: str) -> list[str]:
     write_json(
         rules,
         {
+            "disableAllHooks": False,
+            "hooks": workspace.only_tools_of(SERVER),
             "permissions": {
                 "deny": list(workspace.NO_TOOLS),
                 "allow": [f"mcp__{SERVER}__{STATUS}"],
-            }
+            },
         },
     )
     return [
         *(program, "--strict-mcp-config", "--mcp-config", str(connection)),
+        *("--tools", ",".join(guard.HARMLESS)),
         *("--settings", str(rules), FIRST_WORDS),
     ]

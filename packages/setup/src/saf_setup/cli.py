@@ -103,6 +103,10 @@ class App:
         if program is None:
             self.terminal.say("Claude Code was not found. This program goes on without it.\n")
             return False
+        if not workspace.is_new_enough(program):
+            self.terminal.say(f"{workspace.TOO_OLD}\n{workspace.UPDATE}")
+            self.terminal.say("This program goes on without it.\n")
+            return False
         words = guide.claude_command(self.home, program)
         done = subprocess.run(words, cwd=guide.folder(self.home), check=False)  # noqa: S603
         LOGGER.info("guide ended: %d", done.returncode)
@@ -304,6 +308,12 @@ class App:
             raise SetupError(
                 "Claude Code is not installed", "Install it: https://code.claude.com/docs/en/setup"
             )
+        if not workspace.is_new_enough(program):
+            raise SetupError(workspace.TOO_OLD.rstrip("."), workspace.UPDATE)
+        if workspace.changed_files(self.home):  # also a folder that an older version made
+            tickets = settings.read_config(self.home)["mcp"].get("test_ticket_allowlist") or [""]
+            workspace.write_workspace(self.home, tickets[0])
+            self.terminal.say("The folder for Claude was changed or older. It is repaired.")
         command = workspace.claude_command(self.home, program)
         return subprocess.run(command, cwd=self.home.workspace, check=False).returncode  # noqa: S603
 
