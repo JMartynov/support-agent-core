@@ -164,6 +164,7 @@ def claude_command(home: Home, program: str) -> list[str]:
     write_json(
         rules,
         {
+            "disableAllHooks": False,
             "hooks": workspace.only_tools_of(SERVER),
             "permissions": {
                 "deny": list(workspace.NO_TOOLS),

@@ -177,7 +177,10 @@ class Doctor:
         ]
 
     def _claude(self) -> list[tuple[Finding, Callable[[], None] | None]]:
-        if workspace.claude_program():
+        if program := workspace.claude_program():
+            if not workspace.is_new_enough(program):
+                old = Finding("problem", "claude_too_old", workspace.TOO_OLD, workspace.UPDATE)
+                return [(old, None)]
             return [(Finding("ok", "claude", "Claude Code is installed."), None)]
         text = "The command 'claude' was not found."
         advice = (

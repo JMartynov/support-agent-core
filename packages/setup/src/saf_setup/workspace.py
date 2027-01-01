@@ -8,6 +8,8 @@ person's own Claude settings.
 from __future__ import annotations
 
 import json
+import re
+import subprocess
 import sys
 from importlib import resources
 from importlib.resources.abc import Traversable
@@ -27,6 +29,13 @@ from .home import (
 )
 
 SERVER = "support-agent"
+#: The first one that refuses the tool if the rule before it fails ("onFailure": "block").
+OLDEST_CLAUDE = (2, 1, 295)
+TOO_OLD = "Claude Code is too old to keep to the support tools, or does not tell its version."
+UPDATE = (
+    f"It must be {'.'.join(map(str, OLDEST_CLAUDE))} or later. Look with: claude --version\n"
+    "To update it, run: claude update"
+)
 #: Whole tools: Claude does not even see them (Claude Code documentation, "permissions").
 NO_TOOLS = (
     *("Bash", "PowerShell", "Edit", "Write", "NotebookEdit"),
@@ -61,6 +70,7 @@ def expected_files(home: Home) -> dict[Path, Any]:
         home.workspace / ".mcp.json": {"mcpServers": {SERVER: server_entry(home)}},
         home.workspace / ".claude" / "settings.json": {
             "enabledMcpjsonServers": [SERVER],
+            "disableAllHooks": False,  # wins over the personal settings
             "hooks": only_tools_of(SERVER),
             "permissions": {"deny": list(NO_TOOLS), "allow": allowed},
         },
@@ -86,9 +96,16 @@ def write_workspace(home: Home, ticket: str) -> None:
         home.workspace / "README.md",
         GUIDE.format(ticket=ticket or "<number>", doctor=command("doctor --fix")),
     )
-    for skill in _skills():
-        text = skill.joinpath("SKILL.md").read_text("utf-8")
-        write_text(home.workspace / ".claude" / "skills" / skill.name / "SKILL.md", text)
+    for file, text in _expected_skills(home).items():
+        write_text(file, text)
+
+
+def _expected_skills(home: Home) -> dict[Path, str]:
+    folder = home.workspace / ".claude" / "skills"
+    return {
+        folder / skill.name / "SKILL.md": skill.joinpath("SKILL.md").read_text("utf-8")
+        for skill in _skills()
+    }
 
 
 def _skills() -> list[Traversable]:
@@ -108,11 +125,30 @@ def changed_files(home: Home) -> list[str]:
             same = False
         if not same:
             changed.append(file.name)
+    for file, text in _expected_skills(home).items():
+        try:
+            same = file.read_text(encoding="utf-8") == text
+        except (OSError, ValueError):
+            same = False
+        if not same:
+            changed.append(f"skill {file.parent.name}")
     return changed
 
 
 def claude_program() -> str | None:
     return find_program("claude", (".exe", ".cmd"))
+
+
+def is_new_enough(program: str) -> bool:
+    """An older Claude Code goes on with a tool if ``guard.py`` cannot run. No answer: too old."""
+    try:
+        done = subprocess.run(  # noqa: S603 - found by its full path
+            [program, "--version"], capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", done.stdout.strip())
+    return found is not None and tuple(map(int, found.groups())) >= OLDEST_CLAUDE
 
 
 def claude_command(home: Home, program: str) -> list[str]:

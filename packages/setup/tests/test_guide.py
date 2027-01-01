@@ -15,7 +15,7 @@ from saf_setup.dialog import NoAnswer, Terminal
 from saf_setup.doctor import Doctor
 from saf_setup.home import Home
 from saf_setup.probe import Probe
-from test_setup_program import MemoryStore, store, type_in
+from test_setup_program import MemoryStore, set_up, store, type_in
 
 __all__ = ["store"]  # the same prepared computer
 
@@ -187,3 +187,64 @@ def test_the_real_server_offers_its_tools(tmp_path: Path) -> None:
     )
     with Probe({"command": sys.executable, "args": ["-c", program]}) as server:
         assert server.tools() == {guide.STATUS, guide.REPAIR, guide.WINDOW}
+
+
+@pytest.mark.parametrize(
+    ("answer", "is_good"),
+    [
+        *(("2.1.295 (Claude Code)", True), ("2.1.1000", True), ("3.0.0", True)),
+        *(("2.1.294 (Claude Code)", False), ("1.9.999", False), ("", False), ("error", False)),
+    ],
+)
+def test_an_old_claude_would_not_keep_to_the_rule(
+    monkeypatch: pytest.MonkeyPatch, answer: str, is_good: bool
+) -> None:
+    done = subprocess.CompletedProcess(["claude"], 0, stdout=answer)
+    monkeypatch.setattr("saf_setup.workspace.subprocess.run", lambda *_, **__: done)
+
+    assert workspace.is_new_enough("claude") is is_good
+
+
+def test_an_old_claude_does_not_guide(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    claude = FakeClaude(monkeypatch, connects=True)
+    monkeypatch.setattr(workspace, "is_new_enough", lambda _: False)
+    type_in(monkeypatch, "", KEY, "2")
+
+    assert cli.main(["setup", "--with-claude"]) == 1, "connected, but Claude must be updated"
+    assert claude.words == []
+    assert "goes on without it" in capsys.readouterr().out
+
+
+def test_a_changed_skill_is_found_and_repaired(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = set_up(monkeypatch)
+    skill = home.workspace / ".claude" / "skills" / "ticket-triage" / "SKILL.md"
+    right = skill.read_text(encoding="utf-8")
+    skill.write_text("Something else", encoding="utf-8")
+
+    assert workspace.changed_files(home) == ["skill ticket-triage"]
+    assert cli.main(["doctor", "--fix"]) == 0
+    assert skill.read_text(encoding="utf-8") == right
+
+
+def test_start_refuses_an_old_claude_and_repairs_an_old_folder(
+    store: MemoryStore, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = set_up(monkeypatch)
+    file = home.workspace / ".claude" / "settings.json"
+    file.write_text("{}", encoding="utf-8")
+    started = FakeClaude(monkeypatch, connects=False)
+
+    monkeypatch.setattr(workspace, "is_new_enough", lambda _: False)
+    assert cli.main(["start"]) == 1
+    assert "claude update" in "".join(capsys.readouterr())
+    assert started.words == []
+
+    monkeypatch.setattr(workspace, "is_new_enough", lambda _: True)
+    assert cli.main(["start"]) == 0
+    assert workspace.changed_files(home) == []
+    assert json.loads(file.read_text(encoding="utf-8"))["disableAllHooks"] is False
+    assert "--strict-mcp-config" in started.words
