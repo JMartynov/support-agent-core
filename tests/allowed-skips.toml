@@ -28,3 +28,8 @@ on = ["win32"]
 reason = "this account may not make links"
 why = "Windows allows links only to some accounts"
 on = ["win32"]
+
+[[skip]]
+reason = "only Windows has two programs with this name"
+why = "The rule exists only on Windows; the job other-systems runs it there"
+on = ["linux"]

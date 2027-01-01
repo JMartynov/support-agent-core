@@ -601,6 +601,8 @@ def _offered(backend: McpBackend, tool: Callable[..., Awaitable[Any]], read_only
     schema = backend.pictures is None or fn.__name__ not in ATTACHMENT_TOOLS
     built = Tool.from_function(fn, annotations=annotations, meta=meta, structured_output=schema)
     built.parameters = shortened(built.parameters)
+    # Before Python 3.13 a docstring keeps the indentation of the code, sent to every client.
+    built.description = inspect.cleandoc(built.description)
     return built
 
 

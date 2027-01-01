@@ -1054,17 +1054,22 @@ def test_the_question_for_the_tickets_takes_enter_a_number_and_a_wrong_name(
     assert "no set and no file '99'" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("system", ["win32", "darwin", "linux"])
 def test_claude_is_opened_without_keys_and_a_paid_way(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, system: str
 ) -> None:
     started: list[Any] = []
+    monkeypatch.setattr(sys, "platform", system)
     monkeypatch.setattr(computer, "find_program", lambda name, *_: f"/bin/{name}")
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append((a, k)))
     for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "HELPDESK_ACCESS_TOKEN"):
         monkeypatch.setenv(name, "FAKE_value")
     assert computer.open_claude(tmp_path)
     (command,), more = started[0]
-    assert command[1] == "/support-desk"
+    if system == "win32":
+        assert command[1] == "/support-desk"
+    else:  # a new window runs a small script
+        assert " /support-desk" in Path(command[-1]).read_text("utf-8")
     assert "FAKE_value" not in more["env"].values()
     assert more["cwd"] == tmp_path
     assert command

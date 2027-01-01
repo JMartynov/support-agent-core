@@ -14,7 +14,7 @@ from saf_core.knowledge.article_drafts import ArticleDraftsConfig
 from saf_core.replies.unfit_wording import TOOL_NAME
 from saf_mcp_server import attachments, tools_article, tools_changes, tools_note, tools_ticket
 from saf_mcp_server.auth import AttachmentsSection
-from saf_mcp_server.server import ALWAYS_LOADED, build_server
+from saf_mcp_server.server import ALWAYS_LOADED, _offered, build_server
 from saf_testkit import steps
 from test_h16_ticket_search import SearchHarness
 
@@ -56,6 +56,15 @@ ARTICLES = 230
 def _size(h: SearchHarness) -> int:
     tools = run_sync(list_tools(h.server))
     return sum(len(t.description or "") + len(json.dumps(t.input_schema)) for t in tools)
+
+
+def test_a_description_has_no_indentation_of_the_code(h: SearchHarness) -> None:
+    async def tool() -> str:
+        return ""
+
+    # as Python 3.11 and 3.12 keep it
+    tool.__doc__ = "First line.\n\n        Second line.\n        "
+    assert _offered(h.backend, tool, True).description == "First line.\n\nSecond line."
 
 
 def test_the_tools_and_their_texts_stay_small(h: SearchHarness) -> None:
