@@ -101,7 +101,7 @@ Kill switch: an `AgentRunner` built from `load_core_settings` re-reads `core.kil
 `OrgKillSwitch`) whenever the file changes, so the next ticket sees an edit without a restart. A missing or invalid
 file means AI off. `SAF_AI_ENABLED=false` (anything but `1/true/yes/on`) switches AI off for every tenant, with or
 without a file, and can never switch it on. Without a file the value loaded at start-up applies (AI on).
-The MCP server keeps its own watcher and does not read `SAF_AI_ENABLED` yet (follow-up).
+The MCP server uses the same switch and reads `SAF_AI_ENABLED`, too.
 
 Run the core over a simulator suite: `ticket-sim all --adapter <name> --fixtures … --agent core --agent-config saf.yaml`
 (`--llm fake` is the default; `--llm config` uses the `llm` block).
