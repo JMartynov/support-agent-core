@@ -14,9 +14,10 @@ from mcp_testkit import CLEAN, KNOWLEDGE, REFUND, list_tools, run_sync, text_of,
 from saf_adapter_sdk import CanonicalTicketBundle
 from saf_adapter_sdk.fake_replies import FakeReplyAdapter
 from saf_core import SafConfig
-from saf_mcp_server import chat, server, service
+from saf_mcp_server import chat, server, service, tools_ticket
 from saf_mcp_server.auth import McpConfigError, McpSection, load_mcp_section
 from saf_mcp_server.server import WRITE_TOOLS, build_backend, build_server
+from saf_mcp_server.service import McpBackend
 from test_h07_reply_tools import ReplyHarness
 
 MINE, OTHER = "t_clean", "t_second"
@@ -293,8 +294,28 @@ def test_a_write_that_is_running_does_not_reach_the_foreign_ticket(
     assert collision.notes(FOREIGN) == []
 
 
-def test_two_moves_at_once_name_only_the_open_ticket(numbered: ReplyHarness) -> None:
+def test_two_moves_at_once_name_only_the_open_ticket(
+    numbered: ReplyHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both tickets are opened before the first answer is given: only the last one is open."""
+    move, answer = McpBackend.move_chat, tools_ticket._answer
+
     async def both() -> list[CallToolResult]:
+        moved: list[str] = []
+        both_moved = asyncio.Event()
+
+        def counted(self: McpBackend, ticket_id: str, reason: str) -> None:
+            move(self, ticket_id, reason)
+            moved.append(ticket_id)
+            if len(moved) == 2:
+                both_moved.set()
+
+        async def late(*args: Any) -> Any:
+            await asyncio.wait_for(both_moved.wait(), 30)
+            return await answer(*args)
+
+        monkeypatch.setattr(McpBackend, "move_chat", counted)
+        monkeypatch.setattr(tools_ticket, "_answer", late)
         async with Client(numbered.server) as client:
             calls = [
                 client.call_tool("read_ticket", {"ticket_id": i, "open_for_writing": True})
@@ -304,7 +325,7 @@ def test_two_moves_at_once_name_only_the_open_ticket(numbered: ReplyHarness) -> 
 
     said = [(r.structured_content or {}).get("writing") for r in run_sync(both())]
     number = {MINE: "4711", OTHER: "4712"}[str(numbered.backend.open_chat_ticket)]
-    assert all(text is None or number in text for text in said) and any(said)
+    assert said.count(None) == 1 and any(text and number in text for text in said)
 
 
 def test_a_merge_of_an_unconfirmed_ticket_opens_nothing(

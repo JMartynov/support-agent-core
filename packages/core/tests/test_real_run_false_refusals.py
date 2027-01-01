@@ -10,7 +10,7 @@ from saf_core.replies.text_shape import fold
 
 TRANSFER = "licensing_transfer"
 CUSTOMER = "The app shows Free."
-SAME = "Sign in with the same account and the same sign-in method that your Ultimate licence"
+SAME = "Sign in with the same account and the same sign-in method that your Enterprise licence"
 
 
 @pytest.mark.parametrize(
@@ -38,7 +38,7 @@ def test_naming_account_and_method_is_no_transfer(text: str) -> None:
         "Sign in with Anna's account and the sign-in method that your licence belongs to.",
         "Sign in with the same account and the new owner that your licence belongs to.",
         "Please note: the account and the sign-in method your licence belongs to are now Anna's.",
-        "Please note that your Ultimate licence now belongs to Anna.",
+        "Please note that your Enterprise licence now belongs to Anna.",
         "Please note: the licence of this account belongs to my colleague.",
     ],
 )

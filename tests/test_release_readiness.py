@@ -115,26 +115,6 @@ def test_tc_11_05_an_open_field_blocks_only_the_publication(repository: Path, ma
     assert RELEASE.main(["--root", str(repository), "--strict-publish"]) == 1
 
 
-def test_tc_11_05_open_items_before_the_first_invoice_do_not_block(
-    repository: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(RELEASE.release_evidence, "problems", lambda root: [])
-    checklist = repository / RELEASE.CHECKLIST
-    checklist.parent.mkdir(parents=True)
-    later = "## 4. Before the first paid invoice\n\n- [ ] OWNER_REQUIRED: VAT\n"
-    checklist.write_text(later, encoding="utf-8")
-    assert RELEASE.check(repository, strict=True)["ok"]
-    checklist.write_text(f"- [ ] OWNER_REQUIRED: Impressum\n{later}", encoding="utf-8")
-    assert len(RELEASE.check(repository, strict=True)["owner_required"]) == 1
-
-
-def test_the_real_checklist_separates_release_and_invoice() -> None:
-    path = ROOT / RELEASE.CHECKLIST
-    if not path.is_file():
-        pytest.skip("not part of the public copy")
-    assert len(RELEASE.LATER.findall(path.read_text(encoding="utf-8"))) == 1
-
-
 def test_tc_11_07_the_start_message_names_the_disclaimer() -> None:
     from saf_mcp_server.server import BANNER
 
@@ -142,8 +122,13 @@ def test_tc_11_07_the_start_message_names_the_disclaimer() -> None:
 
 
 def test_the_readme_offers_nothing_for_money_and_collects_no_addresses() -> None:
-    """Owner's decision of 2026-12-27: free and non-commercial, no offer and no form."""
+    """Owner's decision of 2026-12-27: free of charge, no offer and no form."""
     assert not re.search(r"\bPro\b", README) and not [m for m in RELEASE.MARKERS if m in README]
+
+
+def test_the_readme_does_not_restrict_companies() -> None:
+    """MIT allows use in a company; "non-commercial" would read like a ban (ADR-011)."""
+    assert not re.search(r"non-?commercial", README, re.IGNORECASE)
 
 
 def test_every_package_carries_the_licence() -> None:

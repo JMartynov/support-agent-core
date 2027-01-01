@@ -48,7 +48,7 @@ PROMISE = "unsupported_promise"
         "The import add-on for up to 5000 documents is free.",
         "Your free licence is attached.",
         "Here is the free licence we promised.",
-        "You get Acme 5X Ultimate free.",
+        "You get Acme 5X Large free.",
         "You do not have to pay.",
         "The price is 0 EUR.",
         "Your next year: free.",

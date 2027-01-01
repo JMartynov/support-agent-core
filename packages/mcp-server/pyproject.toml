@@ -3,7 +3,8 @@ name = "saf-mcp-server"
 version = "0.1.0"
 description = "MCP server exposing 6 grouped tools, no LLM calls"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 # mcp: the official Model Context Protocol SDK (MIT), v2.3+ for MCPServer and Streamable HTTP.
 dependencies = [
   "saf-adapter-sdk",
@@ -18,7 +19,7 @@ dependencies = [
 saf-mcp-server = "saf_mcp_server.server:main"
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

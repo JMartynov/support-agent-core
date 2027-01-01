@@ -3,7 +3,8 @@ name = "saf-core"
 version = "0.1.0"
 description = "Headless agent core: FSM, policy, tool gateway, guardrails, knowledge, memory"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 # pydantic: typed frozen models; httpx: LLM HTTP clients (explicit timeouts); pyyaml: saf.yaml and
 # policy files. All three are MIT/BSD licensed and already in the workspace lock.
 dependencies = [
@@ -19,7 +20,7 @@ dependencies = [
 saf-cli = "saf_core.reliability.cli:main"
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

@@ -22,11 +22,7 @@ revoke and rotate it first, then remove it from the repository, then record the 
 
 ## Public repository hygiene
 
-This repository must never contain brand-specific data, customer names, internal
-portal or pipeline IDs, internal prompts, PHP/GPL code or closed-source code. In CI,
-`scripts/check_repo_boundaries.py` blocks PHP files, adapter code and imports of closed packages in the core, and the inline secret-scan
-allow marker outside `tests/`; gitleaks blocks secrets. The names of private products are not listed here, so CI cannot
-look for them: the maintainers' own check does that before a publication. Internal prompts and customer names are not
-detected automatically and are checked in review.
-
-Reports are read by the maintainer. This is a free project without a guarantee, so no response or fix time is promised.
+This repository must never contain brand-specific data, customer names, internal portal or pipeline IDs, internal prompts or
+PHP/GPL code. In CI, `scripts/check_repo_boundaries.py` blocks PHP files, adapter code and the inline secret-scan allow marker
+outside `tests/`; gitleaks blocks secrets. Internal prompts and customer names are not detected automatically and are checked in
+review.

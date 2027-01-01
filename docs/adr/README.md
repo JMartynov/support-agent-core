@@ -27,7 +27,7 @@ project's early development rules; they are not published, and this page says wh
 - **Source:** the rules.
 - **In the code:** `packages/core/src/saf_core/fsm/states.py`; the model clients in `llm_router/` use plain `httpx`.
 
-## ADR-002: allowlists, and basic security in the free core
+## ADR-002: allowlists, and basic security in the core
 
 - **Decision:** only named fields of a helpdesk object pass into the core; unknown fields are dropped, never filtered by
   a list of bad names. Basic security is part of the core, not an extra.

@@ -3,11 +3,12 @@ name = "saf-adapter-sdk"
 version = "0.8.0"
 description = "Adapter interface, canonical DTOs, plugin registry and Conformance Suite"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["pydantic>=2.7,<3"]
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

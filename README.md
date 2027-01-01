@@ -18,7 +18,23 @@ Demo video (60 to 90 seconds): will be added with the first release.
 **Tested systems:** Windows with Python 3.13, by hand. Checks for Linux with Python 3.11, Windows with Python 3.11 and Linux
 with Python 3.15 are ready, but have not run yet.
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Try it first with made-up tickets, without a helpdesk:
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Try it first with made-up tickets, without a helpdesk.
+
+> **There is no release yet.** Until then, run it from the source. Here for osTicket; for HubSpot use `saf-adapter-hs` and
+> [its guide](https://github.com/JMartynov/saf-adapter-hs/blob/main/docs/claude-mcp-quickstart.md):
+>
+> ```bash
+> git clone https://github.com/JMartynov/support-agent-core
+> git clone https://github.com/JMartynov/adapter-osticket
+> cd adapter-osticket
+> uv sync
+> uv run python -m saf_adapter_osticket.emulator seed
+> ```
+>
+> Then continue with step 2 of the
+> [osTicket guide](https://github.com/JMartynov/adapter-osticket/blob/main/docs/quick-start.md).
+
+With the files of a release:
 
 1. Download into **one new folder**: all files of the newest [release](https://github.com/JMartynov/support-agent-core/releases)
    of this repository, and the `.whl` file of the adapter for your helpdesk,
@@ -137,11 +153,14 @@ by these companies, nor affiliated with them.
 
 ## Disclaimer
 
-This is a free, non-commercial open-source project, provided "as is", without warranty. To the extent permitted by law, the
-authors are not liable for damages arising from its use. You are responsible for checking AI-generated content and for
-protecting your customers' data.
+This software is given away free of charge, as is and without warranty. The [licence](LICENSE) applies; this text does not limit
+the rights that it grants. No support, updates or availability are promised.
 
-Anyone may use, change and share it under the MIT licence, privately or in a company, free of charge.
+The software uses AI. Results can be wrong, incomplete or unsafe and need review by a person before use. It is not designed
+for emergencies or for medical, legal, financial or other high-risk decisions. You choose which data goes to an AI provider.
+You are responsible for data protection, your accounts and the terms of the connected services.
+
+Anyone may use, change and share it under the MIT licence, privately or in a company.
 
 ## Licence
 

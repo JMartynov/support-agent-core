@@ -3,7 +3,8 @@ name = "support-agent-platform"
 version = "0.1.0"
 description = "Support Agent Framework — adapter-agnostic core (workspace root)"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["saf-adapter-sdk", "saf-storage-sqlite", "saf-core", "saf-mcp-server", "saf-evals", "saf-ticket-sim", "saf-setup"]
 
 [tool.uv]
