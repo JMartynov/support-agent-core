@@ -1,6 +1,6 @@
 # Not proven yet
 
-The main points that nobody has tried so far, as of 2026-12-30. "Tested" in the other documents never covers these points. Who settles a
+The main points that nobody has tried so far, as of 2027-01-01. "Tested" in the other documents never covers these points. Who settles a
 point removes it here and writes the result with its date into the document of the function.
 
 **Maintainer** is the owner of this repository. **Administrator** is the person who runs an installation. No calendar dates
@@ -9,7 +9,7 @@ are set; "by when" names the event before which a point has to be settled.
 | What | Who | By when |
 | --- | --- | --- |
 | Use with a real helpdesk and real customers. All tests used made-up tickets on emulators and test systems | Administrator, with the maintainer | Before the first real customer |
-| The automatic checks on GitHub: none has run there yet, so Linux, Windows on GitHub and Python 3.15 are open ([#5](https://github.com/JMartynov/support-agent-core/issues/5)) | Maintainer | When GitHub Actions is switched on |
+| The release job on GitHub, and the program on macOS | Maintainer | Before the first release; macOS before anybody relies on it |
 | The emergency steps by hand: switch off, change a key, restore a backup. Only an automated rehearsal passed ([practice sheet](runbook-practice.md), [#1](https://github.com/JMartynov/support-agent-core/issues/1)) | Maintainer or deputy | Before the first real customer |
 | The ticket chat in the Claude desktop app; automated tests use Claude Code ([#2](https://github.com/JMartynov/support-agent-core/issues/2)) | Maintainer | Before the first release |
 | How often the model that judges answers is wrong. People have not labelled the fifty answers yet, so it stays off ([#6](https://github.com/JMartynov/support-agent-core/issues/6)) | Two people | Before the judge is switched on |

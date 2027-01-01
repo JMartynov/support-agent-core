@@ -15,7 +15,7 @@ concurrency:
 jobs:
   python:
     runs-on: ubuntu-latest
-    timeout-minutes: 120  # for the first run: 66 minutes on Windows, Linux was never measured (#5)
+    timeout-minutes: 120  # 22 minutes measured on Linux, 66 on a Windows computer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

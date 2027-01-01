@@ -4,7 +4,7 @@ The `saf-mcp-server` package lets an engineer's own Claude Code / Claude Desktop
 Antigravity work on the helpdesk queue. **Your model is the brain** (your own subscription or key);
 the server makes no LLM calls. It is a deterministic gateway: tenant and ACL scopes from your local
 configuration, PII masking, SLA maths in code, a Grounding Verifier, a Policy Gate, optimistic
-concurrency, duplicate-note protection and a Zero-PII audit trail. In this edition it writes
+concurrency, duplicate-note protection and a Zero-PII audit trail. It writes
 **internal notes only**, unless [customer replies](../customer-replies.md) are turned on; even then the
 server can only prepare a reply, and a person approves and sends it outside the MCP server.
 
@@ -28,6 +28,8 @@ package index: never install them by name alone, because somebody else could reg
 from a checkout instead: `uv run --directory <path to the adapter's repository> saf-mcp-server --config …`.
 
 ## 2. Configure `saf.yaml`
+
+The most used settings in one example. Every setting with its allowed values: [configuration](../configuration.md).
 
 ```yaml
 adapter:
@@ -220,14 +222,8 @@ Together they stay far below Antigravity's 20,000-token skill budget (checked by
 A model reads every tool description for the whole session, so there are few tools and each covers one purpose. All
 descriptions and inputs together stay below 10,000 characters (checked by a test).
 
-| Tool | What it does | When it exists |
-| --- | --- | --- |
-| `read_ticket` | One ticket, from one read of the helpdesk. `parts` chooses: `messages`, `times`, `customer` (these three without `parts`), `history`, `values` (names and ids of groups, statuses, priorities, categories), `other_tickets` (at most 10 other tickets of the customer or the organisation, if the helpdesk can tell them), and, where switched on, `files`, `replies`, `stage`, `guide` | always |
-| `search_knowledge` | Approved help articles | always |
-| `write_note` | Internal notes only. `kind`: `draft` (triage, staff-only draft, handoff card), `handover` (gives the ticket to a person), `article` (only with `article_drafts`: a draft article, nothing in the ticket), `second_level` (always a plan; nothing in the ticket changes), and `note` with the support chat | always |
-| `find_tickets` | Find, list or, with `count_by: "status"`, count tickets; at most 10 per page | `mcp.ticket_search.enabled` and an adapter that offers it |
-| `open_ticket_file` | Downloads one attached file and searches it. The client should ask before each use | `mcp.attachments.enabled` |
-| `prepare_customer_reply` | Checks and stores a text for approval; sends nothing | `customer_replies.enabled` |
+**Every tool with its parameters, parts and answers, and when Claude has it: [tools](../tools.md).** This section explains how the
+functions behave.
 
 - **Each part and each kind keeps its own checks and its own size limit.** A part that cannot be read is named in
   `not_available`; the others are still complete.
@@ -299,7 +295,7 @@ with the helpdesk's id of the customer. The part `other_tickets` then shows up t
 - If it cannot be read or written, the work on the ticket goes on without it.
 
 With `mcp.sources` there is one more read tool, `ask_internal_source`, for all sources together. A source is a plugin
-from a private package (`saf_adapter_sdk.sources`): it answers questions and may examine a downloaded file of the ticket.
+of your own (`saf_adapter_sdk.sources`): it answers questions and may examine a downloaded file of the ticket.
 Its answers are for staff: a note may use them, but `prepare_customer_reply` refuses a text that repeats them
 (`text_from_an_internal_source`). A retelling in other words is not recognised, so the approver checks for it. A source that
 is named but not installed stops the start. The audit trail records the source and the ticket, not the question.

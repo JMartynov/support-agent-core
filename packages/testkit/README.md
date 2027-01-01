@@ -117,5 +117,5 @@ example `[U+202E]`; the JSON files keep them as they are.
 
 ## Are the most important tests still good?
 
-`python -m saf_testkit.protections` takes seven protections out of a copy, one at a time, and expects the named test to fail
+`python -m saf_testkit.protections` takes eight protections out of a copy, one at a time, and expects the named test to fail
 ([list](../../tests/protections.toml)). Run it by hand before a release; it takes a few minutes.
